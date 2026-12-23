@@ -7,6 +7,7 @@ class AppStrings {
   String t(String key) => _maps[code]?[key] ?? _maps['en']![key] ?? key;
   static const _maps = <String, Map<String, String>>{
     'en': {
+      'moreFeatures': 'More Features', 'udhaar': 'Udhaar Ledger', 'split': 'Split with Friends', 'cardsEmi': 'Cards, EMI & Net Worth', 'calendar': 'Calendar', 'drafts': 'Auto-capture Drafts', 'templates': 'Templates', 'safeToSpend': 'Safe to spend today',
       'home': 'Home', 'history': 'History', 'reports': 'Reports',
       'settings': 'Settings', 'add': 'Add', 'income': 'Income',
       'expense': 'Expense', 'transfer': 'Transfer', 'saved': 'Saved',
@@ -26,6 +27,7 @@ class AppStrings {
       'budgetAlmostFull': 'Budget almost full',
     },
     'hi': {
+      'moreFeatures': 'और सुविधाएँ', 'udhaar': 'उधार खाता', 'split': 'दोस्तों के साथ बाँटें', 'cardsEmi': 'कार्ड, EMI और कुल संपत्ति', 'calendar': 'कैलेंडर', 'drafts': 'ऑटो-कैप्चर ड्राफ्ट', 'templates': 'टेम्पलेट', 'safeToSpend': 'आज सुरक्षित खर्च',
       'home': 'होम', 'history': 'इतिहास', 'reports': 'रिपोर्ट',
       'settings': 'सेटिंग्स', 'add': 'जोड़ें', 'income': 'आय',
       'expense': 'खर्च', 'transfer': 'ट्रांसफर', 'saved': 'बचत',
@@ -45,6 +47,7 @@ class AppStrings {
       'budgetAlmostFull': 'बजट लगभग पूरा',
     },
     'gu': {
+      'moreFeatures': 'વધુ સુવિધાઓ', 'udhaar': 'ઉધાર ખાતું', 'split': 'મિત્રો સાથે વહેંચો', 'cardsEmi': 'કાર્ડ, EMI અને કુલ સંપત્તિ', 'calendar': 'કેલેન્ડર', 'drafts': 'ઓટો-કેપ્ચર ડ્રાફ્ટ', 'templates': 'ટેમ્પલેટ', 'safeToSpend': 'આજે સુરક્ષિત ખર્ચ',
       'home': 'હોમ', 'history': 'ઇતિહાસ', 'reports': 'રિપોર્ટ',
       'settings': 'સેટિંગ્સ', 'add': 'ઉમેરો', 'income': 'આવક',
       'expense': 'ખર્ચ', 'transfer': 'ટ્રાન્સફર', 'saved': 'બચત',
