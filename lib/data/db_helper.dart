@@ -7,43 +7,89 @@ import '../domain/transaction.dart';
 import '../domain/wallet.dart';
 
 /// Single SQLite database, offline-first. All data stays on the device.
+/// Schema history: v1/v2 initial tables; v3 adds attachmentPath and
+/// recurringParentId to transactions (bill photo + auto-posted copies).
 class DbHelper {
   DbHelper._();
   static final DbHelper instance = DbHelper._();
+  static const schemaVersion = 3;
   Database? _db;
   Future<Database> get db async => _db ??= await _open();
 
   Future<Database> _open() async {
     final path = join(await getDatabasesPath(), 'kharchabook.db');
-    return openDatabase(path, version: 2, onCreate: (d, v) async {
-      await d.execute('CREATE TABLE transactions('
-          'id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL NOT NULL, '
-          'category TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, '
-          'note TEXT, paymentMode TEXT, wallet TEXT, toWallet TEXT, '
-          'isRecurring INTEGER, recurrence TEXT)');
-      await d.execute('CREATE TABLE custom_categories(name TEXT PRIMARY KEY)');
-      await d.execute('CREATE TABLE wallets(id INTEGER PRIMARY KEY AUTOINCREMENT, '
-          'name TEXT UNIQUE NOT NULL, type TEXT, openingBalance REAL)');
-      await d.execute('CREATE TABLE budgets(id INTEGER PRIMARY KEY AUTOINCREMENT, '
-          'category TEXT NOT NULL, limitAmount REAL NOT NULL, '
-          'month INTEGER NOT NULL, year INTEGER NOT NULL)');
-      await d.execute('CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, '
-          'name TEXT NOT NULL, target REAL NOT NULL, saved REAL, deadline TEXT)');
-      await d.execute('CREATE TABLE reminders(id INTEGER PRIMARY KEY AUTOINCREMENT, '
-          'title TEXT NOT NULL, amount REAL NOT NULL, dueDate TEXT NOT NULL, '
-          'isPaid INTEGER, recurrence TEXT)');
-      for (final w in const [
-        Wallet(name: 'Cash', type: 'Cash'),
-        Wallet(name: 'Bank', type: 'Bank'),
-        Wallet(name: 'UPI', type: 'UPI'),
-      ]) {
-        await d.insert('wallets', w.toMap()..remove('id'));
+    return openDatabase(path,
+        version: schemaVersion, onCreate: _create, onUpgrade: _upgrade);
+  }
+
+  static Future<void> _createTables(Database d) async {
+    await d.execute('CREATE TABLE IF NOT EXISTS transactions('
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL NOT NULL, '
+        'category TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, '
+        'note TEXT, paymentMode TEXT, wallet TEXT, toWallet TEXT, '
+        'isRecurring INTEGER, recurrence TEXT, attachmentPath TEXT, '
+        'recurringParentId INTEGER)');
+    await d.execute(
+        'CREATE TABLE IF NOT EXISTS custom_categories(name TEXT PRIMARY KEY)');
+    await d.execute('CREATE TABLE IF NOT EXISTS wallets('
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'name TEXT UNIQUE NOT NULL, type TEXT, openingBalance REAL)');
+    await d.execute('CREATE TABLE IF NOT EXISTS budgets('
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'category TEXT NOT NULL, limitAmount REAL NOT NULL, '
+        'month INTEGER NOT NULL, year INTEGER NOT NULL)');
+    await d.execute('CREATE TABLE IF NOT EXISTS goals('
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'name TEXT NOT NULL, target REAL NOT NULL, saved REAL, deadline TEXT)');
+    await d.execute('CREATE TABLE IF NOT EXISTS reminders('
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        'title TEXT NOT NULL, amount REAL NOT NULL, dueDate TEXT NOT NULL, '
+        'isPaid INTEGER, recurrence TEXT)');
+  }
+
+  static Future<void> _create(Database d, int v) async {
+    await _createTables(d);
+    for (final w in const [
+      Wallet(name: 'Cash', type: 'Cash'),
+      Wallet(name: 'Bank', type: 'Bank'),
+      Wallet(name: 'UPI', type: 'UPI'),
+    ]) {
+      await d.insert('wallets', w.toMap()..remove('id'),
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+  }
+
+  static Future<bool> _hasColumn(Database d, String table, String col) async {
+    final rows = await d.rawQuery('PRAGMA table_info($table)');
+    return rows.any((r) => r['name'] == col);
+  }
+
+  /// Migrations must never drop user data: only add tables/columns.
+  static Future<void> _upgrade(Database d, int oldV, int newV) async {
+    await _createTables(d); // creates any table missing from old versions
+    if (oldV < 3) {
+      if (!await _hasColumn(d, 'transactions', 'attachmentPath')) {
+        await d.execute(
+            "ALTER TABLE transactions ADD COLUMN attachmentPath TEXT DEFAULT ''");
       }
-    });
+      if (!await _hasColumn(d, 'transactions', 'recurringParentId')) {
+        await d.execute(
+            'ALTER TABLE transactions ADD COLUMN recurringParentId INTEGER');
+      }
+    }
   }
 
   Future<int> insertTxn(Txn t) async =>
       (await db).insert('transactions', t.toMap()..remove('id'));
+  Future<void> insertTxns(List<Txn> list) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      for (final t in list) {
+        await txn.insert('transactions', t.toMap()..remove('id'));
+      }
+    });
+  }
+
   Future<int> updateTxn(Txn t) async => (await db)
       .update('transactions', t.toMap(), where: 'id=?', whereArgs: [t.id]);
   Future<int> deleteTxn(int id) async =>
@@ -62,6 +108,21 @@ class DbHelper {
   Future<void> insertWallet(Wallet w) async => (await db).insert(
       'wallets', w.toMap()..remove('id'),
       conflictAlgorithm: ConflictAlgorithm.ignore);
+
+  /// Updates a wallet; on rename, transaction wallet references follow.
+  Future<void> updateWallet(Wallet w, String oldName) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      await txn.update('wallets', w.toMap(), where: 'id=?', whereArgs: [w.id]);
+      if (oldName != w.name) {
+        await txn.update('transactions', {'wallet': w.name},
+            where: 'wallet=?', whereArgs: [oldName]);
+        await txn.update('transactions', {'toWallet': w.name},
+            where: 'toWallet=?', whereArgs: [oldName]);
+      }
+    });
+  }
+
   Future<void> deleteWallet(int id) async =>
       (await db).delete('wallets', where: 'id=?', whereArgs: [id]);
 
@@ -123,6 +184,7 @@ class DbHelper {
     required List<Budget> budgets,
     required List<SavingsGoal> goals,
     required List<BillReminder> reminders,
+    List<String> customCategories = const [],
   }) async {
     final d = await db;
     await d.transaction((txn) async {
@@ -131,7 +193,8 @@ class DbHelper {
         'wallets',
         'budgets',
         'goals',
-        'reminders'
+        'reminders',
+        'custom_categories',
       ]) {
         await txn.delete(table);
       }
@@ -150,6 +213,10 @@ class DbHelper {
       }
       for (final r in reminders) {
         await txn.insert('reminders', r.toMap()..remove('id'));
+      }
+      for (final c in customCategories) {
+        await txn.insert('custom_categories', {'name': c},
+            conflictAlgorithm: ConflictAlgorithm.ignore);
       }
     });
   }

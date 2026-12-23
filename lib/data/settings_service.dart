@@ -1,16 +1,89 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// App settings + PIN security. PIN is never stored in plain text:
+/// only a random salt and sha256(salt:PIN) are kept. Legacy v1.0
+/// plain-text PINs are migrated to a hash on first successful verify.
 class SettingsService {
   static Future<SharedPreferences> get _p => SharedPreferences.getInstance();
   static Future<bool> darkMode() async => (await _p).getBool('dark') ?? false;
   static Future<void> setDarkMode(bool v) async => (await _p).setBool('dark', v);
   static Future<String> currencyCode() async => (await _p).getString('currency') ?? 'INR';
   static Future<void> setCurrencyCode(String v) async => (await _p).setString('currency', v);
+  static Future<String> languageCode() async => (await _p).getString('language') ?? 'en';
+  static Future<void> setLanguageCode(String v) async => (await _p).setString('language', v);
   static Future<bool> onboardingDone() async => (await _p).getBool('onboardingDone') ?? false;
   static Future<void> setOnboardingDone() async => (await _p).setBool('onboardingDone', true);
-  static Future<String?> pin() async => (await _p).getString('pin');
-  static Future<void> setPin(String? v) async {
+
+  static const maxPinAttempts = 5;
+  static const lockoutDuration = Duration(minutes: 5);
+  static String _hash(String salt, String pin) =>
+      sha256.convert(utf8.encode('$salt:$pin')).toString();
+
+  static Future<bool> hasPin() async {
     final p = await _p;
-    if (v == null) { await p.remove('pin'); } else { await p.setString('pin', v); }
+    return p.getString('pinHash') != null || p.getString('pin') != null;
   }
+
+  /// Compatibility marker only; never returns the actual PIN.
+  static Future<String?> pin() async => (await hasPin()) ? 'set' : null;
+
+  static Future<void> setPin(String? pin) async {
+    final p = await _p;
+    await p.remove('pin');
+    if (pin == null) {
+      await p.remove('pinHash');
+      await p.remove('pinSalt');
+      await p.remove('pinAttempts');
+      await p.remove('pinLockoutUntil');
+      return;
+    }
+    final rng = Random.secure();
+    final salt = base64UrlEncode(List<int>.generate(16, (_) => rng.nextInt(256)));
+    await p.setString('pinSalt', salt);
+    await p.setString('pinHash', _hash(salt, pin));
+    await p.remove('pinAttempts');
+    await p.remove('pinLockoutUntil');
+  }
+
+  static Future<int> pinLockoutSeconds() async {
+    final until = (await _p).getInt('pinLockoutUntil') ?? 0;
+    final left = until - DateTime.now().millisecondsSinceEpoch;
+    return left <= 0 ? 0 : (left / 1000).ceil();
+  }
+
+  static Future<int> pinAttemptsLeft() async =>
+      maxPinAttempts - ((await _p).getInt('pinAttempts') ?? 0);
+
+  static Future<bool> verifyPin(String pin) async {
+    final p = await _p;
+    if (await pinLockoutSeconds() > 0) return false;
+    final salt = p.getString('pinSalt');
+    final hash = p.getString('pinHash');
+    bool ok;
+    if (salt != null && hash != null) {
+      ok = _hash(salt, pin) == hash;
+    } else {
+      ok = p.getString('pin') != null && p.getString('pin') == pin;
+      if (ok) await setPin(pin); // migrate legacy plain text to hash
+    }
+    if (ok) {
+      await p.remove('pinAttempts');
+      await p.remove('pinLockoutUntil');
+    } else {
+      final attempts = (p.getInt('pinAttempts') ?? 0) + 1;
+      await p.setInt('pinAttempts', attempts);
+      if (attempts >= maxPinAttempts) {
+        await p.setInt('pinLockoutUntil',
+            DateTime.now().add(lockoutDuration).millisecondsSinceEpoch);
+        await p.setInt('pinAttempts', 0);
+      }
+    }
+    return ok;
+  }
+
+  /// Recovery: removes PIN only, data is kept. Callers must warn first.
+  static Future<void> resetPin() => setPin(null);
 }
