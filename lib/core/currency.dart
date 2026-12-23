@@ -19,5 +19,5 @@ AppCurrency currencyByCode(String code) =>
     currencies.firstWhere((c) => c.code == code, orElse: () => currencies.first);
 
 String formatMoney(double amount, AppCurrency c) =>
-    NumberFormat.currency(locale: c.locale, symbol: c.symbol, decimalDigits: 0)
+    NumberFormat.currency(locale: c.locale, symbol: c.symbol, decimalDigits: 2)
         .format(amount);
