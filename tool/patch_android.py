@@ -18,7 +18,7 @@ if "POST_NOTIFICATIONS" not in s:
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
     )
-    s = re.sub(r"(<manifest[^>]*>\n)", r"\1" + perms, s, count=1)
+    s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1)+perms, s, count=1)
 if "ScheduledNotificationReceiver" not in s:
     receivers = """        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -84,9 +84,7 @@ for f in glob.glob('android/app/build.gradle*'):
 # ---- v2: biometric permission, widget, notification capture ----
 s = manifest.read_text()
 if "USE_BIOMETRIC" not in s:
-    s = re.sub(r"(<manifest[^>]*>\n)",
-        r"\1    <uses-permission android:name=\"android.permission.USE_BIOMETRIC\"/>\n"
-        "    <uses-permission android:name=\"android.permission.USE_FINGERPRINT\"/>\n", s, count=1)
+    s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1)+'    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n', s, count=1)
 if "KharchaNotificationListener" not in s:
     s = s.replace("    </application>", """        <service android:name=".KharchaNotificationListener"
             android:label="KharchaBook UPI capture"
