@@ -17,13 +17,13 @@ jobs:
       - name: Generate platform folders
         run: flutter create . --project-name kharchabook --org com.shivammaurya
       - run: rm -f test/widget_test.dart
-      - name: Patch Android for notifications
-        run: python3 tool/patch_android.py
       - run: flutter pub get
       - name: Generate app icon and splash
         run: |
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
+      - name: Patch Android
+        run: python3 tool/patch_android.py
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Run tests
