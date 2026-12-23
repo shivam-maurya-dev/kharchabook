@@ -1,0 +1,116 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kharchabook/core/feature_logic.dart';
+
+void main() {
+  group('split', () {
+    test('dinner 1200, 4 people, Shivam paid', () {
+      final bal = FeatureLogic.splitBalances([
+        (
+          paidBy: 'Shivam',
+          amount: 1200.0,
+          participants: ['Shivam', 'A', 'B', 'C'],
+          settled: <String>{},
+        )
+      ]);
+      expect(bal['Shivam'], 900);
+      expect(bal['A'], -300);
+      final transfers = FeatureLogic.simplifyDebts(bal);
+      expect(transfers.length, 3);
+      expect(transfers.every((t) => t.to == 'Shivam' && t.amount == 300), isTrue);
+    });
+    test('settled person removed', () {
+      final bal = FeatureLogic.splitBalances([
+        (
+          paidBy: 'Shivam',
+          amount: 1200.0,
+          participants: ['Shivam', 'A', 'B', 'C'],
+          settled: {'A'},
+        )
+      ]);
+      expect(bal.containsKey('A'), isFalse);
+      expect(bal['Shivam'], 600);
+    });
+    test('equal split remainder paise', () {
+      final shares = FeatureLogic.equalSplit(100, ['A', 'B', 'C']);
+      expect(shares.values.fold(0.0, (a, b) => a + b), closeTo(100, 0.001));
+    });
+  });
+
+  group('udhaar', () {
+    test('lent minus repaid', () {
+      expect(
+          FeatureLogic.udhaarBalance([
+            (lent: true, amount: 1000.0, repaid: 400.0),
+            (lent: false, amount: 200.0, repaid: 0.0),
+          ]),
+          400);
+    });
+    test('upi link', () {
+      expect(
+          FeatureLogic.upiSettleLink(upiId: 'a@okhdfc', name: 'Shivam', amount: 300),
+          contains('upi://pay?pa=a%40okhdfc'));
+    });
+  });
+
+  group('safe to spend', () {
+    test('salary day period', () {
+      final p = FeatureLogic.period(DateTime(2026, 12, 24), 7);
+      expect(p.start, DateTime(2026, 12, 7));
+      expect(p.end, DateTime(2027, 1, 7));
+      final p2 = FeatureLogic.period(DateTime(2026, 12, 3), 7);
+      expect(p2.start, DateTime(2026, 11, 7));
+    });
+    test('per day', () {
+      final v = FeatureLogic.safeToSpendPerDay(
+          budget: 30000,
+          spent: 10000,
+          now: DateTime(2026, 12, 24),
+          periodEnd: DateTime(2027, 1, 3));
+      expect(v, 2000);
+    });
+    test('crossed 80', () {
+      expect(FeatureLogic.crossed80(700, 850, 1000), isTrue);
+      expect(FeatureLogic.crossed80(850, 900, 1000), isFalse);
+    });
+  });
+
+  group('parser', () {
+    test('UPI debit SMS', () {
+      final p = FeatureLogic.parsePaymentText(
+          'Rs.450.00 debited from A/c XX1234 to SWIGGY on 24-12-26 via UPI Ref 123');
+      expect(p, isNotNull);
+      expect(p!.amount, 450);
+      expect(p.isDebit, isTrue);
+      expect(p.payee, contains('SWIGGY'));
+    });
+    test('credit', () {
+      final p = FeatureLogic.parsePaymentText(
+          'INR 20000 credited to your account from EMPLOYER');
+      expect(p!.isDebit, isFalse);
+    });
+    test('junk returns null', () {
+      expect(FeatureLogic.parsePaymentText('hello world'), isNull);
+    });
+    test('receipt OCR total and date', () {
+      final r = FeatureLogic.parseReceipt(
+          'Hotel Bill\nDate 24/12/2026\nItem 200\nGrand Total 1,250.50');
+      expect(r.amount, 1250.50);
+      expect(r.date, DateTime(2026, 12, 24));
+    });
+  });
+
+  group('calculator and net worth', () {
+    test('expression', () {
+      expect(FeatureLogic.evalExpression('120+80'), 200);
+      expect(FeatureLogic.evalExpression('3*250+50'), 800);
+      expect(FeatureLogic.evalExpression('(100+50)/3'), 50);
+      expect(FeatureLogic.evalExpression('abc'), isNull);
+    });
+    test('net worth', () {
+      expect(
+          FeatureLogic.netWorth(
+              assets: 50000, cardDue: 5000, emiLeft: 10000, borrowed: 2000),
+          33000);
+    });
+  });
+}
