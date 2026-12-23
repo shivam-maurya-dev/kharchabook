@@ -3,6 +3,24 @@
 All notable changes to KharchaBook are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.0] - 2026-12-24
+### Added
+- Biometric unlock, hide balances, auto-lock on background
+- Calculator amount entry, templates, payee autocomplete, tags,
+  search by amount/payee/tag
+- Safe-to-spend/day, 80% budget alerts, rollover, salary-day month,
+  calendar view
+- Udhaar ledger with partial repayment, WhatsApp share, UPI settle link
+- Offline split expenses: groups, equal split, simplify debts, settle up
+- Home-screen widget and app shortcuts
+- Credit card cycle/due, EMI tracker, subscriptions, net worth
+- UPI notification auto-capture (allowlisted payment apps, draft inbox
+  with approve/delete, dedupe) + paste-SMS parser
+- Receipt OCR (ML Kit) auto-fills amount/date from bill photo
+- DB schema v4 (people, udhaar, split, cards, EMI, subscriptions,
+  drafts, templates; payee/tags on transactions), backup v4 includes
+  all new tables, Hindi/Gujarati labels for new screens, unit tests
+
 ## [1.1.0] - 2026-12-23
 ### Fixed / Added (industry-level audit fixes)
 - Recurring transactions now auto-post missed occurrences on app start

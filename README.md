@@ -39,6 +39,17 @@ No account, no server, no ads: your money data never leaves your phone.
 - 🌍 **Multi-currency** — INR, USD, EUR, GBP, AED
 - 🏷️ **Custom categories**, onboarding, empty states, form validation
 
+### v2.0 — big update
+- 👆 **Biometric unlock** (fingerprint/face) + hide-balances toggle + auto-lock
+- ⚡ **Fast entry** — calculator amount (`120+80`), 1-tap templates, payee autocomplete, tags, search by amount/payee/tag
+- 🛡️ **Safe-to-spend per day**, 80% budget notification, budget rollover, salary-day month, calendar view
+- 📒 **Udhaar ledger** — lent/borrowed per person, partial repayment, WhatsApp share, UPI settle link
+- 👥 **Split with friends** — groups, equal split, who-owes-whom, simplify debts, settle up (offline)
+- 📱 **Home-screen widget** (balance + month expense) and app shortcuts
+- 💳 **Credit cards, EMI tracker, subscriptions and net worth**
+- 🔔 **UPI auto-capture** — GPay/PhonePe/Paytm notification listener (on-device, allowlist only) creates approval drafts; paste-SMS parser too. No SMS permission.
+- 🧾 **Receipt OCR** — bill photo auto-fills amount and date (ML Kit, on-device)
+
 ## Tech Stack
 
 | Area | Technology |
