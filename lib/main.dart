@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/app_theme.dart';
+import 'data/platform_services.dart';
 import 'data/settings_service.dart';
 import 'presentation/screens/history_screen.dart';
 import 'presentation/screens/home_screen.dart';
@@ -28,7 +29,15 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _state.addListener(() => setState(() {}));
+    _state.addListener(() {
+      if (mounted) setState(() {});
+      PlatformServices.updateWidget(
+          _state.moneyRaw(_state.totalBalance), _state.moneyRaw(_state.monthExpense));
+    });
+    PlatformServices.initShortcuts((action) {
+      // Shortcut opens app; user lands on home with Add ready.
+      debugPrint('Shortcut: $action');
+    });
     _init();
   }
 
