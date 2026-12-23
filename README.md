@@ -26,13 +26,15 @@ No account, no server, no ads: your money data never leaves your phone.
 - 👛 **Wallets / accounts** — Cash, Bank, UPI and custom wallets with live balances
 - 🎯 **Budgets** — overall and per-category monthly limits with near/over-budget alerts
 - 🏁 **Savings goals** — target, saved amount and progress bar
-- 🔔 **Bill reminders** — rent, EMI, recharge; overdue bills highlighted
-- 🔁 **Recurring transactions** — daily, weekly, monthly, yearly
-- 📊 **Reports** — category pie chart and 6-month expense bar chart
+- 🔔 **Bill reminders** — local notifications, overdue highlighting; paying records the expense
+- 🔁 **Recurring transactions** — daily/weekly/monthly/yearly, auto-posted on app start
+- 📊 **Reports** — month picker, category pie chart and 6-month expense bar chart
 - 🔍 **History** — search, filter by type/category, sort by date/amount
 - 📄 **Export** — PDF report and CSV, share on WhatsApp or email
-- 💾 **Backup & restore** — full JSON backup of all data
-- 🔐 **PIN lock** for privacy
+- 💾 **Backup & restore** — validated JSON backup (incl. categories/settings), file restore, CSV import/export
+- 🔐 **PIN lock** — salted-hash storage, attempt lockout, relock on background
+- 📎 **Bill photo attachment** — camera/gallery receipt photos
+- 🗣️ **Hindi / Gujarati / English** main-label language setting
 - 🌙 **Dark / light theme**
 - 🌍 **Multi-currency** — INR, USD, EUR, GBP, AED
 - 🏷️ **Custom categories**, onboarding, empty states, form validation
@@ -89,6 +91,8 @@ test/                          # Unit tests for calculations & validators
 git clone https://github.com/shivam-maurya-dev/kharchabook.git
 cd kharchabook
 flutter pub get
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
 flutter run
 ```
 
@@ -101,12 +105,13 @@ flutter build apk --release
 
 > First time only: if the `android/` folder is missing, generate platform
 > folders with `flutter create . --project-name kharchabook` (it will not
-> overwrite `lib/`), then run again.
+> overwrite `lib/`), run `python3 tool/patch_android.py` for notification
+> permissions, then run again.
 
 ## Roadmap
 
-- [ ] Local notifications for bill reminders
-- [ ] Hindi / Gujarati language support
+- [x] Local notifications for bill reminders
+- [x] Hindi / Gujarati language support
 - [ ] Home-screen widget with today's expense
 - [ ] Google Drive backup (optional, user-controlled)
 - [ ] Publish on Google Play

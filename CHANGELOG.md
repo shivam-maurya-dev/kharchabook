@@ -3,6 +3,28 @@
 All notable changes to KharchaBook are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.1.0] - 2026-12-23
+### Fixed / Added (industry-level audit fixes)
+- Recurring transactions now auto-post missed occurrences on app start
+- Bill reminders send local notifications; paying a bill records the
+  expense and rolls recurring bills to the next due date
+- PIN stored as salted SHA-256 hash (legacy PINs migrated), 5-attempt
+  lockout, relock on background, current PIN required to change/remove,
+  forgot-PIN recovery with warning
+- Database migration (schema v3) that never drops user data
+- App icon + splash screen generated from `assets/icon.png`
+- Error handling with retry screen, controller disposal, double-submit guards
+- CI no longer hides analyze/test failures
+- Money keeps paise (₹250.50 no longer shows as ₹251)
+- Wallets: create with type + opening balance, edit/rename, guarded delete
+- Backup includes custom categories and settings, is validated before
+  restore, and can be restored from a file; CSV import added
+- Hindi / Gujarati / English language setting for main labels
+- Bill photo attachment (camera/gallery, copied into app storage)
+- Reports month picker (any month, not only current)
+- Delete confirmations with Undo for transactions, wallets, budgets,
+  goals and reminders
+
 ## [1.0.0] - 2026-12-23
 ### Added
 - Income, expense and wallet-to-wallet transfers
