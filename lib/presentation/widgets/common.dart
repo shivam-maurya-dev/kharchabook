@@ -51,14 +51,15 @@ class TxnTile extends StatelessWidget {
     final isTransfer = txn.type == TxnType.transfer;
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: info.color.withOpacity(.15),
+        backgroundColor: info.color.withValues(alpha: .15),
         child: Icon(isTransfer ? Icons.swap_horiz : info.icon, color: info.color),
       ),
       title: Text(isTransfer ? '${txn.wallet} → ${txn.toWallet}' : txn.category),
       subtitle: Text(
           '${DateFormat('dd MMM yyyy').format(txn.date)} • ${txn.wallet} • ${txn.paymentMode}'
           '${txn.isRecurring ? ' • ${txn.recurrence}' : ''}'
-          '${txn.note.isEmpty ? '' : ' • ${txn.note}'}'),
+          '${txn.note.isEmpty ? '' : ' • ${txn.note}'}'
+          '${txn.attachmentPath.isEmpty ? '' : ' • 📎 bill photo'}'),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(
           '${isIncome ? '+' : isTransfer ? '' : '-'}${money(txn.amount)}',
@@ -93,4 +94,26 @@ Future<bool> confirmDialog(BuildContext context, String title, String body) asyn
     ),
   );
   return result ?? false;
+}
+
+/// Shows a SnackBar with an Undo action after a delete.
+void showUndoSnackBar(
+    BuildContext context, String message, Future<void> Function() onUndo) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(message),
+    duration: const Duration(seconds: 5),
+    action: SnackBarAction(
+      label: 'Undo',
+      onPressed: () async {
+        try {
+          await onUndo();
+        } catch (_) {}
+      },
+    ),
+  ));
+}
+
+void showErrorSnackBar(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Something went wrong: $error')));
 }
