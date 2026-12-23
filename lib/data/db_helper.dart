@@ -12,7 +12,7 @@ import '../domain/wallet.dart';
 class DbHelper {
   DbHelper._();
   static final DbHelper instance = DbHelper._();
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
   Database? _db;
   Future<Database> get db async => _db ??= await _open();
 
@@ -28,7 +28,7 @@ class DbHelper {
         'category TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, '
         'note TEXT, paymentMode TEXT, wallet TEXT, toWallet TEXT, '
         'isRecurring INTEGER, recurrence TEXT, attachmentPath TEXT, '
-        'recurringParentId INTEGER)');
+        'recurringParentId INTEGER, payee TEXT, tags TEXT)');
     await d.execute(
         'CREATE TABLE IF NOT EXISTS custom_categories(name TEXT PRIMARY KEY)');
     await d.execute('CREATE TABLE IF NOT EXISTS wallets('
@@ -45,6 +45,18 @@ class DbHelper {
         'id INTEGER PRIMARY KEY AUTOINCREMENT, '
         'title TEXT NOT NULL, amount REAL NOT NULL, dueDate TEXT NOT NULL, '
         'isPaid INTEGER, recurrence TEXT)');
+    // v4 feature tables (generic rows, see features_screens)
+    for (final sql in [
+      'CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, phone TEXT, upiId TEXT)',
+      'CREATE TABLE IF NOT EXISTS udhaar(id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, lent INTEGER, amount REAL, repaid REAL, date TEXT, note TEXT)',
+      'CREATE TABLE IF NOT EXISTS split_groups(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, members TEXT)',
+      'CREATE TABLE IF NOT EXISTS split_expenses(id INTEGER PRIMARY KEY AUTOINCREMENT, groupId INTEGER, title TEXT, amount REAL, paidBy TEXT, participants TEXT, settled TEXT, date TEXT)',
+      'CREATE TABLE IF NOT EXISTS cards(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, limitAmount REAL, dueAmount REAL, statementDay INTEGER, dueDay INTEGER)',
+      'CREATE TABLE IF NOT EXISTS emis(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, monthly REAL, totalMonths INTEGER, paidMonths INTEGER, dueDay INTEGER)',
+      'CREATE TABLE IF NOT EXISTS subscriptions(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, amount REAL, cycle TEXT, nextDate TEXT)',
+      'CREATE TABLE IF NOT EXISTS drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL, isDebit INTEGER, payee TEXT, source TEXT, raw TEXT, dedupeKey TEXT UNIQUE, date TEXT)',
+      'CREATE TABLE IF NOT EXISTS templates(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, amount REAL, category TEXT, type TEXT, note TEXT, payee TEXT, tags TEXT, wallet TEXT)',
+    ]) { await d.execute(sql); }
   }
 
   static Future<void> _create(Database d, int v) async {
@@ -75,6 +87,14 @@ class DbHelper {
       if (!await _hasColumn(d, 'transactions', 'recurringParentId')) {
         await d.execute(
             'ALTER TABLE transactions ADD COLUMN recurringParentId INTEGER');
+      }
+    }
+    if (oldV < 4) {
+      for (final col in ['payee', 'tags']) {
+        if (!await _hasColumn(d, 'transactions', col)) {
+          await d.execute(
+              "ALTER TABLE transactions ADD COLUMN $col TEXT DEFAULT ''");
+        }
       }
     }
   }
@@ -167,6 +187,20 @@ class DbHelper {
   Future<void> deleteReminder(int id) async =>
       (await db).delete('reminders', where: 'id=?', whereArgs: [id]);
 
+  static const featureTables = [
+    'people','udhaar','split_groups','split_expenses','cards','emis',
+    'subscriptions','drafts','templates',
+  ];
+  Future<List<Map<String, Object?>>> rows(String table) async =>
+      (await db).query(table, orderBy: 'id DESC');
+  Future<int> insertRow(String table, Map<String, Object?> row) async =>
+      (await db).insert(table, Map.of(row)..remove('id'),
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+  Future<void> updateRow(String table, Map<String, Object?> row) async =>
+      (await db).update(table, row, where: 'id=?', whereArgs: [row['id']]);
+  Future<void> deleteRow(String table, int id) async =>
+      (await db).delete(table, where: 'id=?', whereArgs: [id]);
+
   Future<List<String>> customCategories() async {
     final rows = await (await db).query('custom_categories', orderBy: 'name');
     return rows.map((r) => r['name'] as String).toList();
@@ -185,6 +219,7 @@ class DbHelper {
     required List<SavingsGoal> goals,
     required List<BillReminder> reminders,
     List<String> customCategories = const [],
+    Map<String, List<Map<String, Object?>>> featureRows = const {},
   }) async {
     final d = await db;
     await d.transaction((txn) async {
@@ -195,6 +230,7 @@ class DbHelper {
         'goals',
         'reminders',
         'custom_categories',
+        ...featureTables,
       ]) {
         await txn.delete(table);
       }
@@ -217,6 +253,13 @@ class DbHelper {
       for (final c in customCategories) {
         await txn.insert('custom_categories', {'name': c},
             conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      for (final entry in featureRows.entries) {
+        if (!featureTables.contains(entry.key)) continue;
+        for (final row in entry.value) {
+          await txn.insert(entry.key, Map.of(row)..remove('id'),
+              conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
       }
     });
   }

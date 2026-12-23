@@ -78,6 +78,21 @@ class NotificationService {
     } catch (_) {}
   }
 
+  Future<void> showBudgetAlert(String title, String body) async {
+    await init();
+    if (!_ready) return;
+    try {
+      await _plugin.show(900001, title, body,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'budget_alerts', 'Budget Alerts',
+              channelDescription: 'Alerts when budget is almost used',
+              importance: Importance.high, priority: Priority.high),
+            iOS: DarwinNotificationDetails(),
+          ));
+    } catch (e) { debugPrint('Budget alert failed: $e'); }
+  }
+
   Future<void> rescheduleAll(List<BillReminder> reminders,
       String Function(double) money) async {
     for (final r in reminders) {

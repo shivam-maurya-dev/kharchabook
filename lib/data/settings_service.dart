@@ -17,6 +17,18 @@ class SettingsService {
   static Future<bool> onboardingDone() async => (await _p).getBool('onboardingDone') ?? false;
   static Future<void> setOnboardingDone() async => (await _p).setBool('onboardingDone', true);
 
+  static Future<bool> hideBalances() async => (await _p).getBool('hideBalances') ?? false;
+  static Future<void> setHideBalances(bool v) async => (await _p).setBool('hideBalances', v);
+  static Future<bool> biometric() async => (await _p).getBool('biometric') ?? false;
+  static Future<void> setBiometric(bool v) async => (await _p).setBool('biometric', v);
+  static Future<int> autoLockMinutes() async => (await _p).getInt('autoLockMinutes') ?? 0;
+  static Future<void> setAutoLockMinutes(int v) async => (await _p).setInt('autoLockMinutes', v);
+  static Future<int> salaryDay() async => (await _p).getInt('salaryDay') ?? 1;
+  static Future<void> setSalaryDay(int v) async => (await _p).setInt('salaryDay', v.clamp(1,28));
+  static Future<bool> budgetRollover() async => (await _p).getBool('budgetRollover') ?? false;
+  static Future<void> setBudgetRollover(bool v) async => (await _p).setBool('budgetRollover', v);
+  static Future<String> upiId() async => (await _p).getString('upiId') ?? '';
+  static Future<void> setUpiId(String v) async => (await _p).setString('upiId', v);
   static const maxPinAttempts = 5;
   static const lockoutDuration = Duration(minutes: 5);
   static String _hash(String salt, String pin) =>

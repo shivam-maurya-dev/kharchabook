@@ -21,6 +21,7 @@ typedef BackupData = ({
   List<BillReminder> reminders,
   List<String> customCategories,
   Map<String, dynamic> settings,
+  Map<String, List<Map<String, Object?>>> featureRows,
 });
 
 class ExportService {
@@ -139,10 +140,11 @@ class ExportService {
     required List<BillReminder> reminders,
     List<String> customCategories = const [],
     Map<String, dynamic> settings = const {},
+    Map<String, List<Map<String, Object?>>> featureRows = const {},
   }) async {
     final json = jsonEncode({
       'app': 'KharchaBook',
-      'version': 3,
+      'version': 4,
       'exportedAt': DateTime.now().toIso8601String(),
       'transactions': txns.map((t) => t.toJson()).toList(),
       'wallets': wallets.map((w) => w.toJson()).toList(),
@@ -151,6 +153,7 @@ class ExportService {
       'reminders': reminders.map((r) => r.toJson()).toList(),
       'customCategories': customCategories,
       'settings': settings,
+      'featureRows': featureRows,
     });
     final f = await _tempFile('kharchabook-backup.json', json);
     await Share.shareXFiles([XFile(f.path)], text: 'KharchaBook backup');
@@ -174,7 +177,7 @@ class ExportService {
           'Not a KharchaBook backup (missing app marker)');
     }
     final version = data['version'];
-    if (version is! num || version < 1 || version > 3) {
+    if (version is! num || version < 1 || version > 4) {
       throw FormatException('Unsupported backup version: $version');
     }
     for (final key in ['transactions', 'wallets', 'budgets', 'goals', 'reminders']) {
@@ -216,6 +219,14 @@ class ExportService {
       reminders: parse('reminders', BillReminder.fromJson),
       customCategories: cats,
       settings: settings,
+      featureRows: {
+        if (data['featureRows'] is Map)
+          for (final e in (data['featureRows'] as Map).entries)
+            e.key.toString(): [
+              for (final row in (e.value as List? ?? []))
+                Map<String, Object?>.from(row as Map),
+            ],
+      },
     );
   }
 
