@@ -1,2 +1,128 @@
-# kharchabook
-KharchaBook — offline-first expense tracker built with Flutter. Wallets, budgets, goals, reports, PIN lock.
+# KharchaBook 📒
+
+**Track every rupee. 100% offline. 100% private.**
+
+KharchaBook is a full-featured, offline-first expense tracker built with Flutter
+for Indian users — students, families, freelancers and small shopkeepers.
+No account, no server, no ads: your money data never leaves your phone.
+
+![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)
+![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart)
+![Platform](https://img.shields.io/badge/Platform-Android-green)
+![License](https://img.shields.io/badge/License-MIT-blue)
+![CI](https://github.com/shivam-maurya-dev/kharchabook/actions/workflows/flutter.yml/badge.svg)
+
+## Screenshots
+
+| Home | Add Transaction | Reports | History |
+| --- | --- | --- | --- |
+| _screenshot coming soon_ | _screenshot coming soon_ | _screenshot coming soon_ | _screenshot coming soon_ |
+
+> Add screenshots in `assets/screenshots/` and link them here after first run.
+
+## Features
+
+- 💰 **Income, expenses & transfers** between wallets
+- 👛 **Wallets / accounts** — Cash, Bank, UPI and custom wallets with live balances
+- 🎯 **Budgets** — overall and per-category monthly limits with near/over-budget alerts
+- 🏁 **Savings goals** — target, saved amount and progress bar
+- 🔔 **Bill reminders** — rent, EMI, recharge; overdue bills highlighted
+- 🔁 **Recurring transactions** — daily, weekly, monthly, yearly
+- 📊 **Reports** — category pie chart and 6-month expense bar chart
+- 🔍 **History** — search, filter by type/category, sort by date/amount
+- 📄 **Export** — PDF report and CSV, share on WhatsApp or email
+- 💾 **Backup & restore** — full JSON backup of all data
+- 🔐 **PIN lock** for privacy
+- 🌙 **Dark / light theme**
+- 🌍 **Multi-currency** — INR, USD, EUR, GBP, AED
+- 🏷️ **Custom categories**, onboarding, empty states, form validation
+
+## Tech Stack
+
+| Area | Technology |
+| --- | --- |
+| Framework | Flutter (Material 3) |
+| Language | Dart |
+| Database | SQLite (`sqflite`) — offline-first |
+| Charts | `fl_chart` |
+| Export | `pdf`, `printing`, `share_plus` |
+| Settings | `shared_preferences` |
+| CI | GitHub Actions (analyze + test + build) |
+
+## Architecture
+
+Clean, layered architecture — easy to read, test and extend:
+
+```
+lib/
+├── main.dart                  # App entry, onboarding + PIN gate, bottom navigation
+├── core/                      # Theme, currency, validators, pure calculations
+│   ├── app_theme.dart
+│   ├── calculations.dart      # Testable money math (no Flutter/DB dependency)
+│   ├── currency.dart
+│   └── validators.dart
+├── domain/                    # Plain models
+│   ├── transaction.dart  wallet.dart  budget.dart
+│   ├── goal.dart         reminder.dart  category.dart
+├── data/                      # SQLite, settings, export/backup
+│   ├── db_helper.dart
+│   ├── settings_service.dart
+│   └── export_service.dart
+└── presentation/
+    ├── state/app_state.dart   # ChangeNotifier state management
+    ├── widgets/common.dart    # Empty states, transaction tile, dialogs
+    └── screens/               # Home, History, Reports, Settings,
+                               # Add/Edit, Wallets, Budgets, Goals,
+                               # Reminders, Categories, Onboarding, PIN
+test/                          # Unit tests for calculations & validators
+```
+
+## Getting Started
+
+### Prerequisites
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x
+- Android Studio / VS Code with Flutter extension
+- An Android device or emulator
+
+### Run
+```bash
+git clone https://github.com/shivam-maurya-dev/kharchabook.git
+cd kharchabook
+flutter pub get
+flutter run
+```
+
+### Test & build
+```bash
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+> First time only: if the `android/` folder is missing, generate platform
+> folders with `flutter create . --project-name kharchabook` (it will not
+> overwrite `lib/`), then run again.
+
+## Roadmap
+
+- [ ] Local notifications for bill reminders
+- [ ] Hindi / Gujarati language support
+- [ ] Home-screen widget with today's expense
+- [ ] Google Drive backup (optional, user-controlled)
+- [ ] Publish on Google Play
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Author
+
+**Shivam Maurya** — Junior Software Developer, Surat, Gujarat
+
+- Portfolio: https://shivam-maurya-dev.github.io/
+- GitHub: https://github.com/shivam-maurya-dev
+- LinkedIn: https://www.linkedin.com/in/shivam-maurya-99b9a0457/
+
+## License
+
+MIT — see [LICENSE](LICENSE). Free to use, modify and share.
