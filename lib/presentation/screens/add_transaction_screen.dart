@@ -199,7 +199,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           if (_type != TxnType.transfer) ...[
             DropdownButtonFormField<String>(
               value: _category,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                   labelText: widget.state.t('category'), border: const OutlineInputBorder()),
               items: _categories
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
