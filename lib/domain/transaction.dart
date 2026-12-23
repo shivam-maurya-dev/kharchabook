@@ -13,7 +13,9 @@ class Txn {
   final bool isRecurring;
   final String recurrence; // none, daily, weekly, monthly, yearly
   final String attachmentPath; // bill/receipt photo path, '' if none
-  final int? recurringParentId; // set on auto-posted copies
+  final int? recurringParentId;
+  final String payee;
+  final String tags; // comma separated
 
   const Txn({
     this.id,
@@ -29,6 +31,8 @@ class Txn {
     this.recurrence = 'none',
     this.attachmentPath = '',
     this.recurringParentId,
+    this.payee = '',
+    this.tags = '',
   });
 
   Map<String, Object?> toMap() => {
@@ -45,6 +49,8 @@ class Txn {
         'recurrence': recurrence,
         'attachmentPath': attachmentPath,
         'recurringParentId': recurringParentId,
+        'payee': payee,
+        'tags': tags,
       };
 
   factory Txn.fromMap(Map<String, Object?> m) => Txn(
@@ -61,6 +67,8 @@ class Txn {
         recurrence: (m['recurrence'] ?? 'none') as String,
         attachmentPath: (m['attachmentPath'] ?? '') as String,
         recurringParentId: m['recurringParentId'] as int?,
+        payee: (m['payee'] ?? '') as String,
+        tags: (m['tags'] ?? '') as String,
       );
 
   Map<String, Object?> toJson() => toMap();
@@ -80,6 +88,8 @@ class Txn {
     String? recurrence,
     String? attachmentPath,
     int? recurringParentId,
+    String? payee,
+    String? tags,
   }) =>
       Txn(
         id: id ?? this.id,
@@ -95,6 +105,8 @@ class Txn {
         recurrence: recurrence ?? this.recurrence,
         attachmentPath: attachmentPath ?? this.attachmentPath,
         recurringParentId: recurringParentId ?? this.recurringParentId,
+        payee: payee ?? this.payee,
+        tags: tags ?? this.tags,
       );
 
   /// Next occurrence strictly after [from] for this recurrence rule.
