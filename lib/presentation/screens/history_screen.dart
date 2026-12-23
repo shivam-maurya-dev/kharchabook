@@ -49,7 +49,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         widget.state.txns.map((t) => t.category).toSet().toList()..sort();
     final list = _filtered;
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      appBar: AppBar(title: Text(widget.state.t('history'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(16),
@@ -128,8 +128,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                       onDelete: () async {
                         if (await confirmDialog(context, 'Delete transaction?',
-                            'This cannot be undone.')) {
+                            'You can undo for a few seconds.')) {
                           await widget.state.deleteTxn(t.id!);
+                          if (context.mounted) {
+                            showUndoSnackBar(
+                                context,
+                                'Transaction deleted',
+                                () => widget.state.saveTxn(Txn(
+                                      amount: t.amount,
+                                      category: t.category,
+                                      type: t.type,
+                                      date: t.date,
+                                      note: t.note,
+                                      paymentMode: t.paymentMode,
+                                      wallet: t.wallet,
+                                      toWallet: t.toWallet,
+                                      isRecurring: t.isRecurring,
+                                      recurrence: t.recurrence,
+                                      attachmentPath: t.attachmentPath,
+                                      recurringParentId: t.recurringParentId,
+                                    )));
+                          }
                         }
                       },
                     );

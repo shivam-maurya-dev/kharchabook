@@ -26,7 +26,7 @@ class HomeScreen extends StatelessWidget {
               builder: (_) => AddTransactionScreen(state: state)),
         ),
         icon: const Icon(Icons.add),
-        label: const Text('Add'),
+        label: Text(state.t('add')),
       ),
       body: RefreshIndicator(
         onRefresh: state.refresh,
@@ -38,7 +38,7 @@ class HomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Total balance (all wallets)',
+                  Text(state.t('totalBalance'),
                       style: Theme.of(context).textTheme.bodyMedium),
                   Text(state.money(state.totalBalance),
                       style: Theme.of(context).textTheme.headlineMedium),
@@ -46,11 +46,11 @@ class HomeScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _mini(context, 'Income • ${DateFormat('MMM').format(state.now)}',
+                      _mini(context, '${state.t('income')} • ${DateFormat('MMM').format(state.now)}',
                           state.money(state.monthIncome), Colors.green),
-                      _mini(context, 'Expense • ${DateFormat('MMM').format(state.now)}',
+                      _mini(context, '${state.t('expense')} • ${DateFormat('MMM').format(state.now)}',
                           state.money(state.monthExpense), Colors.red),
-                      _mini(context, 'Saved',
+                      _mini(context, state.t('saved'),
                           state.money(state.monthBalance), Colors.blue),
                     ],
                   ),
@@ -64,7 +64,7 @@ class HomeScreen extends StatelessWidget {
           ],
           if (state.upcomingBills.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('Upcoming bills',
+            Text(state.t('upcomingBills'),
                 style: Theme.of(context).textTheme.titleMedium),
             ...state.upcomingBills.take(3).map((r) => ListTile(
                   leading: Icon(Icons.notifications_active,
@@ -79,15 +79,15 @@ class HomeScreen extends StatelessWidget {
           ],
           const SizedBox(height: 16),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Recent transactions',
+            Text(state.t('recent'),
                 style: Theme.of(context).textTheme.titleMedium),
-            TextButton(onPressed: onSeeAll, child: const Text('See all')),
+            TextButton(onPressed: onSeeAll, child: Text(state.t('seeAll'))),
           ]),
           if (recent.isEmpty)
-            const EmptyState(
+            EmptyState(
               icon: Icons.receipt_long_outlined,
-              title: 'No transactions yet',
-              subtitle: 'Tap Add to record your first income or expense.',
+              title: state.t('noTransactions'),
+              subtitle: state.t('noTransactionsSub'),
             )
           else
             ...recent.map((t) => TxnTile(
@@ -120,9 +120,9 @@ class HomeScreen extends StatelessWidget {
     final near = Calculations.isNearBudget(spent, limit);
     return Card(
       color: over
-          ? Colors.red.withOpacity(.12)
+          ? Colors.red.withValues(alpha: .12)
           : near
-              ? Colors.orange.withOpacity(.12)
+              ? Colors.orange.withValues(alpha: .12)
               : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -133,10 +133,10 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               over
-                  ? 'Budget exceeded!'
+                  ? state.t('budgetExceeded')
                   : near
-                      ? 'Budget almost full'
-                      : 'Monthly budget',
+                      ? state.t('budgetAlmostFull')
+                      : state.t('monthlyBudget'),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ]),

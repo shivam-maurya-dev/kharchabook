@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/validators.dart';
 import '../../data/settings_service.dart';
+import '../widgets/common.dart';
 
-/// Unlock screen shown on launch when a PIN is set.
+/// Unlock screen shown on launch / after backgrounding when a PIN is set.
+/// Wrong attempts are limited; after 5 failures unlock is blocked 5 minutes.
 class PinScreen extends StatefulWidget {
   final VoidCallback onUnlocked;
   const PinScreen({super.key, required this.onUnlocked});
@@ -14,15 +16,50 @@ class _PinScreenState extends State<PinScreen> {
   final _form = GlobalKey<FormState>();
   final _pin = TextEditingController();
   String? _error;
+  bool _checking = false;
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
 
   Future<void> _check() async {
-    if (!_form.currentState!.validate()) return;
-    final saved = await SettingsService.pin();
-    if (_pin.text == saved) {
-      widget.onUnlocked();
-    } else {
-      setState(() => _error = 'Wrong PIN, try again');
+    if (_checking || !_form.currentState!.validate()) return;
+    setState(() => _checking = true);
+    try {
+      final lockout = await SettingsService.pinLockoutSeconds();
+      if (lockout > 0) {
+        setState(() => _error =
+            'Too many wrong attempts. Try again in ${(lockout / 60).ceil()} minute(s).');
+        return;
+      }
+      if (await SettingsService.verifyPin(_pin.text)) {
+        widget.onUnlocked();
+      } else {
+        final left = await SettingsService.pinAttemptsLeft();
+        final locked = await SettingsService.pinLockoutSeconds();
+        setState(() => _error = locked > 0
+            ? 'Too many wrong attempts. Locked for 5 minutes.'
+            : 'Wrong PIN. $left attempt(s) left.');
+        _pin.clear();
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
+  }
+
+  Future<void> _forgot() async {
+    final ok = await confirmDialog(
+      context,
+      'Forgot PIN?',
+      'Warning: resetting removes the PIN lock only. Your data stays, '
+          'but anyone with this phone can then open the app. '
+          'Set a new PIN immediately after unlocking.',
+    );
+    if (!ok) return;
+    await SettingsService.resetPin();
+    widget.onUnlocked();
   }
 
   @override
@@ -49,6 +86,7 @@ class _PinScreenState extends State<PinScreen> {
                   maxLength: 4,
                   textAlign: TextAlign.center,
                   validator: Validators.pin,
+                  onFieldSubmitted: (_) => _check(),
                   decoration: InputDecoration(
                     labelText: '4-digit PIN',
                     errorText: _error,
@@ -56,7 +94,11 @@ class _PinScreenState extends State<PinScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: _check, child: const Text('Unlock')),
+                FilledButton(
+                    onPressed: _checking ? null : _check,
+                    child: const Text('Unlock')),
+                TextButton(
+                    onPressed: _forgot, child: const Text('Forgot PIN?')),
               ],
             ),
           ),

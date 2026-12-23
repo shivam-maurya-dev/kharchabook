@@ -11,10 +11,11 @@ import '../state/app_state.dart';
 import '../widgets/common.dart';
 
 Future<String?> _textDialog(BuildContext context, String title, String label,
-    {bool number = false, String initial = ''}) {
+    {bool number = false, String initial = ''}) async {
   final controller = TextEditingController(text: initial);
   final form = GlobalKey<FormState>();
-  return showDialog<String>(
+  var submitted = false;
+  final result = await showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title),
@@ -34,7 +35,9 @@ Future<String?> _textDialog(BuildContext context, String title, String label,
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
         FilledButton(
           onPressed: () {
+            if (submitted) return;
             if (form.currentState!.validate()) {
+              submitted = true;
               Navigator.pop(c, controller.text.trim());
             }
           },
@@ -43,6 +46,80 @@ Future<String?> _textDialog(BuildContext context, String title, String label,
       ],
     ),
   );
+  controller.dispose();
+  return result;
+}
+
+/// Wallet create/edit dialog: name, type and opening balance.
+Future<Wallet?> _walletDialog(BuildContext context, {Wallet? existing}) {
+  final name = TextEditingController(text: existing?.name ?? '');
+  final opening = TextEditingController(
+      text: existing == null ? '0' : existing.openingBalance.toString());
+  var type = existing?.type ?? 'Cash';
+  final form = GlobalKey<FormState>();
+  var submitted = false;
+  return showDialog<Wallet>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setLocal) => AlertDialog(
+        title: Text(existing == null ? 'New wallet' : 'Edit wallet'),
+        content: Form(
+          key: form,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              controller: name,
+              validator: (v) => Validators.required(v, 'Wallet name'),
+              decoration: const InputDecoration(labelText: 'Wallet name'),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: type,
+              decoration: const InputDecoration(labelText: 'Type'),
+              items: const ['Cash', 'Bank', 'UPI', 'Card']
+                  .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                  .toList(),
+              onChanged: (v) => setLocal(() => type = v ?? 'Cash'),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: opening,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) =>
+                  (v == null || double.tryParse(v.trim()) == null)
+                      ? 'Enter a valid number'
+                      : null,
+              decoration:
+                  const InputDecoration(labelText: 'Opening balance'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (submitted || !form.currentState!.validate()) return;
+              submitted = true;
+              Navigator.pop(
+                  c,
+                  Wallet(
+                    id: existing?.id,
+                    name: name.text.trim(),
+                    type: type,
+                    openingBalance: double.parse(opening.text.trim()),
+                  ));
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ),
+  ).whenComplete(() {
+    name.dispose();
+    opening.dispose();
+  });
 }
 
 // ---------------- Wallets ----------------
@@ -55,9 +132,19 @@ class WalletsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Wallets & Accounts')),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final name = await _textDialog(context, 'New wallet', 'Wallet name');
-          if (name != null && name.isNotEmpty) {
-            await state.addWallet(Wallet(name: name, type: 'Cash'));
+          final w = await _walletDialog(context);
+          if (w == null) return;
+          if (state.wallets.any((x) => x.name == w.name)) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('A wallet with this name already exists')));
+            }
+            return;
+          }
+          try {
+            await state.addWallet(w);
+          } catch (e) {
+            if (context.mounted) showErrorSnackBar(context, e);
           }
         },
         child: const Icon(Icons.add),
@@ -80,11 +167,69 @@ class WalletsScreen extends StatelessWidget {
                     ),
                     title: Text(w.name,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(w.type),
-                    trailing: Text(state.money(bal),
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: bal < 0 ? Colors.red : Colors.green)),
+                    subtitle: Text(
+                        '${w.type} • Opening ${state.money(w.openingBalance)}'),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(state.money(bal),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: bal < 0 ? Colors.red : Colors.green)),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: 'Edit wallet',
+                        onPressed: () async {
+                          final edited =
+                              await _walletDialog(context, existing: w);
+                          if (edited == null) return;
+                          if (edited.name != w.name &&
+                              state.wallets
+                                  .any((x) => x.name == edited.name)) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'A wallet with this name already exists')));
+                            }
+                            return;
+                          }
+                          try {
+                            await state.updateWallet(edited, w.name);
+                          } catch (e) {
+                            if (context.mounted) {
+                              showErrorSnackBar(context, e);
+                            }
+                          }
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Delete wallet',
+                        onPressed: () async {
+                          if (state.wallets.length <= 1) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'At least one wallet is required')));
+                            return;
+                          }
+                          if (state.walletInUse(w.name)) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Wallet has transactions, cannot delete')));
+                            return;
+                          }
+                          if (await confirmDialog(context, 'Delete wallet?',
+                              'Delete "${w.name}"? You can undo for a few seconds.')) {
+                            await state.deleteWallet(w.id!);
+                            if (context.mounted) {
+                              showUndoSnackBar(context, 'Wallet deleted',
+                                  () => state.addWallet(w));
+                            }
+                          }
+                        },
+                      ),
+                    ]),
                   ),
                 );
               }).toList(),
@@ -139,7 +284,18 @@ class BudgetsScreen extends StatelessWidget {
                               const Chip(label: Text('Near limit')),
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
-                              onPressed: () => state.deleteBudget(b.id!),
+                              onPressed: () async {
+                                if (await confirmDialog(
+                                    context,
+                                    'Delete budget?',
+                                    'Delete ${b.category} budget?')) {
+                                  await state.deleteBudget(b.id!);
+                                  if (context.mounted) {
+                                    showUndoSnackBar(context, 'Budget deleted',
+                                        () => state.saveBudget(b));
+                                  }
+                                }
+                              },
                             ),
                           ]),
                           LinearProgressIndicator(
@@ -238,7 +394,23 @@ class GoalsScreen extends StatelessWidget {
                             Text('${(g.progress * 100).toStringAsFixed(0)}%'),
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
-                              onPressed: () => state.deleteGoal(g.id!),
+                              onPressed: () async {
+                                if (await confirmDialog(context, 'Delete goal?',
+                                    'Delete "${g.name}"?')) {
+                                  await state.deleteGoal(g.id!);
+                                  if (context.mounted) {
+                                    showUndoSnackBar(
+                                        context,
+                                        'Goal deleted',
+                                        () => state.saveGoal(SavingsGoal(
+                                              name: g.name,
+                                              target: g.target,
+                                              saved: g.saved,
+                                              deadline: g.deadline,
+                                            )));
+                                  }
+                                }
+                              },
                             ),
                           ]),
                           LinearProgressIndicator(value: g.progress),
@@ -329,12 +501,40 @@ class RemindersScreen extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     Checkbox(
                       value: r.isPaid,
-                      onChanged: (v) =>
-                          state.saveReminder(r.copyWith(isPaid: v ?? false)),
+                      onChanged: (v) async {
+                        try {
+                          await state.setReminderPaid(r, v ?? false);
+                          if ((v ?? false) && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(r.recurrence == 'none'
+                                    ? 'Bill paid, expense recorded'
+                                    : 'Bill paid, expense recorded, next bill scheduled')));
+                          }
+                        } catch (e) {
+                          if (context.mounted) showErrorSnackBar(context, e);
+                        }
+                      },
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline),
-                      onPressed: () => state.deleteReminder(r.id!),
+                      onPressed: () async {
+                        if (await confirmDialog(context, 'Delete reminder?',
+                            'Delete "${r.title}"?')) {
+                          await state.deleteReminder(r);
+                          if (context.mounted) {
+                            showUndoSnackBar(
+                                context,
+                                'Reminder deleted',
+                                () => state.saveReminder(BillReminder(
+                                      title: r.title,
+                                      amount: r.amount,
+                                      dueDate: r.dueDate,
+                                      isPaid: r.isPaid,
+                                      recurrence: r.recurrence,
+                                    )));
+                          }
+                        }
+                      },
                     ),
                   ]),
                 );

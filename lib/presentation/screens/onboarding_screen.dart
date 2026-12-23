@@ -20,6 +20,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'See where money goes, save for goals, and never miss a bill.'),
   ];
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   Future<void> _finish() async {
     await SettingsService.setOnboardingDone();
     widget.onDone();

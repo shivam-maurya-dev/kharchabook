@@ -1,4 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
 import '../../core/validators.dart';
 import '../../domain/category.dart';
@@ -26,6 +30,57 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late DateTime _date = widget.existing?.date ?? DateTime.now();
   late bool _recurring = widget.existing?.isRecurring ?? false;
   late String _recurrence = widget.existing?.recurrence ?? 'monthly';
+  late String _attachment = widget.existing?.attachmentPath ?? '';
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final picked = await ImagePicker()
+          .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+      if (picked == null) return;
+      // Copy into app storage so the photo survives gallery cleanup.
+      final dir = await getApplicationDocumentsDirectory();
+      final folder = Directory(p.join(dir.path, 'attachments'));
+      await folder.create(recursive: true);
+      final dest = p.join(folder.path,
+          'bill_${DateTime.now().millisecondsSinceEpoch}${p.extension(picked.path)}');
+      await File(picked.path).copy(dest);
+      if (mounted) setState(() => _attachment = dest);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not attach photo: $e')));
+      }
+    }
+  }
+
+  Future<void> _photoOptions() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera),
+            title: const Text('Take photo of bill'),
+            onTap: () => Navigator.pop(c, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library),
+            title: const Text('Choose from gallery'),
+            onTap: () => Navigator.pop(c, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (source != null) await _pickPhoto(source);
+  }
 
   List<String> get _categories {
     final base = (_type == TxnType.income ? incomeCategories : expenseCategories)
@@ -62,20 +117,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ],
       ),
     );
+    controller.dispose();
     if (name != null && name.isNotEmpty) {
       await widget.state.addCustomCategory(name);
-      setState(() => _category = name);
+      if (mounted) setState(() => _category = name);
     }
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (_saving || !_form.currentState!.validate()) return;
     if (_type == TxnType.transfer && _wallet == _toWallet) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('From and To wallet must be different')));
       return;
     }
-    await widget.state.saveTxn(Txn(
+    setState(() => _saving = true);
+    try {
+      await widget.state.saveTxn(Txn(
       id: widget.existing?.id,
       amount: double.parse(_amount.text.trim()),
       category: _type == TxnType.transfer ? 'Transfer' : _category,
@@ -87,8 +145,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       toWallet: _type == TxnType.transfer ? _toWallet : '',
       isRecurring: _recurring,
       recurrence: _recurring ? _recurrence : 'none',
-    ));
-    if (mounted) Navigator.pop(context);
+      attachmentPath: _attachment,
+      recurringParentId: widget.existing?.recurringParentId,
+      ));
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -103,8 +171,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Scaffold(
       appBar: AppBar(
           title: Text(widget.existing == null
-              ? 'Add Transaction'
-              : 'Edit Transaction')),
+              ? widget.state.t('addTransaction')
+              : widget.state.t('editTransaction'))),
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -123,7 +191,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: Validators.amount,
             decoration: InputDecoration(
-              labelText: 'Amount (${widget.state.currency.symbol})',
+              labelText: '${widget.state.t('amount')} (${widget.state.currency.symbol})',
               border: const OutlineInputBorder(),
             ),
           ),
@@ -132,7 +200,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             DropdownButtonFormField<String>(
               value: _category,
               decoration: const InputDecoration(
-                  labelText: 'Category', border: OutlineInputBorder()),
+                  labelText: widget.state.t('category'), border: const OutlineInputBorder()),
               items: _categories
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                   .toList(),
@@ -150,7 +218,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           DropdownButtonFormField<String>(
             value: _wallet,
             decoration: InputDecoration(
-                labelText: _type == TxnType.transfer ? 'From wallet' : 'Wallet',
+                labelText: _type == TxnType.transfer ? 'From wallet' : widget.state.t('wallet'),
                 border: const OutlineInputBorder()),
             items: walletNames
                 .map((w) => DropdownMenuItem(value: w, child: Text(w)))
@@ -194,6 +262,31 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             decoration: const InputDecoration(
                 labelText: 'Note (optional)', border: OutlineInputBorder()),
           ),
+          const SizedBox(height: 16),
+          if (_attachment.isNotEmpty && File(_attachment).existsSync()) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(File(_attachment),
+                  height: 180, width: double.infinity, fit: BoxFit.cover),
+            ),
+            Row(children: [
+              TextButton.icon(
+                onPressed: _photoOptions,
+                icon: const Icon(Icons.photo_library),
+                label: const Text('Change bill photo'),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _attachment = ''),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Remove'),
+              ),
+            ]),
+          ] else
+            OutlinedButton.icon(
+              onPressed: _photoOptions,
+              icon: const Icon(Icons.attach_file),
+              label: const Text('Attach bill photo'),
+            ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Recurring transaction'),
@@ -211,7 +304,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               onChanged: (v) => setState(() => _recurrence = v!),
             ),
           const SizedBox(height: 24),
-          FilledButton(onPressed: _save, child: const Text('Save')),
+          FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving...' : widget.state.t('save'))),
         ]),
       ),
     );

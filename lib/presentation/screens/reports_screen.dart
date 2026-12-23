@@ -7,31 +7,69 @@ import '../../domain/category.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 
-class ReportsScreen extends StatelessWidget {
+class ReportsScreen extends StatefulWidget {
   final AppState state;
   const ReportsScreen({super.key, required this.state});
+  @override
+  State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends State<ReportsScreen> {
+  late DateTime _month = DateTime(widget.state.now.year, widget.state.now.month);
+  AppState get state => widget.state;
+
+  void _shift(int delta) => setState(
+      () => _month = DateTime(_month.year, _month.month + delta));
+
+  Future<void> _pickMonth() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _month,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(state.now.year + 1, 12),
+      helpText: 'Pick any day in the month',
+    );
+    if (picked != null) {
+      setState(() => _month = DateTime(picked.year, picked.month));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final byCategory = Calculations.expenseByCategory(state.thisMonth);
-    final monthly = Calculations.monthlyExpenses(state.txns, state.now);
+    final monthTxns =
+        Calculations.inMonth(state.txns, _month.year, _month.month);
+    final byCategory = Calculations.expenseByCategory(monthTxns);
+    final monthly = Calculations.monthlyExpenses(state.txns,
+        DateTime(_month.year, _month.month, 15));
     final maxMonthly = monthly.fold(0.0, (m, v) => v > m ? v : m);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reports'),
+        title: Text(state.t('reports')),
         actions: [
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
             tooltip: 'Export PDF',
-            onPressed: () => ExportService.sharePdf(
-                state.thisMonth,
-                DateFormat('MMMM yyyy').format(state.now),
-                state.currency.symbol),
+            onPressed: () async {
+              try {
+                await ExportService.sharePdf(
+                    monthTxns,
+                    DateFormat('MMMM yyyy').format(_month),
+                    state.currency.symbol);
+              } catch (e) {
+                if (context.mounted) showErrorSnackBar(context, e);
+              }
+            },
           ),
           IconButton(
             icon: const Icon(Icons.table_chart),
             tooltip: 'Export CSV',
-            onPressed: () => ExportService.shareCsv(state.txns),
+            onPressed: () async {
+              try {
+                await ExportService.shareCsv(state.txns);
+              } catch (e) {
+                if (context.mounted) showErrorSnackBar(context, e);
+              }
+            },
           ),
         ],
       ),
@@ -41,11 +79,32 @@ class ReportsScreen extends StatelessWidget {
               title: 'No data yet',
               subtitle: 'Add transactions to see charts and reports.')
           : ListView(padding: const EdgeInsets.all(16), children: [
-              Text('This month by category',
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                      icon: const Icon(Icons.chevron_left),
+                      tooltip: 'Previous month',
+                      onPressed: () => _shift(-1)),
+                  TextButton.icon(
+                    onPressed: _pickMonth,
+                    icon: const Icon(Icons.calendar_month),
+                    label: Text(DateFormat('MMMM yyyy').format(_month),
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  IconButton(
+                      icon: const Icon(Icons.chevron_right),
+                      tooltip: 'Next month',
+                      onPressed: () => _shift(1)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                  '${DateFormat('MMM yyyy').format(_month)} ${state.t('thisMonthByCategory')}',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 16),
               if (byCategory.isEmpty)
-                const Text('No expenses this month.')
+                Text('No expenses in ${DateFormat('MMMM yyyy').format(_month)}.')
               else ...[
                 SizedBox(
                   height: 220,
@@ -76,7 +135,7 @@ class ReportsScreen extends StatelessWidget {
                     )),
               ],
               const SizedBox(height: 32),
-              Text('Last 6 months expense',
+              Text(state.t('last6Months'),
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 16),
               SizedBox(
@@ -96,8 +155,8 @@ class ReportsScreen extends StatelessWidget {
                       sideTitles: SideTitles(
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
-                          final d = DateTime(state.now.year,
-                              state.now.month - (5 - value.toInt()));
+                          final d = DateTime(_month.year,
+                              _month.month - (5 - value.toInt()));
                           return Text(DateFormat('MMM').format(d));
                         },
                       ),
@@ -121,10 +180,13 @@ class ReportsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(children: [
-                    _row('Income (this month)', state.money(state.monthIncome)),
-                    _row('Expense (this month)', state.money(state.monthExpense)),
+                    _row('${state.t('income')} (${DateFormat('MMM yyyy').format(_month)})',
+                        state.money(Calculations.totalIncome(monthTxns))),
+                    _row('${state.t('expense')} (${DateFormat('MMM yyyy').format(_month)})',
+                        state.money(Calculations.totalExpense(monthTxns))),
                     const Divider(),
-                    _row('Saved (this month)', state.money(state.monthBalance),
+                    _row('${state.t('saved')} (${DateFormat('MMM yyyy').format(_month)})',
+                        state.money(Calculations.balance(monthTxns)),
                         bold: true),
                   ]),
                 ),

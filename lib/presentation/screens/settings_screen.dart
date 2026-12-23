@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/app_strings.dart';
 import '../../core/currency.dart';
 import '../../core/validators.dart';
 import '../../data/db_helper.dart';
@@ -16,17 +20,17 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(state.t('settings'))),
       body: ListView(children: [
         SwitchListTile(
           secondary: const Icon(Icons.dark_mode),
-          title: const Text('Dark mode'),
+          title: Text(state.t('darkMode')),
           value: state.darkMode,
           onChanged: state.setDarkMode,
         ),
         ListTile(
           leading: const Icon(Icons.currency_rupee),
-          title: const Text('Currency'),
+          title: Text(state.t('currency')),
           trailing: DropdownButton<String>(
             value: state.currency.code,
             items: currencies
@@ -38,38 +42,52 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
         ),
+        ListTile(
+          leading: const Icon(Icons.language),
+          title: Text(state.t('language')),
+          trailing: DropdownButton<String>(
+            value: state.language,
+            items: AppStrings.supported.entries
+                .map((e) =>
+                    DropdownMenuItem(value: e.key, child: Text(e.value)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) state.setLanguage(v);
+            },
+          ),
+        ),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.account_balance_wallet),
-          title: const Text('Wallets & Accounts'),
+          title: Text(state.t('wallets')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => WalletsScreen(state: state))),
         ),
         ListTile(
           leading: const Icon(Icons.savings),
-          title: const Text('Budgets'),
+          title: Text(state.t('budgets')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => BudgetsScreen(state: state))),
         ),
         ListTile(
           leading: const Icon(Icons.flag),
-          title: const Text('Savings Goals'),
+          title: Text(state.t('goals')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => GoalsScreen(state: state))),
         ),
         ListTile(
           leading: const Icon(Icons.notifications),
-          title: const Text('Bill Reminders'),
+          title: Text(state.t('reminders')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => RemindersScreen(state: state))),
         ),
         ListTile(
           leading: const Icon(Icons.category),
-          title: const Text('Categories'),
+          title: Text(state.t('categories')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => CategoriesScreen(state: state))),
@@ -86,29 +104,53 @@ class SettingsScreen extends StatelessWidget {
           leading: const Icon(Icons.backup),
           title: const Text('Backup (JSON)'),
           subtitle: const Text('Share / save a full backup file'),
-          onTap: () => ExportService.shareBackupJson(
-            txns: state.txns,
-            wallets: state.wallets,
-            budgets: state.budgets,
-            goals: state.goals,
-            reminders: state.reminders,
-          ),
+          onTap: () async {
+            try {
+              await ExportService.shareBackupJson(
+                txns: state.txns,
+                wallets: state.wallets,
+                budgets: state.budgets,
+                goals: state.goals,
+                reminders: state.reminders,
+                customCategories: state.customCategories,
+                settings: {
+                  'dark': state.darkMode,
+                  'currency': state.currency.code,
+                  'language': state.language,
+                },
+              );
+            } catch (e) {
+              if (context.mounted) showErrorSnackBar(context, e);
+            }
+          },
         ),
         ListTile(
           leading: const Icon(Icons.restore),
           title: const Text('Restore backup'),
-          subtitle: const Text('Paste backup JSON content'),
-          onTap: () => _restoreDialog(context),
+          subtitle: const Text('Choose backup file or paste JSON'),
+          onTap: () => _restoreOptions(context),
         ),
         ListTile(
           leading: const Icon(Icons.table_chart),
           title: const Text('Export CSV'),
-          onTap: () => ExportService.shareCsv(state.txns),
+          onTap: () async {
+            try {
+              await ExportService.shareCsv(state.txns);
+            } catch (e) {
+              if (context.mounted) showErrorSnackBar(context, e);
+            }
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.upload_file),
+          title: const Text('Import CSV'),
+          subtitle: const Text('Add transactions from a KharchaBook CSV'),
+          onTap: () => _importCsv(context),
         ),
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v1.0.0'),
+          title: Text('KharchaBook v1.1.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),
@@ -117,54 +159,222 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _pinDialog(BuildContext context) async {
-    final controller = TextEditingController();
+Future<void> _pinDialog(BuildContext context) async {
+    final hasPin = await SettingsService.hasPin();
+    if (!context.mounted) return;
+    final oldC = TextEditingController();
+    final newC = TextEditingController();
     final form = GlobalKey<FormState>();
+    var submitted = false;
     final action = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('PIN lock'),
         content: Form(
           key: form,
-          child: TextFormField(
-            controller: controller,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            maxLength: 4,
-            validator: Validators.pin,
-            decoration: const InputDecoration(labelText: 'New 4-digit PIN'),
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (hasPin)
+              TextFormField(
+                controller: oldC,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                validator: Validators.pin,
+                decoration: const InputDecoration(labelText: 'Current PIN'),
+              ),
+            TextFormField(
+              controller: newC,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? null : Validators.pin(v),
+              decoration: InputDecoration(
+                  labelText: hasPin ? 'New PIN (blank = keep)' : 'New 4-digit PIN'),
+            ),
+          ]),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, 'remove'),
-              child: const Text('Remove PIN')),
+          if (hasPin)
+            TextButton(
+                onPressed: () {
+                  if (submitted) return;
+                  if (form.currentState!.validate()) {
+                    submitted = true;
+                    Navigator.pop(c, 'remove:${oldC.text}');
+                  }
+                },
+                child: const Text('Remove PIN')),
           TextButton(
               onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
           FilledButton(
             onPressed: () {
+              if (submitted) return;
+              if (!hasPin && Validators.pin(newC.text) != null) {
+                form.currentState!.validate();
+                return;
+              }
               if (form.currentState!.validate()) {
-                Navigator.pop(c, controller.text);
+                submitted = true;
+                Navigator.pop(c, 'set:${oldC.text}:${newC.text}');
               }
             },
-            child: const Text('Set PIN'),
+            child: const Text('Save'),
           ),
         ],
       ),
     );
-    if (action == 'remove') {
-      await SettingsService.setPin(null);
-    } else if (action != null) {
-      await SettingsService.setPin(action);
+    final oldPin = oldC.text;
+    oldC.dispose();
+    newC.dispose();
+    if (action == null || !context.mounted) return;
+    try {
+      if (hasPin && !await SettingsService.verifyPin(oldPin)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Current PIN is wrong')));
+        }
+        return;
+      }
+      if (action.startsWith('remove')) {
+        await SettingsService.setPin(null);
+      } else {
+        final newPin = action.split(':').last;
+        if (newPin.isNotEmpty) await SettingsService.setPin(newPin);
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text(action.startsWith('remove') ? 'PIN removed' : 'PIN saved')));
+      }
+    } catch (e) {
+      if (context.mounted) showErrorSnackBar(context, e);
     }
-    if (context.mounted && action != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(action == 'remove' ? 'PIN removed' : 'PIN set')));
+  }
+
+  Future<String?> _pickTextFile(List<String> extensions) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: extensions,
+      withData: true,
+    );
+    final file = result?.files.single;
+    if (file == null) return null;
+    if (file.bytes != null) return utf8.decode(file.bytes!);
+    if (file.path != null) return File(file.path!).readAsString();
+    return null;
+  }
+
+  Future<void> _restoreOptions(BuildContext context) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.folder_open),
+            title: const Text('Choose backup file (.json)'),
+            onTap: () => Navigator.pop(c, 'file'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.content_paste),
+            title: const Text('Paste backup JSON'),
+            onTap: () => Navigator.pop(c, 'paste'),
+          ),
+        ]),
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice == 'file') {
+      try {
+        final content = await _pickTextFile(['json']);
+        if (content != null && context.mounted) {
+          await _restoreFromContent(context, content);
+        }
+      } catch (e) {
+        if (context.mounted) showErrorSnackBar(context, e);
+      }
+    } else {
+      await _restoreDialog(context);
+    }
+  }
+
+  Future<void> _restoreFromContent(BuildContext context, String content) async {
+    // Validate FIRST: a wrong/damaged file must never wipe current data.
+    final BackupData data;
+    try {
+      data = ExportService.parseBackup(content.trim());
+    } on FormatException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    if (!await confirmDialog(
+        context,
+        'Replace all data?',
+        'Backup has ${data.txns.length} transactions, ${data.wallets.length} '
+            'wallets, ${data.budgets.length} budgets. Current data will be replaced.')) {
+      return;
+    }
+    try {
+      await DbHelper.instance.replaceAll(
+        txns: data.txns,
+        wallets: data.wallets,
+        budgets: data.budgets,
+        goals: data.goals,
+        reminders: data.reminders,
+        customCategories: data.customCategories,
+      );
+      final st = data.settings;
+      if (st['dark'] is bool) await state.setDarkMode(st['dark'] as bool);
+      if (st['currency'] is String) {
+        await state.setCurrency(st['currency'] as String);
+      }
+      if (st['language'] is String) {
+        await state.setLanguage(st['language'] as String);
+      }
+      await state.refresh();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Backup restored successfully')));
+      }
+    } catch (e) {
+      if (context.mounted) showErrorSnackBar(context, e);
+    }
+  }
+
+  Future<void> _importCsv(BuildContext context) async {
+    try {
+      final content = await _pickTextFile(['csv']);
+      if (content == null || !context.mounted) return;
+      final parsed = ExportService.parseCsv(content);
+      if (!await confirmDialog(
+          context,
+          'Import CSV?',
+          '${parsed.txns.length} transactions will be added'
+              '${parsed.skipped > 0 ? ', ${parsed.skipped} invalid rows skipped' : ''}.')) {
+        return;
+      }
+      await state.importTxns(parsed.txns);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Imported ${parsed.txns.length} transactions')));
+      }
+    } on FormatException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (e) {
+      if (context.mounted) showErrorSnackBar(context, e);
     }
   }
 
   Future<void> _restoreDialog(BuildContext context) async {
     final controller = TextEditingController();
+    var submitted = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -189,35 +399,18 @@ class SettingsScreen extends StatelessWidget {
               onPressed: () => Navigator.pop(c, false),
               child: const Text('Cancel')),
           FilledButton(
-              onPressed: () => Navigator.pop(c, true),
+              onPressed: () {
+                if (submitted) return;
+                submitted = true;
+                Navigator.pop(c, true);
+              },
               child: const Text('Restore')),
         ],
       ),
     );
+    final content = controller.text;
+    controller.dispose();
     if (ok != true || !context.mounted) return;
-    if (!await confirmDialog(context, 'Replace all data?',
-        'Current data will be replaced by the backup.')) {
-      return;
-    }
-    try {
-      final data = ExportService.parseBackup(controller.text.trim());
-      await DbHelper.instance.replaceAll(
-        txns: data.txns,
-        wallets: data.wallets,
-        budgets: data.budgets,
-        goals: data.goals,
-        reminders: data.reminders,
-      );
-      await state.refresh();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Backup restored successfully')));
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Invalid backup file')));
-      }
-    }
+    await _restoreFromContent(context, content);
   }
 }
