@@ -238,3 +238,18 @@ res = root / "android/app/src/main/res"
     android:widgetCategory="home_screen" />
 ''')
 print("v2 android patch done")
+
+# R8 dontwarn for unused ML Kit scripts
+pro = root / "android/app/proguard-rules.pro"
+pro.write_text("-dontwarn com.google.mlkit.vision.text.chinese.**\n-dontwarn com.google.mlkit.vision.text.devanagari.**\n-dontwarn com.google.mlkit.vision.text.japanese.**\n-dontwarn com.google.mlkit.vision.text.korean.**\n")
+for name in ("build.gradle.kts","build.gradle"):
+    gradle = root / "android/app" / name
+    if gradle.exists():
+        g=gradle.read_text()
+        if "proguard-rules.pro" not in g:
+            if name.endswith(".kts"):
+                g=g.replace("signingConfig = signingConfigs.getByName(\"debug\")","signingConfig = signingConfigs.getByName(\"debug\")\n            proguardFiles(getDefaultProguardFile(\"proguard-android-optimize.txt\"), \"proguard-rules.pro\")")
+            else:
+                g=g.replace("signingConfig signingConfigs.debug","signingConfig signingConfigs.debug\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'")
+            gradle.write_text(g)
+        break
