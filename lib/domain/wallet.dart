@@ -14,4 +14,10 @@ class Wallet {
       );
   Map<String, Object?> toJson() => toMap();
   factory Wallet.fromJson(Map<String, dynamic> j) => Wallet.fromMap(j);
+  Wallet copyWith({String? name, String? type, double? openingBalance}) => Wallet(
+        id: id,
+        name: name ?? this.name,
+        type: type ?? this.type,
+        openingBalance: openingBalance ?? this.openingBalance,
+      );
 }
