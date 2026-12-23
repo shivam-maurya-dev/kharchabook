@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
 import '../../core/calculations.dart';
 import '../../core/currency.dart';
+import '../../core/feature_logic.dart';
 import '../../data/db_helper.dart';
 import '../../data/notification_service.dart';
 import '../../data/settings_service.dart';
@@ -24,12 +25,40 @@ class AppState extends ChangeNotifier {
   List<SavingsGoal> goals = [];
   List<BillReminder> reminders = [];
   List<String> customCategories = [];
+  bool hideBalances = false;
+  bool biometric = false;
+  int salaryDay = 1;
+  bool budgetRollover = false;
+  Map<String, List<Map<String, Object?>>> features = {};
 
   AppStrings get strings => AppStrings(language);
   String t(String key) => strings.t(key);
-  String money(double v) => formatMoney(v, currency);
+  String money(double v) =>
+      hideBalances ? '₹ ••••' : formatMoney(v, currency);
+  String moneyRaw(double v) => formatMoney(v, currency);
   DateTime get now => DateTime.now();
-  List<Txn> get thisMonth => Calculations.inMonth(txns, now.year, now.month);
+  ({DateTime start, DateTime end}) get period =>
+      FeatureLogic.period(now, salaryDay);
+  List<Txn> get thisMonth => txns
+      .where((t) => !t.date.isBefore(period.start) && t.date.isBefore(period.end))
+      .toList();
+  double get overallBudgetLimit {
+    final b = budgets.where((b) =>
+        b.category == 'Overall' && b.month == period.start.month && b.year == period.start.year);
+    return b.isEmpty ? 0 : b.first.limit;
+  }
+  double get rollover {
+    if (!budgetRollover || overallBudgetLimit <= 0) return 0;
+    final prevStart = DateTime(period.start.year, period.start.month - 1, period.start.day);
+    final prev = txns.where((t) => !t.date.isBefore(prevStart) && t.date.isBefore(period.start)).toList();
+    return FeatureLogic.rolloverAmount(
+        overallBudgetLimit, Calculations.totalExpense(prev));
+  }
+  double get safeToSpend => overallBudgetLimit <= 0
+      ? 0
+      : FeatureLogic.safeToSpendPerDay(
+          budget: overallBudgetLimit, spent: monthExpense, now: now,
+          periodEnd: period.end, rollover: rollover);
   double get monthIncome => Calculations.totalIncome(thisMonth);
   double get monthExpense => Calculations.totalExpense(thisMonth);
   double get monthBalance => monthIncome - monthExpense;
@@ -46,6 +75,10 @@ class AppState extends ChangeNotifier {
       darkMode = await SettingsService.darkMode();
       currency = currencyByCode(await SettingsService.currencyCode());
       language = await SettingsService.languageCode();
+      hideBalances = await SettingsService.hideBalances();
+      biometric = await SettingsService.biometric();
+      salaryDay = await SettingsService.salaryDay();
+      budgetRollover = await SettingsService.budgetRollover();
       await _reload();
       await _autoPostRecurring();
       await NotificationService.instance.rescheduleAll(reminders, money);
@@ -64,6 +97,9 @@ class AppState extends ChangeNotifier {
     goals = await _db.allGoals();
     reminders = await _db.allReminders();
     customCategories = await _db.customCategories();
+    features = {
+      for (final t in DbHelper.featureTables) t: await _db.rows(t),
+    };
   }
 
   /// Auto-posts missed occurrences of recurring transactions on app start.
@@ -112,6 +148,8 @@ class AppState extends ChangeNotifier {
               toWallet: t.toWallet,
               attachmentPath: t.attachmentPath,
               recurringParentId: t.recurringParentId,
+              payee: t.payee,
+              tags: t.tags,
             ))
         .toList();
     if (toInsert.isNotEmpty) {
@@ -150,13 +188,62 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> saveTxn(Txn t) async {
+    final before = monthExpense;
     if (t.id == null) {
       await _db.insertTxn(t);
     } else {
       await _db.updateTxn(t);
     }
     await refresh();
+    if (t.type == TxnType.expense &&
+        FeatureLogic.crossed80(before, monthExpense, overallBudgetLimit)) {
+      await NotificationService.instance.showBudgetAlert(
+          'Budget 80% used', 'Spent ${moneyRaw(monthExpense)} of ${moneyRaw(overallBudgetLimit)}');
+    }
   }
+
+  Future<void> setHideBalances(bool v) async {
+    hideBalances = v;
+    await SettingsService.setHideBalances(v);
+    notifyListeners();
+  }
+  Future<void> setBiometric(bool v) async {
+    biometric = v;
+    await SettingsService.setBiometric(v);
+    notifyListeners();
+  }
+  Future<void> setSalaryDay(int v) async {
+    salaryDay = v;
+    await SettingsService.setSalaryDay(v);
+    notifyListeners();
+  }
+  Future<void> setBudgetRollover(bool v) async {
+    budgetRollover = v;
+    await SettingsService.setBudgetRollover(v);
+    notifyListeners();
+  }
+  Future<void> addFeatureRow(String table, Map<String, Object?> row) async {
+    await _db.insertRow(table, row);
+    await refresh();
+  }
+  Future<void> updateFeatureRow(String table, Map<String, Object?> row) async {
+    await _db.updateRow(table, row);
+    await refresh();
+  }
+  Future<void> deleteFeatureRow(String table, int id) async {
+    await _db.deleteRow(table, id);
+    await refresh();
+  }
+  List<String> get knownPayees => {
+        for (final t in txns) if (t.payee.isNotEmpty) t.payee,
+        for (final t in txns) if (t.note.isNotEmpty) t.note,
+      }.toList()
+        ..sort();
+  List<String> get knownTags => {
+        for (final t in txns)
+          ...t.tags.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty),
+      }.toList()
+        ..sort();
 
   Future<void> deleteTxn(int id) async {
     await _db.deleteTxn(id);
