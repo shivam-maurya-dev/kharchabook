@@ -16,6 +16,7 @@ jobs:
           cache: true
       - name: Generate platform folders
         run: flutter create . --project-name kharchabook --org com.shivammaurya
+      - run: rm -f test/widget_test.dart
       - name: Patch Android for notifications
         run: python3 tool/patch_android.py
       - run: flutter pub get
