@@ -17,7 +17,8 @@ class KharchaBookApp extends StatefulWidget {
   State<KharchaBookApp> createState() => _KharchaBookAppState();
 }
 
-class _KharchaBookAppState extends State<KharchaBookApp> {
+class _KharchaBookAppState extends State<KharchaBookApp>
+    with WidgetsBindingObserver {
   final _state = AppState();
   bool? _onboardingDone;
   bool _unlocked = false;
@@ -26,14 +27,29 @@ class _KharchaBookAppState extends State<KharchaBookApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _state.addListener(() => setState(() {}));
     _init();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Relock whenever the app goes to background (PIN set only).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _pinRequired && _unlocked) {
+      setState(() => _unlocked = false);
+    }
   }
 
   Future<void> _init() async {
     await _state.load();
     _onboardingDone = await SettingsService.onboardingDone();
-    _pinRequired = (await SettingsService.pin()) != null;
+    _pinRequired = await SettingsService.hasPin();
     if (mounted) setState(() {});
   }
 
@@ -50,6 +66,23 @@ class _KharchaBookAppState extends State<KharchaBookApp> {
   }
 
   Widget _home() {
+    if (_state.error != null && !_state.loading) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              Text(_state.error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(
+                  onPressed: _init, child: const Text('Retry')),
+            ]),
+          ),
+        ),
+      );
+    }
     if (_onboardingDone == null || _state.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -58,7 +91,10 @@ class _KharchaBookAppState extends State<KharchaBookApp> {
           onDone: () => setState(() => _onboardingDone = true));
     }
     if (_pinRequired && !_unlocked) {
-      return PinScreen(onUnlocked: () => setState(() => _unlocked = true));
+      return PinScreen(onUnlocked: () async {
+        _pinRequired = await SettingsService.hasPin();
+        if (mounted) setState(() => _unlocked = true);
+      });
     }
     return MainShell(state: _state);
   }
@@ -88,11 +124,17 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.list), label: 'History'),
-          NavigationDestination(icon: Icon(Icons.pie_chart), label: 'Reports'),
-          NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
+        destinations: [
+          NavigationDestination(
+              icon: const Icon(Icons.home), label: widget.state.t('home')),
+          NavigationDestination(
+              icon: const Icon(Icons.list), label: widget.state.t('history')),
+          NavigationDestination(
+              icon: const Icon(Icons.pie_chart),
+              label: widget.state.t('reports')),
+          NavigationDestination(
+              icon: const Icon(Icons.settings),
+              label: widget.state.t('settings')),
         ],
       ),
     );
