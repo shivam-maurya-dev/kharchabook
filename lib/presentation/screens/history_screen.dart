@@ -25,7 +25,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final matchesQuery = q.isEmpty ||
           t.category.toLowerCase().contains(q) ||
           t.note.toLowerCase().contains(q) ||
-          t.wallet.toLowerCase().contains(q);
+          t.wallet.toLowerCase().contains(q) ||
+          t.payee.toLowerCase().contains(q) ||
+          t.tags.toLowerCase().contains(q) ||
+          t.amount.toString().contains(q);
       final matchesType = _type == null || t.type == _type;
       final matchesCategory = _category == null || t.category == _category;
       return matchesQuery && matchesType && matchesCategory;
@@ -57,7 +60,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             TextField(
               onChanged: (v) => setState(() => _query = v),
               decoration: const InputDecoration(
-                hintText: 'Search category, note, wallet...',
+                hintText: 'Search amount, payee, tag, category, note...',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),

@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import '../../core/feature_logic.dart';
 import '../../core/validators.dart';
 import '../../domain/category.dart';
 import '../../domain/transaction.dart';
@@ -22,6 +24,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late final _amount =
       TextEditingController(text: widget.existing?.amount.toString() ?? '');
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
+  late final _payee = TextEditingController(text: widget.existing?.payee ?? '');
+  late final _tags = TextEditingController(text: widget.existing?.tags ?? '');
   late TxnType _type = widget.existing?.type ?? TxnType.expense;
   late String _category = widget.existing?.category ?? 'Food';
   late String _wallet = widget.existing?.wallet ?? 'Cash';
@@ -37,6 +41,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void dispose() {
     _amount.dispose();
     _note.dispose();
+    _payee.dispose();
+    _tags.dispose();
     super.dispose();
   }
 
@@ -53,11 +59,43 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           'bill_${DateTime.now().millisecondsSinceEpoch}${p.extension(picked.path)}');
       await File(picked.path).copy(dest);
       if (mounted) setState(() => _attachment = dest);
+      await _runOcr(dest);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Could not attach photo: $e')));
       }
+    }
+  }
+
+  Future<void> _runOcr(String path) async {
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final result = await recognizer.processImage(InputImage.fromFilePath(path));
+      final parsed = FeatureLogic.parseReceipt(result.text);
+      if (!mounted) return;
+      if (parsed.amount != null && _amount.text.trim().isEmpty) {
+        _amount.text = parsed.amount!.toStringAsFixed(2);
+      }
+      if (parsed.date != null) setState(() => _date = parsed.date!);
+      if (parsed.amount != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Bill read: amount ${parsed.amount} filled automatically')));
+      }
+    } catch (e) {
+      debugPrint('OCR failed: $e');
+    } finally {
+      await recognizer.close();
+    }
+  }
+
+  void _calculator() {
+    final v = FeatureLogic.evalExpression(_amount.text);
+    if (v != null) {
+      setState(() => _amount.text = v.toStringAsFixed(2));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Type like 120+80 or 3*250, then tap =')));
     }
   }
 
@@ -135,7 +173,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     try {
       await widget.state.saveTxn(Txn(
       id: widget.existing?.id,
-      amount: double.parse(_amount.text.trim()),
+      amount: FeatureLogic.evalExpression(_amount.text.trim()) ?? double.parse(_amount.text.trim()),
       category: _type == TxnType.transfer ? 'Transfer' : _category,
       type: _type,
       date: _date,
@@ -147,6 +185,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       recurrence: _recurring ? _recurrence : 'none',
       attachmentPath: _attachment,
       recurringParentId: widget.existing?.recurringParentId,
+      payee: _payee.text.trim(),
+      tags: _tags.text.trim(),
       ));
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -191,10 +231,29 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: Validators.amount,
             decoration: InputDecoration(
-              labelText: '${widget.state.t('amount')} (${widget.state.currency.symbol})',
+              labelText: '${widget.state.t('amount')} (${widget.state.currency.symbol}) — calculator: 120+80',
               border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                  icon: const Icon(Icons.calculate), onPressed: _calculator),
             ),
           ),
+          if ((widget.state.features['templates'] ?? []).isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, children: [
+              for (final r in widget.state.features['templates']!)
+                ActionChip(
+                  avatar: const Icon(Icons.bolt, size: 16),
+                  label: Text('${r['name']} ${r['amount']}'),
+                  onPressed: () => setState(() {
+                    _amount.text = '${r['amount']}';
+                    _category = '${r['category']}';
+                    _note.text = '${r['note']}';
+                    _payee.text = '${r['payee'] ?? ''}';
+                    _tags.text = '${r['tags'] ?? ''}';
+                  }),
+                ),
+            ]),
+          ],
           const SizedBox(height: 16),
           if (_type != TxnType.transfer) ...[
             DropdownButtonFormField<String>(
@@ -257,6 +316,32 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             trailing: const Icon(Icons.edit),
             onTap: _pickDate,
           ),
+          Autocomplete<String>(
+            optionsBuilder: (v) => widget.state.knownPayees
+                .where((e) => e.toLowerCase().contains(v.text.toLowerCase())),
+            onSelected: (v) => _payee.text = v,
+            fieldViewBuilder: (c, controller, focus, onSubmit) {
+              if (controller.text.isEmpty && _payee.text.isNotEmpty) {
+                controller.text = _payee.text;
+              }
+              return TextField(
+                controller: controller,
+                focusNode: focus,
+                onChanged: (v) => _payee.text = v,
+                decoration: const InputDecoration(
+                    labelText: 'Payee / person (optional)',
+                    border: OutlineInputBorder()),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _tags,
+            decoration: InputDecoration(
+                labelText: 'Tags (comma separated) ${widget.state.knownTags.isEmpty ? '' : 'e.g. ${widget.state.knownTags.take(3).join(', ')}'}',
+                border: const OutlineInputBorder()),
+          ),
+          const SizedBox(height: 16),
           TextFormField(
             controller: _note,
             decoration: const InputDecoration(

@@ -12,6 +12,7 @@ import '../../data/settings_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import 'more_screens.dart';
+import 'features_screens.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
@@ -55,6 +56,43 @@ class SettingsScreen extends StatelessWidget {
               if (v != null) state.setLanguage(v);
             },
           ),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.visibility_off),
+          title: const Text('Hide balances'),
+          value: state.hideBalances,
+          onChanged: state.setHideBalances,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.fingerprint),
+          title: const Text('Biometric unlock'),
+          subtitle: const Text('Fingerprint / face with PIN fallback'),
+          value: state.biometric,
+          onChanged: state.setBiometric,
+        ),
+        ListTile(
+          leading: const Icon(Icons.calendar_month),
+          title: const Text('Salary day (month starts)'),
+          trailing: DropdownButton<int>(
+            value: state.salaryDay,
+            items: [for (var d in [1,5,7,10,15,20,25,28]) DropdownMenuItem(value: d, child: Text('$d'))],
+            onChanged: (v) { if (v != null) state.setSalaryDay(v); },
+          ),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.replay),
+          title: const Text('Budget rollover'),
+          subtitle: const Text('Unused budget carries to next month'),
+          value: state.budgetRollover,
+          onChanged: state.setBudgetRollover,
+        ),
+        ListTile(
+          leading: const Icon(Icons.apps),
+          title: Text(state.t('moreFeatures')),
+          subtitle: const Text('Udhaar, split, cards/EMI, calendar, drafts, templates'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => FeaturesHubScreen(state: state))),
         ),
         const Divider(),
         ListTile(
@@ -116,8 +154,9 @@ class SettingsScreen extends StatelessWidget {
                 settings: {
                   'dark': state.darkMode,
                   'currency': state.currency.code,
-                  'language': state.language,
+                  'language': state.language, 'hideBalances': state.hideBalances, 'salaryDay': state.salaryDay,
                 },
+                featureRows: state.features,
               );
             } catch (e) {
               if (context.mounted) showErrorSnackBar(context, e);
@@ -150,7 +189,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v1.1.0'),
+          title: Text('KharchaBook v2.0.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),
@@ -326,6 +365,7 @@ Future<void> _pinDialog(BuildContext context) async {
         goals: data.goals,
         reminders: data.reminders,
         customCategories: data.customCategories,
+        featureRows: data.featureRows,
       );
       final st = data.settings;
       if (st['dark'] is bool) await state.setDarkMode(st['dark'] as bool);

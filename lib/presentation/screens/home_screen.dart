@@ -58,6 +58,18 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (state.overallBudgetLimit > 0) ...[
+            const SizedBox(height: 12),
+            Card(child: ListTile(
+              leading: const Icon(Icons.shield_outlined, color: Colors.green),
+              title: Text(state.t('safeToSpend')),
+              trailing: Text(state.money(state.safeToSpend),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              subtitle: Text(state.rollover > 0
+                  ? 'Includes rollover ${state.money(state.rollover)}'
+                  : 'Per day till salary day'),
+            )),
+          ],
           if (overallBudget.isNotEmpty) ...[
             const SizedBox(height: 12),
             _budgetAlert(context, overallBudget.first.limit),

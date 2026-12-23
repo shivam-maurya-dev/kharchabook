@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/validators.dart';
+import '../../data/platform_services.dart';
 import '../../data/settings_service.dart';
 import '../widgets/common.dart';
 
@@ -17,6 +18,20 @@ class _PinScreenState extends State<PinScreen> {
   final _pin = TextEditingController();
   String? _error;
   bool _checking = false;
+  bool _biometric = false;
+  @override
+  void initState() {
+    super.initState();
+    _tryBiometric();
+  }
+  Future<void> _tryBiometric() async {
+    _biometric = await SettingsService.biometric();
+    if (!_biometric || !mounted) return;
+    setState(() {});
+    if (await PlatformServices.biometricUnlock() && mounted) {
+      widget.onUnlocked();
+    }
+  }
 
   @override
   void dispose() {
@@ -97,6 +112,11 @@ class _PinScreenState extends State<PinScreen> {
                 FilledButton(
                     onPressed: _checking ? null : _check,
                     child: const Text('Unlock')),
+                if (_biometric)
+                  OutlinedButton.icon(
+                      onPressed: _tryBiometric,
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Use fingerprint')),
                 TextButton(
                     onPressed: _forgot, child: const Text('Forgot PIN?')),
               ],
