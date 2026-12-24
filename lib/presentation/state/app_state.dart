@@ -81,7 +81,8 @@ class AppState extends ChangeNotifier {
       budgetRollover = await SettingsService.budgetRollover();
       await _reload();
       await _autoPostRecurring();
-      await NotificationService.instance.rescheduleAll(reminders, money);
+      // Non-blocking: notification permission/init must never delay or break startup.
+      NotificationService.instance.rescheduleAll(reminders, money).catchError((e) => debugPrint('notif: $e'));
     } catch (e) {
       error = 'Could not load your data. Please restart the app.\n$e';
       debugPrint('AppState.load failed: $e');
