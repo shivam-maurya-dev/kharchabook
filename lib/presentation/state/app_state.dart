@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
+import '../../core/app_fonts.dart';
 import '../../core/app_theme.dart';
 import '../../core/calculations.dart';
 import '../../core/currency.dart';
@@ -21,6 +22,8 @@ class AppState extends ChangeNotifier {
   bool darkMode = false;
   String themePresetId = AppTheme.presets.first.id;
   ThemePreset get themePreset => AppTheme.presetById(themePresetId);
+  String fontId = AppFonts.choices.first.id;
+  FontChoice get font => AppFonts.byId(fontId);
   AppCurrency currency = currencies.first;
   String language = 'en';
   List<Txn> txns = [];
@@ -77,7 +80,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       darkMode = await SettingsService.darkMode();
-      themePresetId = await SettingsService.themePresetId();
+      themePresetId = AppTheme.presetById(
+              await SettingsService.themePresetId())
+          .id;
+      fontId = AppFonts.byId(await SettingsService.fontId()).id;
       currency = currencyByCode(await SettingsService.currencyCode());
       language = await SettingsService.languageCode();
       hideBalances = await SettingsService.hideBalances();
@@ -185,6 +191,12 @@ class AppState extends ChangeNotifier {
   Future<void> setThemePreset(String id) async {
     themePresetId = AppTheme.presetById(id).id;
     await SettingsService.setThemePresetId(themePresetId);
+    notifyListeners();
+  }
+
+  Future<void> setFont(String id) async {
+    fontId = AppFonts.byId(id).id;
+    await SettingsService.setFontId(fontId);
     notifyListeners();
   }
 
