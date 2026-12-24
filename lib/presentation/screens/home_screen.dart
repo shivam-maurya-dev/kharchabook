@@ -63,7 +63,8 @@ class HomeScreen extends StatelessWidget {
                       _mini(context, '${state.t('expense')} • ${DateFormat('MMM').format(state.now)}',
                           state.money(state.monthExpense), Colors.red),
                       _mini(context, state.t('saved'),
-                          state.money(state.monthBalance), Colors.blue),
+                          state.money(state.monthBalance),
+                          Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ],
@@ -73,7 +74,8 @@ class HomeScreen extends StatelessWidget {
           if (state.overallBudgetLimit > 0) ...[
             const SizedBox(height: 12),
             Card(child: ListTile(
-              leading: const Icon(Icons.shield_outlined, color: Colors.green),
+              leading: Icon(Icons.shield_outlined,
+                  color: Theme.of(context).colorScheme.primary),
               title: Text(state.t('safeToSpend')),
               trailing: Text(state.money(state.safeToSpend),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
@@ -144,7 +146,7 @@ class HomeScreen extends StatelessWidget {
     final near = Calculations.isNearBudget(spent, limit);
     return Card(
       color: over
-          ? Colors.red.withValues(alpha: .12)
+          ? Theme.of(context).colorScheme.errorContainer
           : near
               ? Colors.orange.withValues(alpha: .12)
               : null,
@@ -153,7 +155,11 @@ class HomeScreen extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(over || near ? Icons.warning_amber : Icons.savings,
-                color: over ? Colors.red : near ? Colors.orange : Colors.green),
+                color: over
+                    ? Theme.of(context).colorScheme.error
+                    : near
+                        ? Colors.orange
+                        : Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Text(
               over
@@ -167,7 +173,11 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 8),
           LinearProgressIndicator(
             value: usage.clamp(0, 1).toDouble(),
-            color: over ? Colors.red : near ? Colors.orange : Colors.green,
+            color: over
+                  ? Theme.of(context).colorScheme.error
+                  : near
+                      ? Colors.orange
+                      : Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(height: 8),
           Text('${state.money(spent)} of ${state.money(limit)} used'),

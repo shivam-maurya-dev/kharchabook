@@ -4,19 +4,56 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/app_strings.dart';
+import '../../core/app_theme.dart';
 import '../../core/currency.dart';
 import '../../core/validators.dart';
 import '../../data/db_helper.dart';
 import '../../data/export_service.dart';
+import '../../data/platform_services.dart';
 import '../../data/settings_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import 'more_screens.dart';
+import 'theme_picker_screen.dart';
 import 'features_screens.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
   const SettingsScreen({super.key, required this.state});
+
+  /// Turning biometric ON verifies everything that used to fail silently:
+  /// a PIN must exist (fingerprint shows on the PIN screen), a fingerprint
+  /// must be enrolled on the phone, and a real prompt must succeed.
+  Future<void> _toggleBiometric(BuildContext context, bool v) async {
+    if (!v) {
+      await state.setBiometric(false);
+      return;
+    }
+    void tell(String msg) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    }
+
+    if (!await SettingsService.hasPin()) {
+      tell('Set a PIN first (PIN lock below) — fingerprint unlock '
+          'appears on the PIN screen.');
+      return;
+    }
+    final status = await PlatformServices.biometricStatus();
+    if (!status.ok) {
+      tell(status.error ?? 'Fingerprint is not available on this phone.');
+      return;
+    }
+    final result = await PlatformServices.biometricUnlock();
+    if (!result.ok) {
+      tell(result.error ?? 'Fingerprint check failed. Not turned on.');
+      return;
+    }
+    await state.setBiometric(true);
+    tell('Biometric unlock is ON. It will appear on the PIN screen.');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +65,22 @@ class SettingsScreen extends StatelessWidget {
           title: Text(state.t('darkMode')),
           value: state.darkMode,
           onChanged: state.setDarkMode,
+        ),
+        ListTile(
+          leading: Icon(Icons.palette,
+              color: Theme.of(context).colorScheme.primary),
+          title: const Text('App theme'),
+          subtitle: Text('${state.themePreset.name} • '
+              '${AppTheme.presets.length} colour themes, light + dark'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(
+                radius: 12, backgroundColor: state.themePreset.seed),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right),
+          ]),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(
+                  builder: (_) => ThemePickerScreen(state: state))),
         ),
         ListTile(
           leading: const Icon(Icons.currency_rupee),
@@ -66,9 +119,10 @@ class SettingsScreen extends StatelessWidget {
         SwitchListTile(
           secondary: const Icon(Icons.fingerprint),
           title: const Text('Biometric unlock'),
-          subtitle: const Text('Fingerprint / face with PIN fallback'),
+          subtitle: const Text(
+              'Fingerprint / face on the PIN screen (PIN stays as fallback)'),
           value: state.biometric,
-          onChanged: state.setBiometric,
+          onChanged: (v) => _toggleBiometric(context, v),
         ),
         ListTile(
           leading: const Icon(Icons.calendar_month),
@@ -155,6 +209,7 @@ class SettingsScreen extends StatelessWidget {
                   'dark': state.darkMode,
                   'currency': state.currency.code,
                   'language': state.language, 'hideBalances': state.hideBalances, 'salaryDay': state.salaryDay,
+                  'themePreset': state.themePresetId,
                 },
                 featureRows: state.features,
               );
@@ -374,6 +429,9 @@ Future<void> _pinDialog(BuildContext context) async {
       }
       if (st['language'] is String) {
         await state.setLanguage(st['language'] as String);
+      }
+      if (st['themePreset'] is String) {
+        await state.setThemePreset(st['themePreset'] as String);
       }
       await state.refresh();
       if (context.mounted) {

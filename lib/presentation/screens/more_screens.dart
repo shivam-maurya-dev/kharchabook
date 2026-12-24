@@ -277,9 +277,11 @@ class BudgetsScreen extends StatelessWidget {
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold))),
                             if (over)
-                              const Chip(
-                                  label: Text('Over budget'),
-                                  backgroundColor: Colors.redAccent)
+                              Chip(
+                                  label: const Text('Over budget'),
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .errorContainer)
                             else if (near)
                               const Chip(label: Text('Near limit')),
                             IconButton(
@@ -301,10 +303,10 @@ class BudgetsScreen extends StatelessWidget {
                           LinearProgressIndicator(
                             value: usage.clamp(0, 1).toDouble(),
                             color: over
-                                ? Colors.red
+                                ? Theme.of(context).colorScheme.error
                                 : near
                                     ? Colors.orange
-                                    : Colors.green,
+                                    : Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(height: 8),
                           Text(

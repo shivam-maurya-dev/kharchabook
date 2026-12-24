@@ -19,18 +19,31 @@ class _PinScreenState extends State<PinScreen> {
   String? _error;
   bool _checking = false;
   bool _biometric = false;
+  bool _tryingBiometric = false;
+  String? _biometricError;
   @override
   void initState() {
     super.initState();
-    _tryBiometric();
+    // After first frame: calling local_auth in initState (activity not
+    // yet resumed) fails silently on Android and no prompt ever shows.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tryBiometric());
   }
+
   Future<void> _tryBiometric() async {
     _biometric = await SettingsService.biometric();
-    if (!_biometric || !mounted) return;
-    setState(() {});
-    if (await PlatformServices.biometricUnlock() && mounted) {
-      widget.onUnlocked();
-    }
+    if (!_biometric || !mounted || _tryingBiometric) return;
+    setState(() {
+      _tryingBiometric = true;
+      _biometricError = null;
+    });
+    final result = await PlatformServices.biometricUnlock();
+    if (!mounted) return;
+    setState(() {
+      _tryingBiometric = false;
+      // Surface the reason instead of failing silently.
+      _biometricError = result.ok ? null : result.error;
+    });
+    if (result.ok) widget.onUnlocked();
   }
 
   @override
@@ -112,11 +125,22 @@ class _PinScreenState extends State<PinScreen> {
                 FilledButton(
                     onPressed: _checking ? null : _check,
                     child: const Text('Unlock')),
-                if (_biometric)
+                if (_biometric) ...[
                   OutlinedButton.icon(
-                      onPressed: _tryBiometric,
+                      onPressed: _tryingBiometric ? null : _tryBiometric,
                       icon: const Icon(Icons.fingerprint),
-                      label: const Text('Use fingerprint')),
+                      label: Text(_tryingBiometric
+                          ? 'Checking fingerprint...'
+                          : 'Use fingerprint')),
+                  if (_biometricError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_biometricError!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ),
+                ],
                 TextButton(
                     onPressed: _forgot, child: const Text('Forgot PIN?')),
               ],

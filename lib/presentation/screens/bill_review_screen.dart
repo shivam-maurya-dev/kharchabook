@@ -27,7 +27,9 @@ class BillReviewScreen extends StatefulWidget {
 }
 
 class _BillReviewScreenState extends State<BillReviewScreen> {
-  late ParsedBill _bill = widget.parsed;
+  // Apply the merchant's learned amount label before first display.
+  late ParsedBill _bill = widget.state.learnedBill(widget.parsed);
+  int? _pickedAmountIndex; // chip the user tapped, if any
   late final _amount = TextEditingController(
       text: _bill.amount?.toStringAsFixed(2) ?? '');
   late final _merchant = TextEditingController(text: _bill.merchant);
@@ -92,11 +94,38 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
     return [...base, ...widget.state.customCategories];
   }
 
+  /// Candidate whose label should be learned for the amount being saved:
+  /// the tapped chip, else the candidate matching the confirmed amount.
+  AmountCandidate? _candidateForAmount(double amount) {
+    final candidates = _bill.amountCandidates;
+    if (_pickedAmountIndex != null &&
+        _pickedAmountIndex! < candidates.length &&
+        (candidates[_pickedAmountIndex!].value - amount).abs() < 0.01) {
+      return candidates[_pickedAmountIndex!];
+    }
+    for (final c in candidates) {
+      if ((c.value - amount).abs() < 0.01) return c;
+    }
+    return null;
+  }
+
+  bool _isPicked(int index, AmountCandidate c) {
+    if (_pickedAmountIndex != null) return _pickedAmountIndex == index;
+    final current = double.tryParse(_amount.text.trim().replaceAll(',', ''));
+    if (current == null || (c.value - current).abs() >= 0.01) return false;
+    // Highlight only the first (best-ranked) chip with this value.
+    return _bill.amountCandidates
+            .indexWhere((x) => (x.value - current).abs() < 0.01) ==
+        index;
+  }
+
   void _reparseAs(BillKind kind) {
-    final reparsed = BillParser.parse(_bill.rawText, forceKind: kind)
-        .copyWith(imageHash: _bill.imageHash);
+    final reparsed = widget.state.learnedBill(
+        BillParser.parse(_bill.rawText, forceKind: kind)
+            .copyWith(imageHash: _bill.imageHash));
     setState(() {
       _bill = reparsed;
+      _pickedAmountIndex = null;
       _amount.text = reparsed.amount?.toStringAsFixed(2) ?? '';
       _merchant.text = reparsed.merchant;
       _date = reparsed.date ?? DateTime.now();
@@ -159,12 +188,17 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
             _bill.kind == BillKind.upi ? 'upi_screenshot' : 'receipt',
         imageHash: _bill.imageHash,
       ));
+      final picked = _candidateForAmount(amount);
       await widget.state.learnMerchant(
         merchant: _merchant.text.trim(),
         category: _category,
         vpa: _bill.vpa,
         gstin: _bill.gstin,
         paymentMode: _mode,
+        // Remember which label the correct amount sat next to, so the
+        // next bill from this merchant pre-selects that amount.
+        preferredAmountLabel:
+            picked == null ? '' : BillParser.learnableAmountLabel(picked),
       );
       if (widget.scanDraftId != null) {
         await widget.state.deleteFeatureRow('scan_drafts', widget.scanDraftId!);
@@ -221,11 +255,13 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
         for (final w in _bill.warnings)
           Card(
             color: failed
-                ? Colors.red.withValues(alpha: .12)
+                ? Theme.of(context).colorScheme.errorContainer
                 : Colors.amber.withValues(alpha: .15),
             child: ListTile(
               leading: Icon(failed ? Icons.cancel : Icons.warning_amber,
-                  color: failed ? Colors.red : Colors.amber.shade800),
+                  color: failed
+                      ? Theme.of(context).colorScheme.error
+                      : Colors.amber.shade800),
               title: Text(w),
             ),
           ),
@@ -244,6 +280,7 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
               controller: _amount,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() => _pickedAmountIndex = null),
               decoration: InputDecoration(
                 labelText: 'Amount (${widget.state.currency.symbol})',
                 border: OutlineInputBorder(
@@ -255,17 +292,30 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
           const SizedBox(width: 8),
           _confChip(_bill.amountConfidence),
         ]),
-        if (_bill.amountAlternatives.isNotEmpty) ...[
+        if (_bill.amountCandidates.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('Other amounts read:')),
-            for (final alt in _bill.amountAlternatives)
-              ActionChip(
-                label: Text(alt.toStringAsFixed(2)),
-                onPressed: () =>
-                    setState(() => _amount.text = alt.toStringAsFixed(2)),
+          Text(
+            _bill.appliedAmountLabel.isNotEmpty
+                ? 'Amount picked from "${_bill.appliedAmountLabel}" — '
+                    'learned from your last bill of this merchant. '
+                    'Tap another amount if it is wrong.'
+                : 'All amounts read from this bill — tap the correct one. '
+                    'KharchaBook will remember its label for this merchant.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < _bill.amountCandidates.length; i++)
+              ChoiceChip(
+                label: Text(
+                    '${widget.state.currency.symbol}${_bill.amountCandidates[i].value.toStringAsFixed(2)}'
+                    ' • ${_bill.amountCandidates[i].label}'),
+                selected: _isPicked(i, _bill.amountCandidates[i]),
+                onSelected: (_) => setState(() {
+                  _pickedAmountIndex = i;
+                  _amount.text =
+                      _bill.amountCandidates[i].value.toStringAsFixed(2);
+                }),
               ),
           ]),
         ],
@@ -307,6 +357,24 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
             }
           },
         ),
+        if (_bill.dateCandidates.length > 1) ...[
+          const SizedBox(height: 4),
+          Text('All dates read — tap the correct one:',
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final c in _bill.dateCandidates)
+              ChoiceChip(
+                label: Text(
+                    '${DateFormat('dd MMM yyyy').format(c.date)} • ${c.label}'),
+                selected: c.date.year == _date.year &&
+                    c.date.month == _date.month &&
+                    c.date.day == _date.day,
+                onSelected: (_) => setState(() => _date = c.date),
+              ),
+          ]),
+          const SizedBox(height: 12),
+        ],
         SegmentedButton<bool>(
           segments: const [
             ButtonSegment(value: false, label: Text('Expense (paid)')),

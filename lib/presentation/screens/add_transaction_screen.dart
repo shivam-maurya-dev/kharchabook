@@ -76,35 +76,36 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               'Photo attached, but no text could be read. Fill amount manually.')));
       return;
     }
-    setState(() => _scanned = parsed);
+    final learned = widget.state.learnedBill(parsed);
+    setState(() => _scanned = learned);
     if (widget.existing == null) {
       final saved = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
             builder: (_) => BillReviewScreen(
-                state: widget.state, parsed: parsed, imagePath: path)),
+                state: widget.state, parsed: learned, imagePath: path)),
       );
       if (saved == true && mounted) Navigator.pop(context);
       return;
     }
     // Editing: auto-fill only empty/default fields, keep user edits.
-    if (parsed.amount != null && _amount.text.trim().isEmpty) {
-      _amount.text = parsed.amount!.toStringAsFixed(2);
+    if (learned.amount != null && _amount.text.trim().isEmpty) {
+      _amount.text = learned.amount!.toStringAsFixed(2);
     }
-    if (parsed.merchant.isNotEmpty && _payee.text.trim().isEmpty) {
-      _payee.text = parsed.merchant;
+    if (learned.merchant.isNotEmpty && _payee.text.trim().isEmpty) {
+      _payee.text = learned.merchant;
     }
-    if (parsed.date != null) setState(() => _date = parsed.date!);
-    final suggestion = widget.state.categoryForBill(parsed);
+    if (learned.date != null) setState(() => _date = learned.date!);
+    final suggestion = widget.state.categoryForBill(learned);
     if (suggestion.category != null) {
       setState(() => _category = suggestion.category!);
     }
-    if (parsed.paymentMode.isNotEmpty) {
-      setState(() => _mode = parsed.paymentMode);
+    if (learned.paymentMode.isNotEmpty) {
+      setState(() => _mode = learned.paymentMode);
     }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(parsed.kind == BillKind.upi
-            ? '${parsed.app} screenshot read: amount, payee and date filled'
+        content: Text(learned.kind == BillKind.upi
+            ? '${learned.app} screenshot read: amount, payee and date filled'
             : 'Bill read: amount, shop and date filled')));
   }
 
@@ -215,12 +216,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       imageHash: _scanned?.imageHash ?? widget.existing?.imageHash ?? '',
       ));
       if (_type != TxnType.transfer && _payee.text.trim().isNotEmpty) {
+        final savedAmount = FeatureLogic.evalExpression(_amount.text.trim()) ??
+            double.tryParse(_amount.text.trim());
+        AmountCandidate? picked;
+        for (final c in _scanned?.amountCandidates ?? const <AmountCandidate>[]) {
+          if (savedAmount != null && (c.value - savedAmount).abs() < 0.01) {
+            picked = c;
+            break;
+          }
+        }
         await widget.state.learnMerchant(
           merchant: _payee.text.trim(),
           category: _category,
           vpa: _scanned?.vpa ?? '',
           gstin: _scanned?.gstin ?? '',
           paymentMode: _mode,
+          preferredAmountLabel:
+              picked == null ? '' : BillParser.learnableAmountLabel(picked),
         );
       }
       if (mounted) Navigator.pop(context);
