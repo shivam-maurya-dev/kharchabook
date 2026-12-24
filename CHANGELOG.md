@@ -3,6 +3,13 @@
 All notable changes to KharchaBook are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.1] - 2026-12-24
+### Removed
+- UPI notification-listener auto-capture removed: Google Play Protect
+  blocks sideloaded installs of apps requesting notification access
+  (sensitive-data warning). Paste-SMS parser + draft inbox kept — no
+  SMS or notification-access permission is requested.
+
 ## [2.0.0] - 2026-12-24
 ### Added
 - Biometric unlock, hide balances, auto-lock on background
@@ -14,8 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - Offline split expenses: groups, equal split, simplify debts, settle up
 - Home-screen widget and app shortcuts
 - Credit card cycle/due, EMI tracker, subscriptions, net worth
-- UPI notification auto-capture (allowlisted payment apps, draft inbox
-  with approve/delete, dedupe) + paste-SMS parser
+- Paste-SMS parser with draft inbox (approve/delete, dedupe)
 - Receipt OCR (ML Kit) auto-fills amount/date from bill photo
 - DB schema v4 (people, udhaar, split, cards, EMI, subscriptions,
   drafts, templates; payee/tags on transactions), backup v4 includes

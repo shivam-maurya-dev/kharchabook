@@ -47,7 +47,7 @@ No account, no server, no ads: your money data never leaves your phone.
 - 👥 **Split with friends** — groups, equal split, who-owes-whom, simplify debts, settle up (offline)
 - 📱 **Home-screen widget** (balance + month expense) and app shortcuts
 - 💳 **Credit cards, EMI tracker, subscriptions and net worth**
-- 🔔 **UPI auto-capture** — GPay/PhonePe/Paytm notification listener (on-device, allowlist only) creates approval drafts; paste-SMS parser too. No SMS permission.
+- 📥 **Paste-SMS drafts** — copy a bank/UPI SMS, paste it, and KharchaBook parses it into an approval draft. No SMS or notification-access permission.
 - 🧾 **Receipt OCR** — bill photo auto-fills amount and date (ML Kit, on-device)
 
 ## Tech Stack
