@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
 import '../../core/calculations.dart';
 import '../../core/currency.dart';
+import '../../core/bill_parser.dart';
 import '../../core/feature_logic.dart';
 import '../../data/db_helper.dart';
 import '../../data/notification_service.dart';
@@ -151,6 +152,7 @@ class AppState extends ChangeNotifier {
               recurringParentId: t.recurringParentId,
               payee: t.payee,
               tags: t.tags,
+              source: t.source,
             ))
         .toList();
     if (toInsert.isNotEmpty) {
@@ -356,6 +358,72 @@ class AppState extends ChangeNotifier {
     await NotificationService.instance.cancelReminder(r);
     if (r.id != null) await _db.deleteReminder(r.id!);
     await refresh();
+  }
+
+  // ---- attach-bill: merchant learning + duplicates ----
+  List<MerchantRule> get merchantRules => [
+        for (final r in features['merchant_rules'] ?? [])
+          MerchantRule.fromMap(r)
+      ];
+  int get scanDraftCount => (features['scan_drafts'] ?? []).length;
+
+  /// Category for a parsed bill: learned rule (VPA > GSTIN > name) wins,
+  /// then built-in seed, else null. [learned] says which source fired.
+  ({String? category, bool learned}) categoryForBill(ParsedBill bill) {
+    final rule = BillParser.matchRule(bill, merchantRules);
+    if (rule != null) return (category: rule.category, learned: true);
+    return (category: BillParser.seedCategory(bill), learned: false);
+  }
+
+  DuplicateHit? duplicateForBill(ParsedBill bill, {int? excludeId}) =>
+      BillParser.duplicate(
+          bill,
+          txns
+              .where((t) => t.id != excludeId)
+              .map((t) => (
+                    amount: t.amount,
+                    date: t.date,
+                    merchant: t.payee.isNotEmpty ? t.payee : t.note,
+                    utr: t.utr,
+                    imageHash: t.imageHash,
+                  )));
+
+  /// Remember merchant -> category under every available key so the next
+  /// bill from this shop / UPI id auto-categorises (Zoho/Dext model).
+  Future<void> learnMerchant({
+    required String merchant,
+    required String category,
+    String vpa = '',
+    String gstin = '',
+    String paymentMode = '',
+  }) async {
+    if (category.isEmpty) return;
+    final keys = <(String, String)>[
+      if (vpa.isNotEmpty) ('vpa', vpa.toLowerCase()),
+      if (gstin.isNotEmpty) ('gstin', gstin.toUpperCase()),
+      if (BillParser.normalizeMerchant(merchant).isNotEmpty)
+        ('name', BillParser.normalizeMerchant(merchant)),
+    ];
+    for (final k in keys) {
+      final existing = merchantRules
+          .where((r) => r.keyType == k.$1 && r.key == k.$2)
+          .toList();
+      final row = MerchantRule(
+        id: existing.isEmpty ? null : existing.first.id,
+        keyType: k.$1,
+        key: k.$2,
+        displayName: merchant,
+        category: category,
+        paymentMode: paymentMode,
+        hitCount: existing.isEmpty ? 1 : existing.first.hitCount + 1,
+      ).toMap();
+      if (existing.isEmpty) {
+        await _db.insertRow('merchant_rules', row);
+      } else {
+        await _db.updateRow('merchant_rules', row);
+      }
+    }
+    if (keys.isNotEmpty) await refresh();
   }
 
   Future<void> addCustomCategory(String name) async {
