@@ -12,14 +12,14 @@ import '../../data/export_service.dart';
 import '../../data/platform_services.dart';
 import '../../data/settings_service.dart';
 import '../state/app_state.dart';
+import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
-import 'more_screens.dart';
 import 'theme_picker_screen.dart';
-import 'features_screens.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
-  const SettingsScreen({super.key, required this.state});
+  final VoidCallback? onMenu;
+  const SettingsScreen({super.key, required this.state, this.onMenu});
 
   /// Turning biometric ON verifies everything that used to fail silently:
   /// a PIN must exist (fingerprint shows on the PIN screen), a fingerprint
@@ -58,7 +58,9 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(state.t('settings'))),
+      appBar: AppBar(
+          leading: MenuButton(onPressed: onMenu),
+          title: Text(state.t('settings'))),
       body: ListView(children: [
         SwitchListTile(
           secondary: const Icon(Icons.dark_mode),
@@ -151,51 +153,6 @@ class SettingsScreen extends StatelessWidget {
           onChanged: state.setBudgetRollover,
         ),
         ListTile(
-          leading: const Icon(Icons.apps),
-          title: Text(state.t('moreFeatures')),
-          subtitle: const Text('Udhaar, split, cards/EMI, calendar, templates'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => FeaturesHubScreen(state: state))),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.account_balance_wallet),
-          title: Text(state.t('wallets')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => WalletsScreen(state: state))),
-        ),
-        ListTile(
-          leading: const Icon(Icons.savings),
-          title: Text(state.t('budgets')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => BudgetsScreen(state: state))),
-        ),
-        ListTile(
-          leading: const Icon(Icons.flag),
-          title: Text(state.t('goals')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => GoalsScreen(state: state))),
-        ),
-        ListTile(
-          leading: const Icon(Icons.notifications),
-          title: Text(state.t('reminders')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => RemindersScreen(state: state))),
-        ),
-        ListTile(
-          leading: const Icon(Icons.category),
-          title: Text(state.t('categories')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => CategoriesScreen(state: state))),
-        ),
-        const Divider(),
-        ListTile(
           leading: const Icon(Icons.lock),
           title: const Text('PIN lock'),
           subtitle: const Text('Set, change or remove 4-digit PIN'),
@@ -255,7 +212,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.0.0'),
+          title: Text('KharchaBook v2.4.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),

@@ -54,35 +54,6 @@ Future<Map<String, String>?> _form(
   return result;
 }
 
-class FeaturesHubScreen extends StatelessWidget {
-  final AppState state;
-  const FeaturesHubScreen({super.key, required this.state});
-  @override
-  Widget build(BuildContext context) {
-    final items = <(IconData, String, String, Widget)>[
-      (Icons.people, state.t('udhaar'), 'Lent / borrowed ledger', UdhaarScreen(state: state)),
-      (Icons.group, state.t('split'), 'Split with friends', SplitScreen(state: state)),
-      (Icons.credit_card, state.t('cardsEmi'), 'Cards, EMI, subscriptions, net worth', CardsScreen(state: state)),
-      (Icons.calendar_month, state.t('calendar'), 'Expenses by day', CalendarScreen(state: state)),
-      (Icons.bookmark, state.t('templates'), 'Fast-entry templates', TemplatesScreen(state: state)),
-    ];
-    return Scaffold(
-      appBar: AppBar(title: Text(state.t('moreFeatures'))),
-      body: ListView(children: [
-        for (final i in items)
-          ListTile(
-            leading: Icon(i.$1),
-            title: Text(i.$2),
-            subtitle: Text(i.$3),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => i.$4)),
-          ),
-      ]),
-    );
-  }
-}
-
 /// 4) Udhaar ledger
 class UdhaarScreen extends StatelessWidget {
   final AppState state;

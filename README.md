@@ -22,6 +22,8 @@ No account, no server, no ads: your money data never leaves your phone.
 
 ## Features
 
+- ☰ **Side menu** — hamburger button opens every feature (udhaar, split, cards/EMI, calendar, templates, wallets, budgets, goals, reminders, categories); bottom bar keeps Home, History, Reports, Settings, and Settings holds only settings
+
 - 💰 **Income, expenses & transfers** between wallets
 - 👛 **Wallets / accounts** — Cash, Bank, UPI and custom wallets with live balances
 - 🎯 **Budgets** — overall and per-category monthly limits with near/over-budget alerts
