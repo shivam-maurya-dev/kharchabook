@@ -183,3 +183,35 @@ for name in ("build.gradle.kts","build.gradle"):
                 g=g.replace("signingConfig signingConfigs.debug","signingConfig signingConfigs.debug\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'")
             gradle.write_text(g)
         break
+
+# v2.0.2 startup-crash fix: R8 full-mode can strip plugin/MLKit classes
+# referenced only via GeneratedPluginRegistrant/manifest, crashing on launch.
+# Disable minify+shrink for release and add broad keep rules as belt & braces.
+pro = root / "android/app/proguard-rules.pro"
+pro.write_text(pro.read_text() + """
+-keep class io.flutter.** { *; }
+-keep class io.flutter.plugins.** { *; }
+-keep class com.google.mlkit.** { *; }
+-keep class es.antonborri.home_widget.** { *; }
+-keep class com.shivammaurya.kharchabook.** { *; }
+-dontwarn io.flutter.**
+-dontwarn com.google.mlkit.**
+""")
+for name in ("build.gradle.kts", "build.gradle"):
+    gradle = root / "android/app" / name
+    if gradle.exists():
+        g = gradle.read_text()
+        if "isMinifyEnabled" not in g and "minifyEnabled" not in g:
+            if name.endswith(".kts"):
+                if 'getByName("release") {' in g:
+                    g = g.replace('getByName("release") {',
+                        'getByName("release") {\n            isMinifyEnabled = false\n            isShrinkResources = false', 1)
+                else:
+                    g = g.replace("release {",
+                        "release {\n            isMinifyEnabled = false\n            isShrinkResources = false", 1)
+            else:
+                g = g.replace("release {",
+                    "release {\n            minifyEnabled false\n            shrinkResources false", 1)
+            gradle.write_text(g)
+        break
+print("v2.0.2 crash-fix patch done")
