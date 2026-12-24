@@ -17,6 +17,58 @@ class OcrLine {
   const OcrLine(this.text, {this.height = 0, this.top = 0});
 }
 
+/// Every amount read from the bill, with the words next to it. Bills vary
+/// per shop/customer, so the review screen shows all of these as tappable
+/// chips instead of trusting only the parser's best guess.
+class AmountCandidate {
+  final double value;
+  final String label; // e.g. "Amount Payable by Due Date", "Arrears"
+  final String context; // full OCR line the amount came from
+  final double score; // parser ranking; higher = more likely the total
+  const AmountCandidate({
+    required this.value,
+    this.label = '',
+    this.context = '',
+    this.score = 0,
+  });
+  AmountCandidate copyWith({double? score}) => AmountCandidate(
+      value: value, label: label, context: context, score: score ?? this.score);
+  Map<String, Object?> toJson() =>
+      {'value': value, 'label': label, 'context': context, 'score': score};
+  factory AmountCandidate.fromJson(Map<String, dynamic> j) => AmountCandidate(
+        value: (j['value'] as num?)?.toDouble() ?? 0,
+        label: (j['label'] ?? '') as String,
+        context: (j['context'] ?? '') as String,
+        score: (j['score'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+/// Every date read from the bill (bill date, due date, ...), labelled.
+class DateCandidate {
+  final DateTime date;
+  final String label; // e.g. "Bill Date", "Due Date"
+  final String context;
+  final double score;
+  const DateCandidate({
+    required this.date,
+    this.label = '',
+    this.context = '',
+    this.score = 0,
+  });
+  Map<String, Object?> toJson() => {
+        'date': date.toIso8601String(),
+        'label': label,
+        'context': context,
+        'score': score,
+      };
+  factory DateCandidate.fromJson(Map<String, dynamic> j) => DateCandidate(
+        date: DateTime.tryParse((j['date'] ?? '') as String) ?? DateTime(2000),
+        label: (j['label'] ?? '') as String,
+        context: (j['context'] ?? '') as String,
+        score: (j['score'] as num?)?.toDouble() ?? 0,
+      );
+}
+
 class ParsedBill {
   final BillKind kind;
   final String app; // Google Pay / PhonePe / Paytm / BHIM / '' for receipts
@@ -25,6 +77,9 @@ class ParsedBill {
   final double? amount;
   final double amountConfidence; // 0..1
   final List<double> amountAlternatives;
+  final List<AmountCandidate> amountCandidates; // ALL amounts read, ranked
+  final List<DateCandidate> dateCandidates; // ALL dates read, ranked
+  final String appliedAmountLabel; // learned label that chose [amount], '' if none
   final String merchant; // payee (UPI) or shop name (receipt)
   final double merchantConfidence;
   final DateTime? date;
@@ -48,6 +103,9 @@ class ParsedBill {
     this.amount,
     this.amountConfidence = 0,
     this.amountAlternatives = const [],
+    this.amountCandidates = const [],
+    this.dateCandidates = const [],
+    this.appliedAmountLabel = '',
     this.merchant = '',
     this.merchantConfidence = 0,
     this.date,
@@ -82,6 +140,9 @@ class ParsedBill {
     double? amount,
     double? amountConfidence,
     List<double>? amountAlternatives,
+    List<AmountCandidate>? amountCandidates,
+    List<DateCandidate>? dateCandidates,
+    String? appliedAmountLabel,
     String? merchant,
     double? merchantConfidence,
     DateTime? date,
@@ -105,6 +166,9 @@ class ParsedBill {
         amount: amount ?? this.amount,
         amountConfidence: amountConfidence ?? this.amountConfidence,
         amountAlternatives: amountAlternatives ?? this.amountAlternatives,
+        amountCandidates: amountCandidates ?? this.amountCandidates,
+        dateCandidates: dateCandidates ?? this.dateCandidates,
+        appliedAmountLabel: appliedAmountLabel ?? this.appliedAmountLabel,
         merchant: merchant ?? this.merchant,
         merchantConfidence: merchantConfidence ?? this.merchantConfidence,
         date: date ?? this.date,
@@ -129,6 +193,9 @@ class ParsedBill {
         'amount': amount,
         'amountConfidence': amountConfidence,
         'amountAlternatives': amountAlternatives,
+        'amountCandidates': [for (final c in amountCandidates) c.toJson()],
+        'dateCandidates': [for (final c in dateCandidates) c.toJson()],
+        'appliedAmountLabel': appliedAmountLabel,
         'merchant': merchant,
         'merchantConfidence': merchantConfidence,
         'date': date?.toIso8601String(),
@@ -145,39 +212,70 @@ class ParsedBill {
         'rawText': rawText,
       };
 
-  factory ParsedBill.fromJson(Map<String, dynamic> j) => ParsedBill(
-        kind: BillKind.values.byName((j['kind'] ?? 'receipt') as String),
-        app: (j['app'] ?? '') as String,
-        status:
-            PaymentStatus.values.byName((j['status'] ?? 'unknown') as String),
-        isIncome: j['isIncome'] == true,
-        amount: (j['amount'] as num?)?.toDouble(),
-        amountConfidence: (j['amountConfidence'] as num?)?.toDouble() ?? 0,
-        amountAlternatives: [
-          for (final e in (j['amountAlternatives'] as List? ?? []))
-            (e as num).toDouble()
-        ],
-        merchant: (j['merchant'] ?? '') as String,
-        merchantConfidence:
-            (j['merchantConfidence'] as num?)?.toDouble() ?? 0,
-        date: j['date'] == null ? null : DateTime.tryParse(j['date'] as String),
-        dateConfidence: (j['dateConfidence'] as num?)?.toDouble() ?? 0,
-        vpa: (j['vpa'] ?? '') as String,
-        utr: (j['utr'] ?? '') as String,
-        gstin: (j['gstin'] ?? '') as String,
-        invoiceNo: (j['invoiceNo'] ?? '') as String,
-        paymentMode: (j['paymentMode'] ?? '') as String,
-        taxAmount: (j['taxAmount'] as num?)?.toDouble(),
-        subtotal: (j['subtotal'] as num?)?.toDouble(),
-        imageHash: (j['imageHash'] ?? '') as String,
-        warnings: [
-          for (final e in (j['warnings'] as List? ?? [])) e.toString()
-        ],
-        rawText: (j['rawText'] ?? '') as String,
-      );
+  factory ParsedBill.fromJson(Map<String, dynamic> j) {
+    final amount = (j['amount'] as num?)?.toDouble();
+    final alternatives = [
+      for (final e in (j['amountAlternatives'] as List? ?? []))
+        (e as num).toDouble()
+    ];
+    final date =
+        j['date'] == null ? null : DateTime.tryParse(j['date'] as String);
+    var amountCandidates = [
+      for (final e in (j['amountCandidates'] as List? ?? []))
+        AmountCandidate.fromJson(Map<String, dynamic>.from(e as Map))
+    ];
+    // Drafts saved before candidates existed: synthesize chips from the
+    // amount + alternatives so the review screen still offers a choice.
+    if (amountCandidates.isEmpty && amount != null) {
+      amountCandidates = [
+        AmountCandidate(value: amount, label: 'Amount read', score: 100),
+        for (final a in alternatives)
+          AmountCandidate(value: a, label: 'Other amount read', score: 50),
+      ];
+    }
+    var dateCandidates = [
+      for (final e in (j['dateCandidates'] as List? ?? []))
+        DateCandidate.fromJson(Map<String, dynamic>.from(e as Map))
+    ];
+    if (dateCandidates.isEmpty && date != null) {
+      dateCandidates = [DateCandidate(date: date, label: 'Date', score: 50)];
+    }
+    return ParsedBill(
+      kind: BillKind.values.byName((j['kind'] ?? 'receipt') as String),
+      app: (j['app'] ?? '') as String,
+      status:
+          PaymentStatus.values.byName((j['status'] ?? 'unknown') as String),
+      isIncome: j['isIncome'] == true,
+      amount: amount,
+      amountConfidence: (j['amountConfidence'] as num?)?.toDouble() ?? 0,
+      amountAlternatives: alternatives,
+      amountCandidates: amountCandidates,
+      dateCandidates: dateCandidates,
+      appliedAmountLabel: (j['appliedAmountLabel'] ?? '') as String,
+      merchant: (j['merchant'] ?? '') as String,
+      merchantConfidence: (j['merchantConfidence'] as num?)?.toDouble() ?? 0,
+      date: date,
+      dateConfidence: (j['dateConfidence'] as num?)?.toDouble() ?? 0,
+      vpa: (j['vpa'] ?? '') as String,
+      utr: (j['utr'] ?? '') as String,
+      gstin: (j['gstin'] ?? '') as String,
+      invoiceNo: (j['invoiceNo'] ?? '') as String,
+      paymentMode: (j['paymentMode'] ?? '') as String,
+      taxAmount: (j['taxAmount'] as num?)?.toDouble(),
+      subtotal: (j['subtotal'] as num?)?.toDouble(),
+      imageHash: (j['imageHash'] ?? '') as String,
+      warnings: [
+        for (final e in (j['warnings'] as List? ?? [])) e.toString()
+      ],
+      rawText: (j['rawText'] ?? '') as String,
+    );
+  }
 }
 
 /// Learned merchant -> category rule. Key priority: VPA > GSTIN > name.
+/// Also remembers which amount label the user picked for this merchant
+/// (e.g. "net payable" on a light bill) so the next bill from the same
+/// merchant pre-selects the amount next to that label.
 class MerchantRule {
   final int? id;
   final String keyType; // vpa | gstin | name
@@ -185,6 +283,7 @@ class MerchantRule {
   final String displayName;
   final String category;
   final String paymentMode;
+  final String preferredAmountLabel; // normalized, '' if not learned yet
   final int hitCount;
   const MerchantRule({
     this.id,
@@ -193,6 +292,7 @@ class MerchantRule {
     this.displayName = '',
     required this.category,
     this.paymentMode = '',
+    this.preferredAmountLabel = '',
     this.hitCount = 1,
   });
   Map<String, Object?> toMap() => {
@@ -202,6 +302,7 @@ class MerchantRule {
         'displayName': displayName,
         'category': category,
         'paymentMode': paymentMode,
+        'preferredAmountLabel': preferredAmountLabel,
         'hitCount': hitCount,
       };
   factory MerchantRule.fromMap(Map<String, Object?> m) => MerchantRule(
@@ -211,6 +312,7 @@ class MerchantRule {
         displayName: (m['displayName'] ?? '') as String,
         category: (m['category'] ?? 'Other') as String,
         paymentMode: (m['paymentMode'] ?? '') as String,
+        preferredAmountLabel: (m['preferredAmountLabel'] ?? '') as String,
         hitCount: (m['hitCount'] as num?)?.toInt() ?? 1,
       );
 }
@@ -233,12 +335,92 @@ class BillParser {
   // ---------- normalization ----------
   static String normalizeDigits(String s) {
     const dev = '०१२३४५६७८९';
+    const guj = '૦૧૨૩૪૫૬૭૮૯';
     final b = StringBuffer();
     for (final ch in s.split('')) {
       final i = dev.indexOf(ch);
-      b.write(i >= 0 ? '$i' : ch);
+      final g = guj.indexOf(ch);
+      b.write(i >= 0 ? '$i' : g >= 0 ? '$g' : ch);
     }
     return b.toString();
+  }
+
+  /// Normalize an amount label for learning/matching: "Net Payable :"
+  /// and "net  payable" must compare equal across bills.
+  static String normalizeAmountLabel(String label) {
+    var s = normalizeDigits(label).toLowerCase();
+    s = s.replaceAll(RegExp(r'[^a-z\u0900-\u097F\u0A80-\u0AFF ]'), ' ');
+    s = s.replaceAll(RegExp(r'\b(rs|inr)\b'), ' ');
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  static const _genericLabels = {
+    '', 'amount', 'amount read', 'other amount read', 'completed',
+    'successful', 'successfully', 'paid successfully', 'payment',
+    'paid', 'date', 'transaction successful', 'payment successful',
+  };
+
+  /// The label worth remembering for a picked candidate, or '' if the
+  /// label is too generic to mean anything on the next bill.
+  static String learnableAmountLabel(AmountCandidate c) {
+    final label = normalizeAmountLabel(c.label);
+    if (_genericLabels.contains(label) || label.length < 3) return '';
+    return label;
+  }
+
+  /// How well a candidate label matches a learned preferred label (0..100).
+  static double amountLabelMatch(String candidateLabel, String preferred) {
+    final a = normalizeAmountLabel(candidateLabel);
+    final b = normalizeAmountLabel(preferred);
+    if (a.isEmpty || b.isEmpty) return 0;
+    if (a == b) return 100;
+    if (a.contains(b) || b.contains(a)) return 90;
+    final ta = a.split(' ').toSet(), tb = b.split(' ').toSet();
+    final overlap = ta.intersection(tb).length;
+    final tokenScore = overlap == 0
+        ? 0.0
+        : 100 * overlap / (ta.length > tb.length ? ta.length : tb.length);
+    // OCR variants: "payabie" vs "payable"
+    final joined = _nameSimilarity(a, b) * 100;
+    return tokenScore > joined ? tokenScore : joined;
+  }
+
+  /// Re-pick the amount using a learned preferred label for this merchant.
+  /// No match (label absent on this bill) -> bill unchanged, chips still
+  /// let the user tap the right amount.
+  static ParsedBill applyPreferredAmountLabel(
+      ParsedBill bill, String preferredLabel) {
+    final preferred = normalizeAmountLabel(preferredLabel);
+    if (preferred.isEmpty || bill.amountCandidates.isEmpty) return bill;
+    AmountCandidate? best;
+    var bestMatch = 0.0;
+    for (final c in bill.amountCandidates) {
+      final m = amountLabelMatch(c.label, preferred);
+      if (m > bestMatch) {
+        bestMatch = m;
+        best = c;
+      }
+    }
+    if (best == null || bestMatch < 70) return bill;
+    return bill.copyWith(
+      amount: best.value,
+      amountConfidence: 0.97,
+      amountAlternatives: _alternatives(bill.amountCandidates, best.value),
+      appliedAmountLabel: preferred,
+    );
+  }
+
+  static List<double> _alternatives(
+      List<AmountCandidate> candidates, double? bestValue) {
+    final seen = <double>{if (bestValue != null) bestValue};
+    final out = <double>[];
+    for (final c in candidates) {
+      if (c.score <= -50 || seen.contains(c.value)) continue;
+      seen.add(c.value);
+      out.add(c.value);
+      if (out.length == 3) break;
+    }
+    return out;
   }
 
   /// Parse an Indian-format amount token: 1,00,000 / Rs.250/- / ₹1,499.00 /
@@ -274,7 +456,10 @@ class BillParser {
 
   // ---------- main entry ----------
   static ParsedBill parse(String text,
-      {DateTime? now, List<OcrLine> lines = const [], BillKind? forceKind}) {
+      {DateTime? now,
+      List<OcrLine> lines = const [],
+      BillKind? forceKind,
+      String preferredAmountLabel = ''}) {
     final clock = now ?? DateTime.now();
     var effectiveLines = lines;
     var raw = normalizeDigits(text);
@@ -310,7 +495,8 @@ class BillParser {
     final utr = _extractUtr(raw, lineTexts);
     final gstin = _extractGstin(raw);
     final invoiceNo = _extractInvoice(raw);
-    final dateResult = _extractDate(raw, lineTexts, clock);
+    final dateCandidates = _extractDateCandidates(lineTexts, clock);
+    final dateResult = _pickDate(dateCandidates, clock);
     final warnings = <String>[];
 
     PaymentStatus status = PaymentStatus.unknown;
@@ -320,6 +506,7 @@ class BillParser {
     double? amount;
     var amountConf = 0.0;
     var alternatives = <double>[];
+    var amountCandidates = <AmountCandidate>[];
     double? tax, subtotal;
     var mode = '';
 
@@ -333,6 +520,7 @@ class BillParser {
       amount = a.$1;
       amountConf = a.$2;
       alternatives = a.$3;
+      amountCandidates = a.$4;
       mode = 'UPI';
       if (status == PaymentStatus.failed) {
         warnings.add(
@@ -356,6 +544,7 @@ class BillParser {
       alternatives = a.$3;
       tax = a.$4;
       subtotal = a.$5;
+      amountCandidates = a.$6;
       mode = _paymentMode(lower);
       if (merchant.isEmpty) warnings.add('Shop name not read — please type it.');
     }
@@ -364,7 +553,7 @@ class BillParser {
       warnings.add('Date not read — today is assumed, please check.');
     }
 
-    return ParsedBill(
+    final parsed = ParsedBill(
       kind: kind,
       app: kind == BillKind.upi ? app : '',
       status: status,
@@ -372,6 +561,8 @@ class BillParser {
       amount: amount,
       amountConfidence: amountConf,
       amountAlternatives: alternatives,
+      amountCandidates: amountCandidates,
+      dateCandidates: dateCandidates,
       merchant: merchant,
       merchantConfidence: merchantConf,
       date: dateResult.$1,
@@ -386,6 +577,9 @@ class BillParser {
       warnings: warnings,
       rawText: raw,
     );
+    return preferredAmountLabel.isEmpty
+        ? parsed
+        : applyPreferredAmountLabel(parsed, preferredAmountLabel);
   }
 
   static BillKind _classify(String lower, String raw) {
@@ -426,6 +620,12 @@ class BillParser {
   static String _detectApp(String lower, String raw) {
     if (lower.contains('phonepe')) return 'PhonePe';
     if (lower.contains('paytm')) return 'Paytm';
+    // Paytm receipt format: "Paid Successfully / ₹75 / To: DMART /
+    // UPI Ref No: ..." (no app name on the receipt itself)
+    if (lower.contains('paid successfully') &&
+        RegExp(r'upi\s*ref').hasMatch(lower)) {
+      return 'Paytm';
+    }
     if (lower.contains('google pay') || lower.contains('gpay')) {
       return 'Google Pay';
     }
@@ -579,6 +779,14 @@ class BillParser {
   // ---------- receipt merchant ----------
   static (String, double) _receiptMerchant(
       List<String> lines, List<double> heights) {
+    // Amazon/Flipkart/Blinkit: seller is the merchant, not marketplace.
+    for (final line in lines) {
+      final m = RegExp(r'sold\s*by\s*:?\s*(.+)', caseSensitive: false)
+          .firstMatch(line);
+      if (m != null && m.group(1)!.trim().length >= 3) {
+        return (_cleanName(m.group(1)!.trim()), 0.9);
+      }
+    }
     final boiler = RegExp(
         r'tax invoice|invoice|bill|receipt|welcome|gstin|phone|mobile|tel|'
         r'address|road|street|nagar|market|chowk|near|opp\.|pin\s*-?\s*\d|'
@@ -591,7 +799,8 @@ class BillParser {
       if (boiler.hasMatch(t)) continue;
       if (RegExp(r'^[\d\s.,:/-]+$').hasMatch(t)) continue; // numbers only
       if (RegExp(r'\d{6,}').hasMatch(t)) continue; // phone / pin heavy
-      if (!RegExp(r'[A-Za-z\u0900-\u097F]{3,}').hasMatch(t)) continue;
+      if (RegExp(r'\d+\.\d{2}\b').hasMatch(t)) continue; // amount line
+      if (!RegExp(r'[A-Za-z\u0900-\u097F\u0A80-\u0AFF]{3,}').hasMatch(t)) continue;
       candidates.add((i, t));
     }
     if (candidates.isEmpty) return ('', 0);
@@ -609,156 +818,465 @@ class BillParser {
   }
 
   // ---------- amounts ----------
-  static final _moneyRe = RegExp(
-      r'(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)',
+  // Every amount on the bill becomes a candidate with its label/context.
+  // Scoring only decides the pre-selected chip; the user can tap any
+  // other amount, and that label is learned for this merchant.
+  // Match must start AT the currency sign or first digit (no leading
+  // \s*), otherwise the char before the match is the label's last letter
+  // and every amount looks glued to a word. \b stops "Arrears 340"
+  // matching "rs 340" as a currency amount.
+  static final _tokenRe = RegExp(
+      r'(₹\s*|\brs\.?\s*|\binr\s*)?(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d{1,3}(?:\.\d{3})+|\d+\.\d{1,2}|\d[0-9OoIl|]{2,}|\d+)(\s*/-)?',
       caseSensitive: false);
-  static final _bareRe =
-      RegExp(r'(^|[^0-9A-Za-z])([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![0-9])');
 
-  static List<double> _moneyInLine(String line, {bool bare = false}) {
-    final out = <double>[];
-    for (final m in _moneyRe.allMatches(line)) {
-      final v = parseIndianAmount(m.group(1)!);
-      if (v != null) out.add(v);
-    }
-    if (out.isEmpty && bare) {
-      for (final m in _bareRe.allMatches(line)) {
-        final token = m.group(2)!;
-        if (token.replaceAll(',', '').length >= 9) continue; // ids/phones
-        final v = parseIndianAmount(token);
-        if (v != null && v >= 1) out.add(v);
+  static String _stripDatesTimes(String s) => s
+      .replaceAll(RegExp(r'\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}'), ' ')
+      .replaceAll(
+          RegExp(
+              r'\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*,?\s*\d{0,4}',
+              caseSensitive: false),
+          ' ')
+      .replaceAll(
+          RegExp(
+              r'(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}',
+              caseSensitive: false),
+          ' ')
+      .replaceAll(RegExp(r'\d{4}-\d{1,2}-\d{1,2}'), ' ')
+      .replaceAll(
+          RegExp(r'\b\d{1,2}:\d{2}(:\d{2})?\s*([ap]m)?\b',
+              caseSensitive: false),
+          ' ')
+      // GSTIN / UTR / phone-length digit runs are never amounts
+      .replaceAll(RegExp(r'\b\d{2}[A-Za-z]{5}\d{4}[A-Za-z][A-Za-z0-9]Z[A-Za-z0-9]\b'),
+          ' ')
+      .replaceAll(RegExp(r'\d{9,}'), ' ');
+
+  /// Numbers that are not money even though they sit on a labelled line.
+  static final _nonAmountLabel = RegExp(
+      r'\b(qty|quantity|total\s*items?|items?\s*count|units?(\s*consumed)?|'
+      r'consumer\s*(no|number|id)|meter\s*(no|number|reading)|'
+      r'(previous|current|opening|closing)\s*reading|sanctioned\s*load|'
+      r'contract\s*demand|phone|mobile|pin\s*code|pincode|'
+      r'(bill|invoice|receipt|order|token|table)\s*(no|number|id|#)|'
+      r'gstin|utr|rrn|ref\.?\s*no|account\s*(no|number)|'
+      r'customer\s*(id|no|number)|age|discount\s*%|rate\s*%|'
+      r'(shop|house|plot|flat|ward)\s*(no|number))\b|'
+      r'ગ્રાહક|વપરાશ|grahak|vaprash',
+      caseSensitive: false);
+
+  static String _cleanLabel(String s) {
+    var v = s
+        .replaceAll(
+            RegExp(r'(₹|\brs\.?\b|\binr\b)', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'\d+(\.\d+)?\s*%'), ' ')
+        .replaceAll(RegExp(r'[:|=#\-–—/\\()\[\]]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (v.length > 48) v = v.substring(0, 48).trim();
+    return v;
+  }
+
+  /// Amount tokens in one line: (value, labelBeforeIt, hasCurrency).
+  static List<(double, String, bool)> _tokensInLine(String line) {
+    final cleaned = _stripDatesTimes(line);
+    final out = <(double, String, bool)>[];
+    var prevEnd = 0;
+    for (final m in _tokenRe.allMatches(cleaned)) {
+      final rawNum = m.group(2)!;
+      final hasCurrency = m.group(1) != null;
+      final before = m.start > 0 ? cleaned[m.start - 1] : ' ';
+      final after = m.end < cleaned.length ? cleaned[m.end] : ' ';
+      // Part of an alphanumeric id (INV-2026, 5kg, T260816...) or a
+      // percentage / time fragment: not an amount.
+      if (RegExp(r'[A-Za-z0-9]').hasMatch(before)) continue;
+      if (RegExp(r'[A-Za-z0-9%:]').hasMatch(after)) continue;
+      // Hyphen-joined id fragments: INV-2026-118, 2026-118
+      if (before == '-' &&
+          m.start >= 2 &&
+          RegExp(r'[A-Za-z0-9]').hasMatch(cleaned[m.start - 2])) {
+        continue;
       }
+      if (after == '-' &&
+          m.end + 1 < cleaned.length &&
+          RegExp(r'[A-Za-z0-9]').hasMatch(cleaned[m.end + 1])) {
+        continue;
+      }
+      final digits = rawNum.replaceAll(RegExp(r'[,.]'), '');
+      if (digits.length >= 9) continue; // phone / UTR / id
+      final v = parseIndianAmount(rawNum);
+      if (v == null) continue;
+      final segment = cleaned.substring(prevEnd, m.start);
+      prevEnd = m.end;
+      // Masked account tail (****1234) and split phone numbers
+      // ("Phone: 98765 43210") are not amounts.
+      if (!hasCurrency &&
+          (segment.contains('**') ||
+              RegExp(r'\b(phone|mobile|whatsapp)\b', caseSensitive: false)
+                  .hasMatch(cleaned))) {
+        continue;
+      }
+      final label = _cleanLabel(segment);
+      final isBareInt = !hasCurrency &&
+          !rawNum.contains('.') &&
+          !rawNum.contains(',');
+      if (_nonAmountLabel.hasMatch(label) && !hasCurrency) continue;
+      // Bare 6+ digit integer with no money label: pincode / id, not money.
+      if (!hasCurrency &&
+          !rawNum.contains('.') &&
+          !rawNum.contains(',') &&
+          digits.length >= 6 &&
+          !RegExp(r'total|payable|amount|bill|due|charge|cash|balance',
+                  caseSensitive: false)
+              .hasMatch(label)) {
+        continue;
+      }
+      if (isBareInt && v >= 2015 && v <= 2035) {
+        // A bare year, unless the label clearly says it is money.
+        if (!RegExp(r'total|payable|amount|bill|due|charge',
+                caseSensitive: false)
+            .hasMatch(label)) {
+          continue;
+        }
+      }
+      out.add((v, label, hasCurrency));
     }
     return out;
   }
 
-  static (double?, double, List<double>) _upiAmount(
+  static bool _labelLike(String line) {
+    final t = line.trim();
+    return t.length >= 3 &&
+        t.length <= 60 &&
+        RegExp(r'[A-Za-z\u0900-\u097F\u0A80-\u0AFF]{3,}').hasMatch(t) &&
+        _tokensInLine(t).isEmpty;
+  }
+
+  /// Candidates for one line, borrowing the previous line as the label
+  /// when the amount stands alone under its heading ("Grand Total" /
+  /// "970.20"). [receipt] allows item-name headings; UPI screenshots only
+  /// borrow money-ish headings so "Completed / ₹119" stays generic.
+  static List<(double, String, String, bool)> _lineCandidates(
+      List<String> lines, int i, {required bool receipt}) {
+    final line = lines[i];
+    var tokens = _tokensInLine(line);
+    final out = <(double, String, String, bool)>[];
+    // Amazon-style TOTAL row carries tax first, payable last:
+    // "TOTAL: 152.39 999.00" — the last number owns the label.
+    if (tokens.length > 1 &&
+        RegExp(r'\btotal\b', caseSensitive: false)
+            .hasMatch(tokens.first.$2) &&
+        tokens.skip(1).every((t) => t.$2.isEmpty)) {
+      tokens = [
+        (tokens.first.$1, 'Tax', tokens.first.$3),
+        for (final t in tokens.skip(1).take(tokens.length - 2)) t,
+        (tokens.last.$1, tokens.first.$2, tokens.last.$3),
+      ];
+    }
+    for (var ti = 0; ti < tokens.length; ti++) {
+      final t = tokens[ti];
+      // Qty / serial number: small bare integer before a bigger amount
+      // on the same line ("Rice 2 250 500", "1. Dal 300").
+      if (!t.$3 &&
+          t.$1 <= 20 &&
+          t.$1 == t.$1.roundToDouble() &&
+          ti < tokens.length - 1 &&
+          tokens.skip(ti + 1).any((o) => o.$1 > t.$1)) {
+        continue;
+      }
+      var label = t.$2;
+      var context = line.trim();
+      final lettersLeft =
+          _cleanLabel(_stripDatesTimes(line)).replaceAll(RegExp(r'\d'), '');
+      final standsAlone = lettersLeft.trim().length < 3;
+      if ((label.isEmpty || _genericLabels.contains(label.toLowerCase())) &&
+          standsAlone &&
+          i > 0 &&
+          _labelLike(lines[i - 1])) {
+        final prev = _cleanLabel(lines[i - 1]);
+        final moneyHeading = RegExp(
+                r'total|payable|amount|bill|due|charge|balance|paid|debited|credited',
+                caseSensitive: false)
+            .hasMatch(prev) &&
+            !_genericLabels.contains(prev.toLowerCase());
+        if (receipt || moneyHeading) {
+          label = prev;
+          context = '${lines[i - 1].trim()} — ${line.trim()}';
+        }
+      }
+      if (label.isEmpty) label = 'Amount';
+      // A tiny bare integer with no label is a qty/count, not money.
+      if (!t.$3 &&
+          t.$1 < 10 &&
+          t.$1 == t.$1.roundToDouble() &&
+          label == 'Amount') {
+        continue;
+      }
+      out.add((t.$1, label, context, t.$3));
+    }
+    return out;
+  }
+
+  static List<AmountCandidate> _dedupeCandidates(
+      List<AmountCandidate> list) {
+    final byKey = <String, AmountCandidate>{};
+    for (final c in list) {
+      final key = '${c.value}|${normalizeAmountLabel(c.label)}';
+      final old = byKey[key];
+      if (old == null || c.score > old.score) byKey[key] = c;
+    }
+    final out = byKey.values.toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+    return out;
+  }
+
+  static (double?, double, List<double>, List<AmountCandidate>) _upiAmount(
       List<String> lines, List<double> heights) {
-    final score = <double, double>{};
     final maxH = heights.fold(0.0, (a, b) => a > b ? a : b);
+    final raw = <AmountCandidate>[];
+    final counts = <double, int>{};
     for (var i = 0; i < lines.length; i++) {
-      final l = lines[i].toLowerCase();
-      if (l.contains('balance') || l.contains('available')) continue;
-      for (final v in _moneyInLine(lines[i])) {
-        var s = (score[v] ?? 0) + 30; // repeated amount = strong signal
+      for (final c in _lineCandidates(lines, i, receipt: false)) {
+        if (!c.$4) continue; // UPI amounts carry ₹; bare handled below
+        counts[c.$1] = (counts[c.$1] ?? 0) + 1;
+        var s = 30.0;
         if (maxH > 0 && i < heights.length) {
           s += 40 * (heights[i] / maxH); // largest font = the amount
         }
         if (i < 4) s += 10;
-        score[v] = s;
+        if (RegExp(r'balance|available|limit', caseSensitive: false)
+            .hasMatch('${c.$2} ${c.$3}')) {
+          s = -60; // shown as a chip, never pre-selected
+        }
+        raw.add(AmountCandidate(
+            value: c.$1, label: c.$2, context: c.$3, score: s));
       }
     }
-    if (score.isEmpty) {
-      // No ₹ sign read: fall back to labelled / largest bare number.
-      for (final line in lines) {
-        if (RegExp(r'amount|paid|debited|credited', caseSensitive: false)
-            .hasMatch(line)) {
-          final vals = _moneyInLine(line, bare: true)
-              .where((v) => v < 1000000)
-              .toList();
-          if (vals.isNotEmpty) return (vals.last, 0.6, const []);
+    if (raw.isEmpty) {
+      // No ₹ sign read: labelled bare numbers only.
+      for (var i = 0; i < lines.length; i++) {
+        for (final c in _lineCandidates(lines, i, receipt: false)) {
+          if (RegExp(r'amount|paid|debited|credited|sent|received',
+                  caseSensitive: false)
+              .hasMatch('${c.$2} ${c.$3}')) {
+            raw.add(AmountCandidate(
+                value: c.$1, label: c.$2, context: c.$3, score: 60));
+          }
         }
       }
-      return (null, 0, const []);
+      if (raw.isEmpty) return (null, 0, const [], const []);
+      final candidates = _dedupeCandidates(raw);
+      final best = candidates.first;
+      return (
+        best.value,
+        0.6,
+        _alternatives(candidates, best.value),
+        candidates
+      );
     }
-    final sorted = score.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final best = sorted.first.key;
-    final repeated = lines.where((l) => _moneyInLine(l).contains(best)).length;
-    final conf = repeated >= 2 ? 0.97 : 0.88;
-    final alts = sorted.skip(1).map((e) => e.key).take(3).toList();
-    return (best, conf, alts);
+    // Repeated amount = strong signal (amount + debited-from amount).
+    final boosted = [
+      for (final c in raw)
+        c.score > -50 && (counts[c.value] ?? 0) >= 2
+            ? c.copyWith(score: c.score + 30)
+            : c
+    ];
+    final candidates = _dedupeCandidates(boosted);
+    final best = candidates.first;
+    final conf = (counts[best.value] ?? 0) >= 2 ? 0.97 : 0.88;
+    return (best.value, conf, _alternatives(candidates, best.value), candidates);
   }
 
-  static (double?, double, List<double>, double?, double?) _receiptAmount(
+  static (double?, double, List<double>, double?, double?,
+      List<AmountCandidate>) _receiptAmount(
       List<String> lines, List<double> heights) {
-    final scored = <double, double>{};
-    double? tax, subtotal;
-    void add(double v, double s) {
-      if ((scored[v] ?? -999) < s) scored[v] = s;
-    }
-
-    final strongTotal = RegExp(
-        r'grand\s*total|net\s*total|total\s*payable|amount\s*payable|'
-        r'payable\s*amount|bill\s*amount|net\s*amount|total\s*amount|'
-        r'amount\s*due|balance\s*due',
+    // Label ladder from the Indian bill-format corpus (~90 issuer
+    // variants: electricity/gas/telecom/DMart/UPI/credit-card/insurance/
+    // IRCTC/...). Rank labels, never max/first/last number.
+    // Tier 1: the exact line the issuer wants paid / was paid.
+    final tier1 = RegExp(
+        r'total\s*amount\s*payable|amount\s*payable|total\s*payable|'
+        r'net\s*payable|amount\s*to\s*pay|\bto\s*pay\b|grand\s*total|'
+        r'gr\w{2}nd\s*t[o0]ta[l1i]|total\s*amount\s*due|amount\s*due|'
+        r'amount\s*paid|total\s*paid|paid\s*amount|total\s*fare|'
+        r'net\s*toll\s*fee\s*paid|total\s*toll\s*paid|total\s*received|'
+        r'amount\s*received|invoice\s*value|total\s*price|sale\s*amount|'
+        r'final\s*price|payable\s*(on|by|before)\b|amount\s*to\s*be\s*paid|'
+        r'ચૂકવવાપાત્ર|ચૂકવવાની\s*રકમ|ભરવાપાત્ર|નેટ\s*ચૂકવ|'
+        r'chukav\w*patra|chukavani\s*rakam|bharva\w*patra|'
+        r'कुल\s*(राशि|रकम|योग|देय|भुगतान)|देय\s*राशि|भुगतान\s*योग्य|'
+        r'kul\s*(rakam|rashi|yog|bhugtan)|bhugtan\s*yogya|dene\s*yogya|'
+        r'prapt\s*rashi|jama\s*rashi',
         caseSensitive: false);
-    final plainTotal = RegExp(r'\btotal\b', caseSensitive: false);
+    // Tier 2: bill-level totals that lose to a Tier-1 payable line.
+    final tier2 = RegExp(
+        r'bill\s*amount|invoice\s*amount|current\s*payable|net\s*total|'
+        r'net\s*current\s*bill|total\s*bill\s*amount|bill\s*total|'
+        r'total\s*amount|balance\s*due|rounded\s*bill|pay\s*rs|'
+        r'current\s*(bill\s*)?amount|due\s*date|'
+        r'net\s*amount|કુલ.*રકમ|kul\s*bill|kiraya|shesh\s*rashi',
+        caseSensitive: false);
+    // Tier 3: components — pre-select only when no Tier-1/2 exists.
+    final tier3 = RegExp(
+        r'sub\s*-?\s*total|taxable|current\s*charges|monthly\s*(charges|rental)|'
+        r'base\s*fare|basic\s*fare|ticket\s*fare|gross\s*amount|'
+        r'install?ment\s*premium|total\s*premium|total\s*current\s*(bill|charges)',
+        caseSensitive: false);
+    // Fuzzy total for handwriting OCR: Tota1, Totai, T0tal
+    final plainTotal =
+        RegExp(r'\bt[o0]ta[l1i]\b', caseSensitive: false);
+    // Decoys: checked FIRST, because several contain Tier-1 words
+    // ("Minimum Amount Due", "Payable AFTER due date", "Total Savings",
+    // "Advance Paid", "Payment Received"). Still shown as chips.
+    final hardNegative = RegExp(
+        r'minimum\s*(amount\s*)?due|sum\s*assured|security\s*deposit|'
+        r'credit\s*limit|available\s*(credit|balance)|sanctioned|'
+        r'outstanding|savings?|you\s*saved|\bmrp\b|after\s*(the\s*)?due|'
+        r'payable\s*after|if\s*paid\s*after|arrears|previous\s*(dues|balance|payment)|'
+        r'opening\s*balance|advance\s*(paid|received)|payment\s*received|'
+        r'discount|concession|subsidy|sahay|late\s*(payment|fee|charge)|'
+        r'surcharge|next\s*due|round\s*off|fixed\s*charge|energy\s*charge|'
+        r'electricity\s*duty|meter\s*(rent|reading|no)|units?\s*consumed|'
+        r'consumer\s*(no|number)|(previous|current)\s*reading|'
+        r'sanctioned\s*load|contract\s*demand|બાકી|बकाया|સહાય|સબસિડી|'
+        r'ચાર્જ|urja\s*charge|sthir\s*charge|baki\s*rakam|bakaya|chhoot|'
+        r'valtar|asd\s*to\s*be\s*paid|credit\s*:\s*$',
+        caseSensitive: false);
     final negative = RegExp(
-        r'sub\s*-?\s*total|taxable|total\s*(items?|qty|quantity)|'
-        r'total\s*savings?|you\s*saved|savings?|discount|mrp\s*total|'
-        r'cash|change|tendered|round\s*off|balance\s*returned',
+        r'total\s*(items?|qty|quantity)|\bcash\b|\bchange\b|tendered|'
+        r'balance\s*returned|^(rate|volume|density)$',
         caseSensitive: false);
-    final taxLabel = RegExp(r'\b(cgst|sgst|utgst|igst|gst|vat|tax|service\s*charge)\b',
+    final taxLabel = RegExp(
+        r'\b(cgst|sgst|utgst|igst|gst|vat|tax|service\s*charge)\b',
         caseSensitive: false);
     final subLabel = RegExp(r'sub\s*-?\s*total|taxable\s*(value|amount)?',
         caseSensitive: false);
     final maxH = heights.fold(0.0, (a, b) => a > b ? a : b);
 
+    final raw = <AmountCandidate>[];
+    double? tax, subtotal;
+    var inHistory = false;
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      var vals = _moneyInLine(line, bare: true);
-      var fromNext = false;
-      if (vals.isEmpty && i + 1 < lines.length) {
-        vals = _moneyInLine(lines[i + 1], bare: true);
-        fromNext = vals.isNotEmpty;
+      if (RegExp(r'history|previous\s*(bill|payment)\s*summary',
+              caseSensitive: false)
+          .hasMatch(lines[i])) {
+        inHistory = true;
       }
-      if (vals.isEmpty) continue;
-      final v = vals.last; // amount column is rightmost
-      final isTax = taxLabel.hasMatch(line) && !line.toLowerCase().contains('tax invoice') &&
-          !strongTotal.hasMatch(line) &&
-          !plainTotal.hasMatch(line.replaceAll(taxLabel, ''));
-      if (subLabel.hasMatch(line)) subtotal ??= v;
-      if (isTax && !subLabel.hasMatch(line)) {
-        tax = (tax ?? 0) + (v < 100000 ? v : 0);
-        if (tax == 0) tax = null;
-        continue;
+      for (final c in _lineCandidates(lines, i, receipt: true)) {
+        final label = c.$2;
+        final isTax = taxLabel.hasMatch(label) &&
+            !tier1.hasMatch(label) &&
+            !tier2.hasMatch(label) &&
+            !plainTotal.hasMatch(label.replaceAll(taxLabel, ''));
+        if (subLabel.hasMatch(label)) subtotal ??= c.$1;
+        if (isTax && !subLabel.hasMatch(label) && c.$1 < 100000) {
+          tax = (tax ?? 0) + c.$1;
+        }
+        double s;
+        if (hardNegative.hasMatch(label)) {
+          s = -60;
+        } else if (isTax && !subLabel.hasMatch(label)) {
+          s = -55;
+        } else if (negative.hasMatch(label) &&
+            !tier1.hasMatch(label) &&
+            !tier2.hasMatch(label)) {
+          s = -50;
+        } else if (tier1.hasMatch(label)) {
+          s = 120;
+        } else if (tier2.hasMatch(label)) {
+          s = 95;
+        } else if (plainTotal.hasMatch(label)) {
+          s = 75;
+        } else if (tier3.hasMatch(label)) {
+          s = 45;
+        } else {
+          // Line item / unlabelled: later + bigger font = likelier total.
+          s = 10 + (lines.isEmpty ? 0 : 15 * i / lines.length);
+          if (maxH > 0 && i < heights.length) s += 10 * heights[i] / maxH;
+          if (c.$1 >= 10) s += 5;
+          if (c.$4) s += 5; // ₹ sign present
+        }
+        // Amount on the line right below a Total/Payable heading
+        // (handwritten cash memo: printed "Total", handwritten amount
+        // underneath) gets a proximity boost.
+        if (i > 0 &&
+            s >= 0 &&
+            RegExp(r't[o0]ta[l1i]|payable|ચૂકવ|कुल',
+                    caseSensitive: false)
+                .hasMatch(lines[i - 1]) &&
+            _tokensInLine(lines[i - 1]).isEmpty) {
+          s += 40;
+        }
+        // Billing/payment history table amounts are past bills.
+        if (inHistory && s < 95) s -= 40;
+        if (c.$1 > 1000000 && s > 0) s = 20; // implausible bill total
+        raw.add(AmountCandidate(
+            value: c.$1, label: label, context: c.$3, score: s));
       }
-      double s;
-      if (negative.hasMatch(line) && !strongTotal.hasMatch(line)) {
-        s = -50;
-      } else if (strongTotal.hasMatch(line)) {
-        s = 100;
-      } else if (plainTotal.hasMatch(line)) {
-        s = 75;
-      } else {
-        s = 10 + (lines.length == 0 ? 0 : 15 * i / lines.length);
-        if (maxH > 0 && i < heights.length) s += 10 * heights[i] / maxH;
-        if (v >= 10) s += 5;
-      }
-      if (fromNext) s -= 5;
-      if (v >= 1 && v <= 1000000) add(v, s);
     }
-    if (scored.isEmpty) return (null, 0, const [], tax, subtotal);
+    if (raw.isEmpty) return (null, 0, const [], tax, subtotal, const []);
+    var candidates = _dedupeCandidates(raw);
     // Arithmetic check: subtotal + tax ~= total boosts that candidate.
-    if (subtotal != null && tax != null) {
+    if (subtotal != null && tax != null && tax > 0) {
       final expected = subtotal + tax;
-      for (final v in scored.keys.toList()) {
-        if ((v - expected).abs() <= 1 || (v - expected).abs() <= expected * 0.01) {
-          scored[v] = scored[v]! + 25;
+      candidates = _dedupeCandidates([
+        for (final c in candidates)
+          c.score > -50 &&
+                  ((c.value - expected).abs() <= 1 ||
+                      (c.value - expected).abs() <= expected * 0.01)
+              ? c.copyWith(score: c.score + 25)
+              : c
+      ]);
+    }
+    // Utility arithmetic: payable = total - subsidy/adjustment
+    // (e.g. 5510.50 - 4569.52 = 940.98). An exact difference of the
+    // two larger amounts is a strong payable signal, especially when
+    // Gujarati labels could not be read by OCR at all.
+    if (candidates.length >= 3) {
+      final byValue = [...candidates]
+        ..sort((a, b) => b.value.compareTo(a.value));
+      final biggest = byValue.first;
+      for (final b in byValue.skip(1)) {
+        final diff = biggest.value - b.value;
+        if (diff <= 0) continue;
+        for (final c in candidates) {
+          if (c.value == biggest.value || c.value == b.value) continue;
+          if ((c.value - diff).abs() <= 1 &&
+              c.score > -50 &&
+              (c.score <= 60 || c.score >= 110)) {
+            candidates = _dedupeCandidates([
+              for (final x in candidates)
+                x.value == c.value &&
+                        normalizeAmountLabel(x.label) ==
+                            normalizeAmountLabel(c.label)
+                    ? x.copyWith(score: x.score + 50)
+                    : x
+            ]);
+          }
         }
       }
     }
-    final sorted = scored.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final best = sorted.first;
-    final conf = best.value >= 95
+    final best = candidates.first;
+    final conf = best.score >= 95
         ? 0.95
-        : best.value >= 70
+        : best.score >= 70
             ? 0.88
-            : best.value >= 25
+            : best.score >= 25
                 ? 0.65
                 : 0.5;
-    final alts = sorted
-        .skip(1)
-        .where((e) => e.value > -50)
-        .map((e) => e.key)
-        .take(3)
-        .toList();
-    return (best.key, conf, alts, tax, subtotal);
+    return (
+      best.value,
+      conf,
+      _alternatives(candidates, best.value),
+      tax,
+      subtotal,
+      candidates
+    );
   }
 
   // ---------- dates ----------
+  // All dates become labelled candidates (bill date vs due date vs
+  // period...). Scoring pre-selects the transaction/bill date; a future
+  // due date is shown as a chip but never pre-selected.
   static const _months = {
     'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
     'jul': 7, 'aug': 8, 'sep': 9, 'sept': 9, 'oct': 10, 'nov': 11,
@@ -767,13 +1285,12 @@ class BillParser {
   static int? _monthOf(String s) =>
       _months[s.toLowerCase().substring(0, s.length >= 3 ? 3 : s.length)];
 
-  static DateTime? _valid(int y, int mo, int d, int h, int mi, DateTime now) {
-    if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 2000 || y > now.year + 1) {
+  static DateTime? _validDate(int y, int mo, int d, int h, int mi) {
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) {
       return null;
     }
     final dt = DateTime(y, mo, d, h, mi);
     if (dt.month != mo || dt.day != d) return null; // overflow (31 Feb)
-    if (dt.isAfter(now.add(const Duration(days: 1)))) return null;
     return dt;
   }
 
@@ -786,95 +1303,218 @@ class BillParser {
     return (hour, min);
   }
 
-  static (DateTime?, double) _extractDate(
-      String raw, List<String> lines, DateTime now) {
-    // Prefer a line labelled Date/Dt, else whole text.
-    final labelled = lines
-        .where((l) => RegExp(r'\b(date|dt|dated)\b', caseSensitive: false)
-            .hasMatch(l))
-        .join('\n');
-    for (final source in [if (labelled.isNotEmpty) labelled, raw]) {
-      final r = _dateIn(source, now);
-      if (r.$1 != null) return r;
+  static double _dateScore(String label, String context, DateTime date,
+      DateTime now, double base) {
+    final hay = (label == 'Date' ? context : label).toLowerCase();
+    var s = base;
+    if (RegExp(r'due\s*date|payment\s*due|last\s*date|pay\s*by|valid\s*(till|upto|up\s*to)|છેલ્લી|chhelli')
+        .hasMatch(hay)) {
+      s -= 50;
+    } else if (RegExp(
+            r'bill\s*date|invoice\s*date|transaction|payment\s*date|paid\s*on|dated|\bdate\b|\bdt\b|તારીખ|tarikh')
+        .hasMatch(hay)) {
+      s += 30;
     }
-    // Separate "Time: hh:mm AM" line combined with a date-only match above
-    // is already handled inside _dateIn via the raw text search.
-    return (null, 0);
+    if (RegExp(r'period|reading\s*date|from|validity|expiry|expires')
+        .hasMatch(hay)) {
+      s -= 20;
+    }
+    if (date.isAfter(now.add(const Duration(days: 1)))) s -= 35; // future
+    return s;
   }
 
-  static (DateTime?, double) _dateIn(String text, DateTime now) {
-    // PhonePe: 10:25 am on 16 August 2026
-    var m = RegExp(
-            r'(\d{1,2}):(\d{2})\s*([ap]m)?\s+on\s+(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})',
-            caseSensitive: false)
-        .firstMatch(text);
-    if (m != null) {
-      final mo = _monthOf(m.group(5)!);
-      final t = _timeOf(m.group(1), m.group(2), m.group(3));
-      if (mo != null) {
-        final d = _valid(int.parse(m.group(6)!), mo, int.parse(m.group(4)!),
-            t.$1, t.$2, now);
-        if (d != null) return (d, 0.95);
+  static List<DateCandidate> _extractDateCandidates(
+      List<String> lines, DateTime now) {
+    final out = <DateCandidate>[];
+    void add(DateTime? date, double base, String line, int start,
+        {String prevLine = ''}) {
+      if (date == null) return;
+      var label = _cleanLabel(line.substring(0, start))
+          .replaceAll(RegExp(r'\b\d+(\.\d+)?\b'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      // Date standing alone under its heading ("Due Date" / "15-01-2027")
+      if (label.isEmpty &&
+          RegExp(r'date|due|bill|period', caseSensitive: false)
+              .hasMatch(prevLine)) {
+        label = _cleanLabel(prevLine);
+      }
+      if (label.isEmpty) label = 'Date';
+      out.add(DateCandidate(
+        date: date,
+        label: label,
+        context: line.trim(),
+        score: _dateScore(label, line, date, now, base),
+      ));
+    }
+
+    for (var li = 0; li < lines.length; li++) {
+      final line = lines[li];
+      final prevLine = li > 0 ? lines[li - 1] : '';
+      final occupied = <(int, int)>[];
+      bool free(int a, int b) =>
+          occupied.every((o) => b <= o.$1 || a >= o.$2);
+      void claim(RegExpMatch m) => occupied.add((m.start, m.end));
+
+      // PhonePe: 10:25 am on 16 August 2026
+      for (final m in RegExp(
+              r'(\d{1,2}):(\d{2})\s*([ap]m)?\s+on\s+(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})',
+              caseSensitive: false)
+          .allMatches(line)) {
+        final mo = _monthOf(m.group(5)!);
+        if (mo == null || !free(m.start, m.end)) continue;
+        final t = _timeOf(m.group(1), m.group(2), m.group(3));
+        claim(m);
+        add(
+            _validDate(int.parse(m.group(6)!), mo, int.parse(m.group(4)!),
+                t.$1, t.$2),
+            55,
+            line,
+            m.start,
+            prevLine: prevLine);
+      }
+      // Paytm receipt: 04:56 PM, 22 Dec 2026 (time first)
+      for (final m in RegExp(
+              r'(\d{1,2}):(\d{2})\s*([ap]m)\s*,?\s+(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})',
+              caseSensitive: false)
+          .allMatches(line)) {
+        final mo = _monthOf(m.group(5)!);
+        if (mo == null || !free(m.start, m.end)) continue;
+        final t = _timeOf(m.group(1), m.group(2), m.group(3));
+        claim(m);
+        add(
+            _validDate(int.parse(m.group(6)!), mo, int.parse(m.group(4)!),
+                t.$1, t.$2),
+            55,
+            line,
+            m.start,
+            prevLine: prevLine);
+      }
+      // 07-FEB-25 (MSEDCL) / 19-May-25
+      for (final m in RegExp(
+              r'\b(\d{1,2})-([A-Za-z]{3})-(\d{2})\b',
+              caseSensitive: false)
+          .allMatches(line)) {
+        final mo = _monthOf(m.group(2)!);
+        if (mo == null || !free(m.start, m.end)) continue;
+        claim(m);
+        add(
+            _validDate(2000 + int.parse(m.group(3)!), mo,
+                int.parse(m.group(1)!), 0, 0),
+            50,
+            line,
+            m.start,
+            prevLine: prevLine);
+      }
+      // 25 Oct 2026, 9:19 pm / 16 August 2026
+      for (final m in RegExp(
+              r'(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})(?:\s*,?\s*(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?',
+              caseSensitive: false)
+          .allMatches(line)) {
+        final mo = _monthOf(m.group(2)!);
+        if (mo == null || !free(m.start, m.end)) continue;
+        final t = _timeOf(m.group(4), m.group(5), m.group(6));
+        claim(m);
+        add(
+            _validDate(int.parse(m.group(3)!), mo, int.parse(m.group(1)!),
+                t.$1, t.$2),
+            50,
+            line,
+            m.start,
+            prevLine: prevLine);
+      }
+      // December 1, 2026 01:07 AM IST
+      for (final m in RegExp(
+              r'([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?',
+              caseSensitive: false)
+          .allMatches(line)) {
+        final mo = _monthOf(m.group(1)!);
+        if (mo == null || !free(m.start, m.end)) continue;
+        final t = _timeOf(m.group(4), m.group(5), m.group(6));
+        claim(m);
+        add(
+            _validDate(int.parse(m.group(3)!), mo, int.parse(m.group(2)!),
+                t.$1, t.$2),
+            50,
+            line,
+            m.start,
+            prevLine: prevLine);
+      }
+      // yyyy-mm-dd
+      for (final m in RegExp(r'(\d{4})-(\d{1,2})-(\d{1,2})').allMatches(line)) {
+        if (!free(m.start, m.end)) continue;
+        claim(m);
+        add(
+            _validDate(int.parse(m.group(1)!), int.parse(m.group(2)!),
+                int.parse(m.group(3)!), 0, 0),
+            45,
+            line,
+            m.start,
+            prevLine: prevLine);
+      }
+      // dd/MM/yyyy, dd-MM-yy, 31-10-2026 05:28 PM (India-first)
+      for (final m in RegExp(
+              r'(^|[^0-9])(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?![0-9])(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?',
+              caseSensitive: false)
+          .allMatches(line)) {
+        if (!free(m.start, m.end)) continue;
+        var y = int.parse(m.group(4)!);
+        if (y < 100) y += 2000;
+        final t = _timeOf(m.group(5), m.group(6), m.group(7));
+        claim(m);
+        add(
+            _validDate(
+                y, int.parse(m.group(3)!), int.parse(m.group(2)!), t.$1, t.$2),
+            45,
+            line,
+            m.start + (m.group(1)?.length ?? 0),
+            prevLine: prevLine);
+      }
+      // Paytm: 19 Aug, 04:41 PM (year missing -> current, minus 1 if future)
+      for (final m in RegExp(
+              r'(\d{1,2})\s+([A-Za-z]{3,9})\.?\s*,?\s+(\d{1,2}):(\d{2})\s*([ap]m)',
+              caseSensitive: false)
+          .allMatches(line)) {
+        final mo = _monthOf(m.group(2)!);
+        if (mo == null || !free(m.start, m.end)) continue;
+        final t = _timeOf(m.group(3), m.group(4), m.group(5));
+        var d = _validDate(
+            now.year, mo, int.parse(m.group(1)!), t.$1, t.$2);
+        if (d != null && d.isAfter(now.add(const Duration(days: 1)))) {
+          d = _validDate(
+              now.year - 1, mo, int.parse(m.group(1)!), t.$1, t.$2);
+        }
+        claim(m);
+        add(d, 35, line, m.start);
       }
     }
-    // 25 Oct 2026, 9:19 pm / 16 August 2026
-    m = RegExp(
-            r'(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})(?:\s*,?\s*(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?',
-            caseSensitive: false)
-        .firstMatch(text);
-    if (m != null) {
-      final mo = _monthOf(m.group(2)!);
-      final t = _timeOf(m.group(4), m.group(5), m.group(6));
-      if (mo != null) {
-        final d = _valid(int.parse(m.group(3)!), mo, int.parse(m.group(1)!),
-            t.$1, t.$2, now);
-        if (d != null) return (d, 0.95);
-      }
+    // Dedupe same date + same label; keep the best score.
+    final byKey = <String, DateCandidate>{};
+    for (final c in out) {
+      final key = '${c.date.toIso8601String()}|${normalizeAmountLabel(c.label)}';
+      final old = byKey[key];
+      if (old == null || c.score > old.score) byKey[key] = c;
     }
-    // December 1, 2026 01:07 AM IST
-    m = RegExp(
-            r'([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?',
-            caseSensitive: false)
-        .firstMatch(text);
-    if (m != null && _monthOf(m.group(1)!) != null) {
-      final t = _timeOf(m.group(4), m.group(5), m.group(6));
-      final d = _valid(int.parse(m.group(3)!), _monthOf(m.group(1)!)!,
-          int.parse(m.group(2)!), t.$1, t.$2, now);
-      if (d != null) return (d, 0.95);
+    return byKey.values.toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+  }
+
+  static (DateTime?, double) _pickDate(
+      List<DateCandidate> candidates, DateTime now) {
+    for (final c in candidates) {
+      if (c.date.isAfter(now.add(const Duration(days: 1)))) continue;
+      final conf = c.score >= 75
+          ? 0.95
+          : c.score >= 55
+              ? 0.9
+              : c.score >= 40
+                  ? 0.85
+                  : c.score >= 20
+                      ? 0.7
+                      : 0.55;
+      return (c.date, conf);
     }
-    // yyyy-mm-dd
-    m = RegExp(r'(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(text);
-    if (m != null) {
-      final d = _valid(int.parse(m.group(1)!), int.parse(m.group(2)!),
-          int.parse(m.group(3)!), 0, 0, now);
-      if (d != null) return (d, 0.9);
-    }
-    // dd/MM/yyyy, dd-MM-yy, 31-10-2026 05:28 PM (India-first)
-    for (final dm in RegExp(
-            r'(^|[^0-9])(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?![0-9])(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?',
-            caseSensitive: false)
-        .allMatches(text)) {
-      var y = int.parse(dm.group(4)!);
-      if (y < 100) y += 2000;
-      final t = _timeOf(dm.group(5), dm.group(6), dm.group(7));
-      final d = _valid(
-          y, int.parse(dm.group(3)!), int.parse(dm.group(2)!), t.$1, t.$2, now);
-      if (d != null) return (d, 0.85);
-    }
-    // Paytm: 19 Aug, 04:41 PM (year missing -> current, minus 1 if future)
-    m = RegExp(r'(\d{1,2})\s+([A-Za-z]{3,9})\.?\s*,?\s+(\d{1,2}):(\d{2})\s*([ap]m)',
-            caseSensitive: false)
-        .firstMatch(text);
-    if (m != null && _monthOf(m.group(2)!) != null) {
-      final t = _timeOf(m.group(3), m.group(4), m.group(5));
-      var d = _valid(now.year, _monthOf(m.group(2)!)!, int.parse(m.group(1)!),
-          t.$1, t.$2, now);
-      d ??= _valid(now.year - 1, _monthOf(m.group(2)!)!,
-          int.parse(m.group(1)!), t.$1, t.$2, now);
-      if (d != null) return (d, 0.7);
-    }
-    // Separate Time: line + any date found above failed -> no date.
-    return (null, 0);
+    return (null, 0); // only future dates (due date): user taps a chip
   }
 
   // ---------- merchant learning + seeds ----------
@@ -958,7 +1598,9 @@ class BillParser {
       ],
       'Bills': [
         'electricity', 'airtel', 'jio', 'vodafone', 'vi ', 'recharge',
-        'broadband', 'gas', 'water bill', 'dth', 'tata play'
+        'broadband', 'gas', 'water bill', 'dth', 'tata play',
+        'torrent power', 'dgvcl', 'ugvcl', 'pgvcl', 'mgvcl',
+        'dakshin gujarat vij', 'વીજ', 'बिजली'
       ],
       'Health': [
         'apollo', 'pharmacy', 'medical', 'hospital', 'clinic', 'pharmeasy',

@@ -133,23 +133,116 @@ class FeatureLogic {
   }
 
   /// Parse UPI/bank SMS or notification text into a draft.
+  /// Handles the formats Indian banks/UPI apps actually send, with or
+  /// without a currency prefix:
+  ///   "Rs.450 debited from A/c XX1234 to SWIGGY via UPI"
+  ///   "A/c XX1234 debited by 500.00 on 24-12-26"
+  ///   "You paid 500 to Ramesh via UPI" / "500.00 credited to your A/c"
+  ///   "Amt: 1,250.50 spent at DMART. Avl Bal Rs.9,000" (balance ignored)
+  /// Returns null when no amount or no debit/credit direction is read —
+  /// callers must tell the user instead of failing silently.
   static ({double amount, bool isDebit, String payee, String source})?
       parsePaymentText(String text) {
-    final t = text.replaceAll(',', '');
-    final amtMatch = RegExp(
-            r'(?:rs\.?|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)', caseSensitive: false)
-        .firstMatch(t);
-    if (amtMatch == null) return null;
-    final amount = double.parse(amtMatch.group(1)!);
+    final t = text.replaceAll(',', '').trim();
+    if (t.isEmpty) return null;
     final lower = t.toLowerCase();
-    final isDebit = RegExp(r'debit|paid|sent|spent|purchase|withdrawn|payment of')
+
+    // Direction: explicit credit words win over generic "payment";
+    // explicit debit words win over a stray "credited" (cashback lines).
+    final strongDebit = RegExp(
+            r'\b(debited|debit|paid|sent|spent|withdrawn|deducted|purchase[ds]?)\b')
         .hasMatch(lower);
-    final isCredit = RegExp(r'credit|received|deposited|refund').hasMatch(lower);
-    if (!isDebit && !isCredit) return null;
+    final strongCredit = RegExp(
+            r'\b(credited|credit|received|deposited|refund(ed)?)\b')
+        .hasMatch(lower);
+    final weakDebit = RegExp(r'payment of|transferred|transfer to')
+        .hasMatch(lower);
+    final bool isDebit;
+    if (strongDebit && !strongCredit) {
+      isDebit = true;
+    } else if (strongCredit && !strongDebit) {
+      isDebit = false;
+    } else if (strongDebit && strongCredit) {
+      // Both present: whichever direction word comes first is the txn.
+      final dAt = RegExp(r'debited|paid|sent|spent|withdrawn|deducted')
+          .firstMatch(lower)!
+          .start;
+      final cAt = RegExp(r'credited|received|deposited|refund')
+          .firstMatch(lower)!
+          .start;
+      isDebit = dAt < cAt;
+    } else if (weakDebit) {
+      isDebit = true;
+    } else {
+      return null;
+    }
+
+    // Amount: currency amounts first (skipping balance amounts), then
+    // bare amounts next to a direction/amount word.
+    double? amount;
+    bool isBalanceContext(int matchStart) {
+      final from = matchStart > 28 ? matchStart - 28 : 0;
+      final before = lower.substring(from, matchStart);
+      return RegExp(r'bal(ance)?|avl|available|limit').hasMatch(before);
+    }
+
+    for (final m in RegExp(r'(?:rs\.?|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)',
+            caseSensitive: false)
+        .allMatches(t)) {
+      if (isBalanceContext(m.start)) continue;
+      amount = double.tryParse(m.group(1)!);
+      if (amount != null && amount > 0) break;
+      amount = null;
+    }
+    amount ??= () {
+      final patterns = [
+        // debited by 500 / credited with 500 / paid 500 / sent 500
+        RegExp(
+            r'\b(?:debited|credited|paid|sent|received|spent|deducted|transferred|withdrawn|deposited)(?:\s+(?:by|with|of|for))?\s+(?:rs\.?|inr|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)',
+            caseSensitive: false),
+        // Amt: 500 / Amount 500 / Txn amount 500
+        RegExp(r'\b(?:amt|amount)\s*[:\-]?\s*(?:rs\.?|inr|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)',
+            caseSensitive: false),
+        // 500.00 debited / 500 credited
+        RegExp(
+            r'([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr)?\s+(?:debited|credited|deducted|deposited)\b',
+            caseSensitive: false),
+      ];
+      for (final p in patterns) {
+        for (final m in p.allMatches(t)) {
+          if (isBalanceContext(m.start)) continue;
+          final v = double.tryParse(m.group(1)!);
+          if (v != null && v > 0 && v < 10000000) return v;
+        }
+      }
+      return null;
+    }();
+    if (amount == null || amount <= 0) return null;
+
     var payee = '';
-    final toMatch = RegExp(r'(?:to|at|towards)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on|\s+via|\s+ref|\.|,|$)')
-        .firstMatch(t);
-    if (toMatch != null) payee = toMatch.group(1)!.trim();
+    final payeePatterns = isDebit
+        ? [
+            RegExp(
+                r'(?:paid to|sent to|transfer(?:red)? to|payment to|to|at|towards)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on\b|\s+via\b|\s+ref\b|\s+upi\b|\.|,|$)',
+                caseSensitive: false),
+          ]
+        : [
+            RegExp(
+                r'(?:received from|credited by|from|by)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on\b|\s+via\b|\s+ref\b|\s+upi\b|\.|,|$)',
+                caseSensitive: false),
+          ];
+    for (final p in payeePatterns) {
+      final m = p.firstMatch(t);
+      if (m != null) {
+        payee = m.group(1)!.trim();
+        // "to your account" / "to A/c" is not a payee name.
+        if (RegExp(r'^(your|a/c|account|the bank)\b', caseSensitive: false)
+            .hasMatch(payee)) {
+          payee = '';
+        }
+        if (payee.isNotEmpty) break;
+      }
+    }
     final source = lower.contains('phonepe')
         ? 'PhonePe'
         : lower.contains('paytm')

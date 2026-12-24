@@ -90,7 +90,8 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     for (final f in images) {
       try {
         final dest = await OcrService.copyToAttachments(f.path);
-        final parsed = await OcrService.scanImage(dest);
+        final scanned = await OcrService.scanImage(dest);
+        final parsed = scanned == null ? null : _state.learnedBill(scanned);
         if (parsed != null &&
             await OcrService.saveScanDraft(dest, parsed, source: 'share')) {
           added++;
@@ -145,8 +146,8 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       navigatorKey: _navigatorKey,
       title: 'KharchaBook',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(_state.themePreset),
+      darkTheme: AppTheme.dark(_state.themePreset),
       themeMode: _state.darkMode ? ThemeMode.dark : ThemeMode.light,
       home: _home(),
     );
@@ -154,12 +155,14 @@ class _KharchaBookAppState extends State<KharchaBookApp>
 
   Widget _home() {
     if (_state.error != null && !_state.loading) {
-      return Scaffold(
+      return Builder(
+          builder: (context) => Scaffold(
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              Icon(Icons.error_outline,
+                  size: 64, color: Theme.of(context).colorScheme.error),
               const SizedBox(height: 16),
               Text(_state.error!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -168,7 +171,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
             ]),
           ),
         ),
-      );
+          ));
     }
     if (_onboardingDone == null || _state.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));

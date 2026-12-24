@@ -10,6 +10,10 @@ class SettingsService {
   static Future<SharedPreferences> get _p => SharedPreferences.getInstance();
   static Future<bool> darkMode() async => (await _p).getBool('dark') ?? false;
   static Future<void> setDarkMode(bool v) async => (await _p).setBool('dark', v);
+  static Future<String> themePresetId() async =>
+      (await _p).getString('themePreset') ?? 'kharcha_teal';
+  static Future<void> setThemePresetId(String v) async =>
+      (await _p).setString('themePreset', v);
   static Future<String> currencyCode() async => (await _p).getString('currency') ?? 'INR';
   static Future<void> setCurrencyCode(String v) async => (await _p).setString('currency', v);
   static Future<String> languageCode() async => (await _p).getString('language') ?? 'en';

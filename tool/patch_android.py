@@ -72,7 +72,8 @@ for name in ("build.gradle.kts", "build.gradle"):
     break
 print("android patch done")
 
-# Force compileSdk 36 in generated android/app/build.gradle(.kts)
+# Force compileSdk 37 in generated android/app/build.gradle(.kts)
+# (ML Kit / image_picker require API 37; 36 fails the release build)
 import glob, re
 for f in glob.glob('android/app/build.gradle*'):
     t=open(f).read()
@@ -86,7 +87,7 @@ for f in glob.glob('android/app/build.gradle*'):
 # installs requesting notification access (removed in v2.0.1).
 s = manifest.read_text()
 if "USE_BIOMETRIC" not in s:
-    s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1)+'    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n', s, count=1)
+    s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1)+'    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n    <uses-feature android:name="android.hardware.fingerprint" android:required="false"/>\n', s, count=1)
 if "KharchaWidgetProvider" not in s:
     s = s.replace("    </application>", """        <receiver android:name=".KharchaWidgetProvider" android:exported="true">
             <intent-filter>
@@ -126,19 +127,39 @@ class KharchaWidgetProvider : HomeWidgetProvider() {{
     }}
 }}
 ''')
-    # Patch MainActivity: FragmentActivity (required by local_auth)
+    # Patch MainActivity: FragmentActivity (required by local_auth —
+    # with plain FlutterActivity the fingerprint prompt never shows).
     code = act.read_text()
     if "FlutterFragmentActivity" not in code:
         code = code.replace(
             "import io.flutter.embedding.android.FlutterActivity",
             "import io.flutter.embedding.android.FlutterFragmentActivity")
         code = code.replace(": FlutterActivity()", ": FlutterFragmentActivity()")
+        code = code.replace(": FlutterActivity {", ": FlutterFragmentActivity() {")
         if "FlutterFragmentActivity" not in code:
             code = code.replace(
                 "class MainActivity",
                 "import io.flutter.embedding.android.FlutterFragmentActivity\n\nclass MainActivity", 1)
             code = code.replace(": FlutterActivity()", ": FlutterFragmentActivity()")
         act.write_text(code)
+    if "FlutterFragmentActivity" not in act.read_text():
+        print("WARNING: MainActivity is NOT FlutterFragmentActivity — "
+              "fingerprint prompt will not show!")
+    else:
+        print("MainActivity: FlutterFragmentActivity OK (local_auth)")
+
+# Java MainActivity variant (flutter create --no-kotlin)
+for java_act in glob.glob(str(root / "android/app/src/main/java/**/MainActivity.java"), recursive=True):
+    jp = pathlib.Path(java_act)
+    code = jp.read_text()
+    if "FlutterFragmentActivity" not in code:
+        code = code.replace(
+            "import io.flutter.embedding.android.FlutterActivity;",
+            "import io.flutter.embedding.android.FlutterFragmentActivity;")
+        code = code.replace("extends FlutterActivity", "extends FlutterFragmentActivity")
+        jp.write_text(code)
+    print("MainActivity.java FlutterFragmentActivity:",
+          "FlutterFragmentActivity" in jp.read_text())
 
 # Widget layout + info xml
 res = root / "android/app/src/main/res"

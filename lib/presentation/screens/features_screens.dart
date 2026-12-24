@@ -548,8 +548,9 @@ class _DraftsScreenState extends State<DraftsScreen> {
       var added = 0, dupes = 0;
       for (final img in picked) {
         final dest = await OcrService.copyToAttachments(img.path);
-        final parsed = await OcrService.scanImage(dest);
-        if (parsed == null) continue;
+        final scanned = await OcrService.scanImage(dest);
+        if (scanned == null) continue;
+        final parsed = widget.state.learnedBill(scanned);
         if (await OcrService.saveScanDraft(dest, parsed)) {
           added++;
         } else {
@@ -593,10 +594,17 @@ class _DraftsScreenState extends State<DraftsScreen> {
     if (saved == true && mounted) setState(() {});
   }
 
-  Future<void> _addDraft(String raw) async {
+  /// Returns null on success, or a user-readable reason it did not save.
+  /// (Previously every failure was silent: Save appeared to do nothing,
+  /// and tapping again just showed the same clipboard text.)
+  Future<String?> _addDraft(String raw) async {
     final parsed = FeatureLogic.parsePaymentText(raw);
-    if (parsed == null) return;
-    await widget.state.addFeatureRow('drafts', {
+    if (parsed == null) {
+      return 'Could not read an amount + debit/credit from this text. '
+          'It should look like: "Rs.500 debited from A/c to Ramesh via UPI" '
+          'or "You paid 500 to Ramesh". Edit the text and save again.';
+    }
+    final inserted = await widget.state.addFeatureRow('drafts', {
       'amount': parsed.amount,
       'isDebit': parsed.isDebit ? 1 : 0,
       'payee': parsed.payee,
@@ -606,6 +614,87 @@ class _DraftsScreenState extends State<DraftsScreen> {
           FeatureLogic.dedupeKey(parsed.amount, parsed.payee, DateTime.now()),
       'date': DateTime.now().toIso8601String(),
     });
+    if (!inserted) {
+      return 'This draft is already in the list below '
+          '(same amount${parsed.payee.isEmpty ? '' : ' and payee'} today). '
+          'Approve or delete it there.';
+    }
+    return null;
+  }
+
+  Future<void> _pasteSms() async {
+    final data = await Clipboard.getData('text/plain');
+    if (!mounted) return;
+    final controller = TextEditingController(text: data?.text ?? '');
+    String? error;
+    var saving = false;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialogState) => AlertDialog(
+          title: const Text('Paste bank / UPI SMS'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: controller,
+                maxLines: 5,
+                minLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Message text',
+                  hintText:
+                      'e.g. Rs.500 debited from A/c XX1234 to Ramesh via UPI',
+                  border: const OutlineInputBorder(),
+                  errorText: error,
+                  errorMaxLines: 4,
+                ),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: saving ? null : () => Navigator.pop(c),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final raw = controller.text.trim();
+                      if (raw.isEmpty) {
+                        setDialogState(
+                            () => error = 'Paste the SMS text first.');
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      final problem = await _addDraft(raw);
+                      if (!c.mounted) return;
+                      if (problem != null) {
+                        // Keep the dialog open with the reason, so the
+                        // user can fix the text instead of guessing.
+                        setDialogState(() {
+                          saving = false;
+                          error = problem;
+                        });
+                        return;
+                      }
+                      Navigator.pop(c);
+                      if (mounted) {
+                        setState(() {});
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text(
+                                    'Draft saved — approve it below to add the entry.')));
+                      }
+                    },
+              child: Text(saving ? 'Saving...' : 'Save draft'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
   }
 
   @override
@@ -658,16 +747,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
           leading: const Icon(Icons.content_paste),
           title: const Text('Paste bank / UPI SMS'),
           subtitle: const Text('Parse a copied message into a draft'),
-          onTap: () async {
-            final data = await Clipboard.getData('text/plain');
-            final f = await _form(context, 'Paste SMS',
-                [('raw', 'Message text', false)],
-                {'raw': data?.text ?? ''});
-            if (f != null && f['raw']!.isNotEmpty) {
-              await _addDraft(f['raw']!);
-              if (mounted) setState(() {});
-            }
-          },
+          onTap: _pasteSms,
         ),
         const Divider(),
         if (drafts.isEmpty)
@@ -708,12 +788,20 @@ class _DraftsScreenState extends State<DraftsScreen> {
                           paymentMode: 'UPI');
                     }
                     await state.deleteFeatureRow('drafts', r['id'] as int);
+                    if (mounted) {
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(
+                              'Entry added: ${state.money(_num(r['amount']))}')));
+                    }
                   },
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () =>
-                      state.deleteFeatureRow('drafts', r['id'] as int),
+                  onPressed: () async {
+                    await state.deleteFeatureRow('drafts', r['id'] as int);
+                    if (mounted) setState(() {});
+                  },
                 ),
               ]),
             ),
