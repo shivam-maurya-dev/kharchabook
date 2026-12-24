@@ -1,15 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import '../../core/bill_parser.dart';
 import '../../core/feature_logic.dart';
+import '../../data/ocr_service.dart';
 import '../../core/validators.dart';
 import '../../domain/category.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
+import 'bill_review_screen.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final AppState state;
@@ -35,6 +35,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late bool _recurring = widget.existing?.isRecurring ?? false;
   late String _recurrence = widget.existing?.recurrence ?? 'monthly';
   late String _attachment = widget.existing?.attachmentPath ?? '';
+  ParsedBill? _scanned; // last OCR result (confidence + duplicate keys)
   bool _saving = false;
 
   @override
@@ -49,15 +50,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Future<void> _pickPhoto(ImageSource source) async {
     try {
       final picked = await ImagePicker()
-          .pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+          .pickImage(source: source, maxWidth: 2000, imageQuality: 85);
       if (picked == null) return;
       // Copy into app storage so the photo survives gallery cleanup.
-      final dir = await getApplicationDocumentsDirectory();
-      final folder = Directory(p.join(dir.path, 'attachments'));
-      await folder.create(recursive: true);
-      final dest = p.join(folder.path,
-          'bill_${DateTime.now().millisecondsSinceEpoch}${p.extension(picked.path)}');
-      await File(picked.path).copy(dest);
+      final dest = await OcrService.copyToAttachments(picked.path);
       if (mounted) setState(() => _attachment = dest);
       await _runOcr(dest);
     } catch (e) {
@@ -68,25 +64,48 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  /// OCR the attached bill/screenshot. New entries go through the review
+  /// screen (confidence colours, duplicate + failed-payment warnings);
+  /// editing an existing entry auto-fills in place instead.
   Future<void> _runOcr(String path) async {
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    try {
-      final result = await recognizer.processImage(InputImage.fromFilePath(path));
-      final parsed = FeatureLogic.parseReceipt(result.text);
-      if (!mounted) return;
-      if (parsed.amount != null && _amount.text.trim().isEmpty) {
-        _amount.text = parsed.amount!.toStringAsFixed(2);
-      }
-      if (parsed.date != null) setState(() => _date = parsed.date!);
-      if (parsed.amount != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Bill read: amount ${parsed.amount} filled automatically')));
-      }
-    } catch (e) {
-      debugPrint('OCR failed: $e');
-    } finally {
-      await recognizer.close();
+    final parsed = await OcrService.scanImage(path);
+    if (!mounted) return;
+    if (parsed == null || parsed.rawText.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Photo attached, but no text could be read. Fill amount manually.')));
+      return;
     }
+    setState(() => _scanned = parsed);
+    if (widget.existing == null) {
+      final saved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => BillReviewScreen(
+                state: widget.state, parsed: parsed, imagePath: path)),
+      );
+      if (saved == true && mounted) Navigator.pop(context);
+      return;
+    }
+    // Editing: auto-fill only empty/default fields, keep user edits.
+    if (parsed.amount != null && _amount.text.trim().isEmpty) {
+      _amount.text = parsed.amount!.toStringAsFixed(2);
+    }
+    if (parsed.merchant.isNotEmpty && _payee.text.trim().isEmpty) {
+      _payee.text = parsed.merchant;
+    }
+    if (parsed.date != null) setState(() => _date = parsed.date!);
+    final suggestion = widget.state.categoryForBill(parsed);
+    if (suggestion.category != null) {
+      setState(() => _category = suggestion.category!);
+    }
+    if (parsed.paymentMode.isNotEmpty) {
+      setState(() => _mode = parsed.paymentMode);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(parsed.kind == BillKind.upi
+            ? '${parsed.app} screenshot read: amount, payee and date filled'
+            : 'Bill read: amount, shop and date filled')));
   }
 
   void _calculator() {
@@ -187,7 +206,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       recurringParentId: widget.existing?.recurringParentId,
       payee: _payee.text.trim(),
       tags: _tags.text.trim(),
+      utr: _scanned?.utr ?? widget.existing?.utr ?? '',
+      vpa: _scanned?.vpa ?? widget.existing?.vpa ?? '',
+      gstin: _scanned?.gstin ?? widget.existing?.gstin ?? '',
+      source: _scanned == null
+          ? (widget.existing?.source ?? 'manual')
+          : (_scanned!.kind == BillKind.upi ? 'upi_screenshot' : 'receipt'),
+      imageHash: _scanned?.imageHash ?? widget.existing?.imageHash ?? '',
       ));
+      if (_type != TxnType.transfer && _payee.text.trim().isNotEmpty) {
+        await widget.state.learnMerchant(
+          merchant: _payee.text.trim(),
+          category: _category,
+          vpa: _scanned?.vpa ?? '',
+          gstin: _scanned?.gstin ?? '',
+          paymentMode: _mode,
+        );
+      }
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
@@ -370,7 +405,31 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             OutlinedButton.icon(
               onPressed: _photoOptions,
               icon: const Icon(Icons.attach_file),
-              label: const Text('Attach bill photo'),
+              label: const Text('Attach bill / UPI screenshot'),
+            ),
+          if (_scanned != null)
+            Card(
+              child: ListTile(
+                leading: Icon(
+                    _scanned!.kind == BillKind.upi
+                        ? Icons.phone_android
+                        : Icons.receipt_long,
+                    color: _scanned!.overallConfidence >= 0.85
+                        ? Colors.green
+                        : _scanned!.overallConfidence >= 0.6
+                            ? Colors.amber.shade700
+                            : Colors.red),
+                title: Text(_scanned!.kind == BillKind.upi
+                    ? '${_scanned!.app} screenshot • ${_scanned!.status.name}'
+                    : 'Shop bill read'),
+                subtitle: Text([
+                  if (_scanned!.merchant.isNotEmpty) _scanned!.merchant,
+                  if (_scanned!.utr.isNotEmpty) 'UTR ${_scanned!.utr}',
+                  if (_scanned!.gstin.isNotEmpty)
+                    'GSTIN ${_scanned!.gstin}',
+                  ..._scanned!.warnings,
+                ].join('\n')),
+              ),
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

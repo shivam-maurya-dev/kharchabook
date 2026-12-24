@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/bill_parser.dart';
 import '../../core/feature_logic.dart';
+import '../../data/ocr_service.dart';
 import '../../data/settings_service.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import 'bill_review_screen.dart';
 
 double _num(Object? v) => (v as num?)?.toDouble() ?? 0;
 String _str(Object? v) => (v ?? '').toString();
@@ -65,7 +71,7 @@ class FeaturesHubScreen extends StatelessWidget {
       (Icons.group, state.t('split'), 'Split with friends', SplitScreen(state: state)),
       (Icons.credit_card, state.t('cardsEmi'), 'Cards, EMI, subscriptions, net worth', CardsScreen(state: state)),
       (Icons.calendar_month, state.t('calendar'), 'Expenses by day', CalendarScreen(state: state)),
-      (Icons.inbox, state.t('drafts'), 'Paste SMS drafts', DraftsScreen(state: state)),
+      (Icons.inbox, state.t('drafts'), 'Bills, screenshots & paste-SMS drafts${state.scanDraftCount > 0 ? ' (${state.scanDraftCount} waiting)' : ''}', DraftsScreen(state: state)),
       (Icons.bookmark, state.t('templates'), 'Fast-entry templates', TemplatesScreen(state: state)),
     ];
     return Scaffold(
@@ -529,6 +535,64 @@ class DraftsScreen extends StatefulWidget {
 }
 
 class _DraftsScreenState extends State<DraftsScreen> {
+  bool _importing = false;
+
+  /// Gallery multi-select: each bill/screenshot is OCR'd into the inbox,
+  /// then reviewed one by one (batch queue). Nothing auto-saves.
+  Future<void> _importFromGallery() async {
+    if (_importing) return;
+    setState(() => _importing = true);
+    try {
+      final picked = await ImagePicker()
+          .pickMultiImage(maxWidth: 2000, imageQuality: 85);
+      var added = 0, dupes = 0;
+      for (final img in picked) {
+        final dest = await OcrService.copyToAttachments(img.path);
+        final parsed = await OcrService.scanImage(dest);
+        if (parsed == null) continue;
+        if (await OcrService.saveScanDraft(dest, parsed)) {
+          added++;
+        } else {
+          dupes++;
+        }
+      }
+      await widget.state.refresh();
+      if (mounted && picked.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                '$added bill(s) added to inbox${dupes > 0 ? ', $dupes duplicate(s) skipped' : ''}. Tap one to check & save.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not import: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Future<void> _reviewScan(Map<String, Object?> r) async {
+    ParsedBill parsed;
+    try {
+      parsed = ParsedBill.fromJson(
+          Map<String, dynamic>.from(jsonDecode(_str(r['parsedJson'])) as Map));
+    } catch (_) {
+      parsed = BillParser.parse(_str(r['raw']));
+    }
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => BillReviewScreen(
+                state: widget.state,
+                parsed: parsed,
+                imagePath: _str(r['imagePath']),
+                scanDraftId: r['id'] as int,
+              )),
+    );
+    if (saved == true && mounted) setState(() {});
+  }
+
   Future<void> _addDraft(String raw) async {
     final parsed = FeatureLogic.parsePaymentText(raw);
     if (parsed == null) return;
@@ -548,9 +612,48 @@ class _DraftsScreenState extends State<DraftsScreen> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final drafts = state.features['drafts'] ?? [];
+    final scans = state.features['scan_drafts'] ?? [];
     return Scaffold(
       appBar: AppBar(title: Text(state.t('drafts'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        ListTile(
+          leading: const Icon(Icons.photo_library),
+          title: const Text('Import bill / UPI screenshots'),
+          subtitle: const Text(
+              'Pick from gallery — amount, payee, date auto-read. '
+              'You can also share a screenshot from GPay/PhonePe/Paytm to KharchaBook.'),
+          trailing: _importing
+              ? const SizedBox(
+                  width: 20, height: 20, child: CircularProgressIndicator())
+              : null,
+          onTap: _importFromGallery,
+        ),
+        if (scans.isNotEmpty) ...[
+          const Divider(),
+          Text('Scanned bills waiting (${scans.length})',
+              style: Theme.of(context).textTheme.titleMedium),
+          for (final r in scans)
+            ListTile(
+              leading: _str(r['imagePath']).isNotEmpty &&
+                      File(_str(r['imagePath'])).existsSync()
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(File(_str(r['imagePath'])),
+                          width: 44, height: 44, fit: BoxFit.cover))
+                  : const Icon(Icons.receipt_long),
+              title: Text(
+                  '${state.money(_num(r['amount']))} • ${_str(r['merchant']).isEmpty ? 'Unknown' : _str(r['merchant'])}'),
+              subtitle: Text(
+                  '${_str(r['kind']) == 'upi' ? 'UPI screenshot' : 'Shop bill'} • tap to check & save'),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () =>
+                    state.deleteFeatureRow('scan_drafts', r['id'] as int),
+              ),
+              onTap: () => _reviewScan(r),
+            ),
+        ],
+        const Divider(),
         ListTile(
           leading: const Icon(Icons.content_paste),
           title: const Text('Paste bank / UPI SMS'),
@@ -597,6 +700,13 @@ class _DraftsScreenState extends State<DraftsScreen> {
                           ? 'UPI'
                           : (state.wallets.isEmpty ? 'Cash' : state.wallets.first.name),
                     ));
+                    if (_str(r['payee']).isNotEmpty) {
+                      await state.learnMerchant(
+                          merchant: _str(r['payee']),
+                          category:
+                              r['isDebit'] == 1 ? 'Other' : 'Other Income',
+                          paymentMode: 'UPI');
+                    }
                     await state.deleteFeatureRow('drafts', r['id'] as int);
                   },
                 ),
