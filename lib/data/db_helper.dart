@@ -9,11 +9,12 @@ import '../domain/wallet.dart';
 /// Single SQLite database, offline-first. All data stays on the device.
 /// Schema history: v1/v2 initial; v3 attachmentPath/recurringParentId;
 /// v4 feature tables + payee/tags; v5 attach-bill upgrade (merchant_rules,
-/// scan_drafts, utr/vpa/gstin/source/imageHash on transactions).
+/// scan_drafts, utr/vpa/gstin/source/imageHash on transactions);
+/// v6 merchant_rules.preferredAmountLabel (learned amount label).
 class DbHelper {
   DbHelper._();
   static final DbHelper instance = DbHelper._();
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
   Database? _db;
   Future<Database> get db async => _db ??= await _open();
 
@@ -59,7 +60,7 @@ class DbHelper {
       'CREATE TABLE IF NOT EXISTS drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL, isDebit INTEGER, payee TEXT, source TEXT, raw TEXT, dedupeKey TEXT UNIQUE, date TEXT)',
       'CREATE TABLE IF NOT EXISTS templates(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, amount REAL, category TEXT, type TEXT, note TEXT, payee TEXT, tags TEXT, wallet TEXT)',
       // v5 attach-bill: learned merchant->category rules + scan inbox
-      'CREATE TABLE IF NOT EXISTS merchant_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, keyType TEXT NOT NULL, key TEXT NOT NULL, displayName TEXT, category TEXT, paymentMode TEXT, hitCount INTEGER, UNIQUE(keyType, key))',
+      'CREATE TABLE IF NOT EXISTS merchant_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, keyType TEXT NOT NULL, key TEXT NOT NULL, displayName TEXT, category TEXT, paymentMode TEXT, preferredAmountLabel TEXT, hitCount INTEGER, UNIQUE(keyType, key))',
       'CREATE TABLE IF NOT EXISTS scan_drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, imagePath TEXT, kind TEXT, amount REAL, merchant TEXT, date TEXT, source TEXT, raw TEXT, parsedJson TEXT, dedupeKey TEXT UNIQUE, createdAt TEXT)',
     ]) { await d.execute(sql); }
   }
@@ -108,6 +109,12 @@ class DbHelper {
           await d.execute(
               "ALTER TABLE transactions ADD COLUMN $col TEXT DEFAULT ''");
         }
+      }
+    }
+    if (oldV < 6) {
+      if (!await _hasColumn(d, 'merchant_rules', 'preferredAmountLabel')) {
+        await d.execute(
+            "ALTER TABLE merchant_rules ADD COLUMN preferredAmountLabel TEXT DEFAULT ''");
       }
     }
   }

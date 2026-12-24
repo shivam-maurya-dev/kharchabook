@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../core/bill_parser.dart';
@@ -52,20 +53,82 @@ class OcrService {
     }
   }
 
+  /// How usable is a parse? Amount + merchant + readable text length,
+  /// minus a garbled-text penalty (upside-down photos OCR into junk).
+  static double _quality(ParsedBill b) {
+    final text = b.rawText.trim();
+    if (text.isEmpty) return 0;
+    final letters =
+        text.replaceAll(RegExp(r'[^A-Za-z0-9\u0900-\u097F\u0A80-\u0AFF]'), '')
+            .length;
+    final garble = 1 - letters / text.length; // symbols/spaces ratio
+    return b.overallConfidence * 100 +
+        (b.amount != null ? 25 : 0) +
+        (b.merchant.isNotEmpty ? 10 : 0) +
+        (b.date != null ? 5 : 0) +
+        (text.length > 200 ? 20 : text.length / 10) -
+        garble * 30;
+  }
+
+  static Future<ParsedBill> _scanLatin(String path, String hash) async {
+    final latin = await _recognize(path, TextRecognitionScript.latin);
+    return BillParser.parse(latin.$1, lines: latin.$2)
+        .copyWith(imageHash: hash);
+  }
+
+  /// Rotate the image and write a temp copy for re-OCR. Returns null
+  /// when the image cannot be decoded (OCR failure must never crash).
+  static Future<String?> _rotatedCopy(String path, int degrees) async {
+    try {
+      final bytes = await File(path).readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return null;
+      final baked = img.bakeOrientation(decoded);
+      final rotated = img.copyRotate(baked, angle: degrees);
+      final dir = await getTemporaryDirectory();
+      final dest = p.join(dir.path,
+          'kharcha_rot${degrees}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await File(dest).writeAsBytes(img.encodeJpg(rotated, quality: 90));
+      return dest;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Full pipeline: OCR -> classify -> parse. Returns null only if the
   /// image could not be read at all.
+  ///
+  /// Rotation retry: a bill photo taken upside down / sideways OCRs into
+  /// garbled text with no amount. When the first parse looks weak, the
+  /// image is rotated 180, then 90, then 270 degrees and re-OCR'd,
+  /// keeping whichever orientation parses best.
   static Future<ParsedBill?> scanImage(String path) async {
     try {
       final hash = await imageHash(path);
-      final latin = await _recognize(path, TextRecognitionScript.latin);
-      var parsed = BillParser.parse(latin.$1, lines: latin.$2)
-          .copyWith(imageHash: hash);
+      var parsed = await _scanLatin(path, hash);
+      var bestPath = path;
+      if (_quality(parsed) < 85 || parsed.amount == null) {
+        for (final degrees in [180, 90, 270]) {
+          final rotated = await _rotatedCopy(path, degrees);
+          if (rotated == null) continue;
+          try {
+            final candidate = await _scanLatin(rotated, hash);
+            if (_quality(candidate) > _quality(parsed)) {
+              parsed = candidate;
+              bestPath = rotated;
+            }
+          } catch (_) {
+            // One bad rotation must not lose the others.
+          }
+          if (_quality(parsed) >= 110 && parsed.amount != null) break;
+        }
+      }
       // Devanagari dual-pass: Hindi merchant/labels are invisible to the
       // Latin model, so retry when the Latin parse looks weak.
       if (parsed.overallConfidence < 0.75 || parsed.merchant.isEmpty) {
         try {
           final dev =
-              await _recognize(path, TextRecognitionScript.devanagiri);
+              await _recognize(bestPath, TextRecognitionScript.devanagiri);
           if (dev.$1.trim().isNotEmpty) {
             final devParsed = BillParser.parse(dev.$1, lines: dev.$2)
                 .copyWith(imageHash: hash);
@@ -83,13 +146,32 @@ class OcrService {
   }
 
   /// Keep the stronger parse, fill its gaps from the other pass.
+  /// Amount/date candidates from BOTH passes are kept (union) so the
+  /// review chips never lose an amount only one script could read.
   static ParsedBill _merge(ParsedBill a, ParsedBill b) {
     final main = a.overallConfidence >= b.overallConfidence ? a : b;
     final other = identical(main, a) ? b : a;
+    final amountCandidates = <AmountCandidate>[];
+    final seenAmounts = <String>{};
+    for (final c in [...main.amountCandidates, ...other.amountCandidates]) {
+      final key = '${c.value}|${BillParser.normalizeAmountLabel(c.label)}';
+      if (seenAmounts.add(key)) amountCandidates.add(c);
+    }
+    amountCandidates.sort((x, y) => y.score.compareTo(x.score));
+    final dateCandidates = <DateCandidate>[];
+    final seenDates = <String>{};
+    for (final c in [...main.dateCandidates, ...other.dateCandidates]) {
+      final key =
+          '${c.date.toIso8601String()}|${BillParser.normalizeAmountLabel(c.label)}';
+      if (seenDates.add(key)) dateCandidates.add(c);
+    }
+    dateCandidates.sort((x, y) => y.score.compareTo(x.score));
     return main.copyWith(
       amount: main.amount ?? other.amount,
       amountConfidence:
           main.amount != null ? main.amountConfidence : other.amountConfidence,
+      amountCandidates: amountCandidates,
+      dateCandidates: dateCandidates,
       merchant: main.merchant.isNotEmpty ? main.merchant : other.merchant,
       merchantConfidence: main.merchant.isNotEmpty
           ? main.merchantConfidence
