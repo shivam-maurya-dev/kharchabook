@@ -15,6 +15,7 @@ import 'presentation/screens/bill_review_screen.dart';
 import 'presentation/screens/reports_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
+import 'presentation/widgets/app_drawer.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -253,17 +254,28 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(
-          state: widget.state, onSeeAll: () => setState(() => _index = 1)),
-      HistoryScreen(state: widget.state),
-      ReportsScreen(state: widget.state),
-      SettingsScreen(state: widget.state),
+          state: widget.state,
+          onSeeAll: () => setState(() => _index = 1),
+          onMenu: _openDrawer),
+      HistoryScreen(state: widget.state, onMenu: _openDrawer),
+      ReportsScreen(state: widget.state, onMenu: _openDrawer),
+      SettingsScreen(state: widget.state, onMenu: _openDrawer),
     ];
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: AppDrawer(
+        state: widget.state,
+        selectedTab: _index,
+        onSelectTab: (i) => setState(() => _index = i),
+      ),
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
