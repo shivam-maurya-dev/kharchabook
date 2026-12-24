@@ -4,7 +4,6 @@ import '../../core/calculations.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import 'add_transaction_screen.dart';
-import 'features_screens.dart';
 
 class HomeScreen extends StatelessWidget {
   final AppState state;
@@ -19,18 +18,7 @@ class HomeScreen extends StatelessWidget {
         b.month == state.now.month &&
         b.year == state.now.year);
     return Scaffold(
-      appBar: AppBar(title: const Text('KharchaBook'), actions: [
-        IconButton(
-          icon: Badge(
-            isLabelVisible: state.scanDraftCount > 0,
-            label: Text('${state.scanDraftCount}'),
-            child: const Icon(Icons.document_scanner_outlined),
-          ),
-          tooltip: 'Scan bill / UPI screenshot',
-          onPressed: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => DraftsScreen(state: state))),
-        ),
-      ]),
+      appBar: AppBar(title: const Text('KharchaBook')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,

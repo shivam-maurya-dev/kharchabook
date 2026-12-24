@@ -153,7 +153,7 @@ class SettingsScreen extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.apps),
           title: Text(state.t('moreFeatures')),
-          subtitle: const Text('Udhaar, split, cards/EMI, calendar, drafts, templates'),
+          subtitle: const Text('Udhaar, split, cards/EMI, calendar, templates'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => FeaturesHubScreen(state: state))),

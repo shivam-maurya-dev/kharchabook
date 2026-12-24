@@ -390,7 +390,6 @@ class AppState extends ChangeNotifier {
         for (final r in features['merchant_rules'] ?? [])
           MerchantRule.fromMap(r)
       ];
-  int get scanDraftCount => (features['scan_drafts'] ?? []).length;
 
   /// Category for a parsed bill: learned rule (VPA > GSTIN > name) wins,
   /// then built-in seed, else null. [learned] says which source fired.

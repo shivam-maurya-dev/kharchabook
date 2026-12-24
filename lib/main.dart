@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'core/app_theme.dart';
+import 'core/bill_parser.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'data/ocr_service.dart';
 import 'data/platform_services.dart';
@@ -9,7 +11,7 @@ import 'presentation/screens/history_screen.dart';
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/screens/pin_screen.dart';
-import 'presentation/screens/features_screens.dart';
+import 'presentation/screens/bill_review_screen.dart';
 import 'presentation/screens/reports_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
@@ -37,6 +39,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   bool _pinRequired = false;
   final _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<List<SharedMediaFile>>? _shareSub;
+  bool _handlingShare = false;
 
   @override
   void initState() {
@@ -65,8 +68,15 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   }
 
   /// Share-to-app: GPay/PhonePe/Paytm screenshot -> Share -> KharchaBook.
-  /// Images land in the drafts inbox for review; nothing auto-saves and
-  /// a failure here must never affect startup.
+  /// The review screen opens straight away (there is no drafts page any
+  /// more); if the app is PIN-locked or onboarding is not done, the
+  /// scan is held and offered for review after unlock. Nothing
+  /// auto-saves, and a failure here must never affect startup.
+  bool get _canShowReview =>
+      _onboardingDone == true &&
+      (!_pinRequired || _unlocked) &&
+      !_state.loading;
+
   void _initShareImport() {
     try {
       _shareSub = ReceiveSharingIntent.instance
@@ -85,36 +95,69 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     final images = files
         .where((f) => f.type == SharedMediaType.image && f.path.isNotEmpty)
         .toList();
-    if (images.isEmpty) return;
-    var added = 0;
-    for (final f in images) {
-      try {
-        final dest = await OcrService.copyToAttachments(f.path);
-        final scanned = await OcrService.scanImage(dest);
-        final parsed = scanned == null ? null : _state.learnedBill(scanned);
-        if (parsed != null &&
-            await OcrService.saveScanDraft(dest, parsed, source: 'share')) {
-          added++;
-        }
-      } catch (e) {
-        debugPrint('shared image failed: $e');
-      }
-    }
+    if (images.isEmpty || _handlingShare) return;
+    _handlingShare = true;
     try {
-      await ReceiveSharingIntent.instance.reset();
-    } catch (_) {}
-    await _state.refresh();
+      for (final f in images) {
+        try {
+          final dest = await OcrService.copyToAttachments(f.path);
+          final scanned = await OcrService.scanImage(dest);
+          if (scanned == null) continue;
+          final parsed = _state.learnedBill(scanned);
+          if (_canShowReview) {
+            await _navigatorKey.currentState?.push<bool>(MaterialPageRoute(
+                builder: (_) => BillReviewScreen(
+                    state: _state, parsed: parsed, imagePath: dest)));
+          } else {
+            await OcrService.saveScanDraft(dest, parsed, source: 'share');
+          }
+        } catch (e) {
+          debugPrint('shared image failed: $e');
+        }
+      }
+    } finally {
+      _handlingShare = false;
+      try {
+        await ReceiveSharingIntent.instance.reset();
+      } catch (_) {}
+      await _state.refresh();
+    }
+  }
+
+  /// Scans held while locked (or left over from the old drafts inbox):
+  /// offer them once after unlock instead of losing them.
+  void _promptPendingScanDrafts() {
+    final rows = _state.features['scan_drafts'] ?? [];
+    if (rows.isEmpty || !_canShowReview) return;
     final ctx = _navigatorKey.currentContext;
-    if (added > 0 && ctx != null && ctx.mounted && (!_pinRequired || _unlocked)) {
-      ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-        content: Text(
-            '$added screenshot(s) added to drafts. Check & save when ready.'),
-        action: SnackBarAction(
-          label: 'Review',
-          onPressed: () => _navigatorKey.currentState?.push(
-              MaterialPageRoute(builder: (_) => DraftsScreen(state: _state))),
-        ),
-      ));
+    if (ctx == null || !ctx.mounted) return;
+    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+      content: Text(
+          '${rows.length} scanned bill(s) waiting. Check & save when ready.'),
+      action: SnackBarAction(
+          label: 'Review', onPressed: _reviewPendingScanDrafts),
+    ));
+  }
+
+  Future<void> _reviewPendingScanDrafts() async {
+    for (final r in List.of(_state.features['scan_drafts'] ?? [])) {
+      ParsedBill parsed;
+      try {
+        parsed = ParsedBill.fromJson(Map<String, dynamic>.from(
+            jsonDecode((r['parsedJson'] ?? '') as String) as Map));
+      } catch (_) {
+        parsed = BillParser.parse((r['raw'] ?? '') as String);
+      }
+      final saved =
+          await _navigatorKey.currentState?.push<bool>(MaterialPageRoute(
+              builder: (_) => BillReviewScreen(
+                    state: _state,
+                    parsed: parsed,
+                    imagePath: (r['imagePath'] ?? '') as String,
+                    scanDraftId: r['id'] as int,
+                  )));
+      await _state.refresh();
+      if (saved != true) break; // backed out: ask again next unlock
     }
   }
 
@@ -137,7 +180,11 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       debugPrint('settings read failed: $e');
       _onboardingDone = true; _pinRequired = false;
     }
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _promptPendingScanDrafts());
+    }
   }
 
   @override
@@ -177,13 +224,20 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!_onboardingDone!) {
-      return OnboardingScreen(
-          onDone: () => setState(() => _onboardingDone = true));
+      return OnboardingScreen(onDone: () {
+        setState(() => _onboardingDone = true);
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _promptPendingScanDrafts());
+      });
     }
     if (_pinRequired && !_unlocked) {
       return PinScreen(onUnlocked: () async {
         _pinRequired = await SettingsService.hasPin();
-        if (mounted) setState(() => _unlocked = true);
+        if (mounted) {
+          setState(() => _unlocked = true);
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => _promptPendingScanDrafts());
+        }
       });
     }
     return MainShell(state: _state);

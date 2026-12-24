@@ -395,6 +395,67 @@ class FeatureLogic {
           {required String upiId, required String name, required double amount}) =>
       'upi://pay?pa=${Uri.encodeComponent(upiId)}&pn=${Uri.encodeComponent(name)}'
       '&am=${amount.toStringAsFixed(2)}&cu=INR';
+
+  /// What a scan should write into the Add form for the tab the user is
+  /// on ('expense' / 'income' / 'transfer'). The tab never changes: a
+  /// received-money screenshot scanned on the Expense tab fills the
+  /// expense form and says so in [warning], instead of silently
+  /// switching tabs. [category] is the caller's guess (learned/seed),
+  /// kept only when it exists in that tab's [categories]; transfers
+  /// have no category. [toWallet] is set for transfers when the scanned
+  /// name matches one of the user's wallets.
+  static ({
+    double? amount,
+    String payee,
+    DateTime? date,
+    String paymentMode,
+    String? category,
+    String? toWallet,
+    String warning,
+  }) scanAutofill(
+    ParsedBill bill, {
+    required String tab,
+    String? categoryGuess,
+    List<String> categories = const [],
+    List<String> wallets = const [],
+    String fromWallet = '',
+  }) {
+    var warning = '';
+    if (bill.kind == BillKind.upi && tab != 'transfer') {
+      if (bill.isIncome && tab == 'expense') {
+        warning = 'This screenshot looks like money received, but you are '
+            'on the Expense tab. Switch to Income if that is wrong.';
+      } else if (!bill.isIncome && tab == 'income') {
+        warning = 'This screenshot looks like money paid, but you are '
+            'on the Income tab. Switch to Expense if that is wrong.';
+      }
+    }
+    String? toWallet;
+    if (tab == 'transfer' && bill.merchant.isNotEmpty) {
+      final merchant = bill.merchant.toLowerCase();
+      for (final w in wallets) {
+        if (w == fromWallet) continue;
+        final name = w.toLowerCase();
+        if (merchant.contains(name) || name.contains(merchant)) {
+          toWallet = w;
+          break;
+        }
+      }
+    }
+    return (
+      amount: bill.amount,
+      payee: bill.merchant,
+      date: bill.date,
+      paymentMode: bill.paymentMode,
+      category: tab != 'transfer' &&
+              categoryGuess != null &&
+              categories.contains(categoryGuess)
+          ? categoryGuess
+          : null,
+      toWallet: toWallet,
+      warning: warning,
+    );
+  }
 }
 
 class _Parser {

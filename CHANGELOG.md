@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.3.0] - 2026-12-24
+### Added — scanner inside the Add form (every tab)
+- Expense, Income and Transfer tabs each have a Scan button in the
+  form. It opens the ML Kit document scanner (edge detection,
+  auto-crop, straighten, shadow removal; gallery import on, so UPI
+  screenshots can be picked too), OCRs the cleaned image and
+  auto-fills that tab's form: amount, payee, date, category guess,
+  payment mode (transfer: matching wallet becomes the To wallet).
+  The tab never switches by itself — a received-money screenshot on
+  the Expense tab fills the form and warns. Every field stays
+  editable; nothing saves until Save is tapped, and duplicate /
+  failed-payment confirmation now happens on Save
+- Falls back to the plain camera when the document scanner is
+  unavailable (non-Android / no Play services)
+- Amount chips sit in one horizontal scrolling row under the amount
+  field (best first), in the form and on the review screen — many
+  amounts no longer push the form down or need page scrolling
+### Removed — Paste-SMS drafts page
+- The Paste SMS Drafts page, its More Features entry and the
+  home-header scanner icon are gone; scanning lives in the Add form
+  (the form's Attach bill / UPI screenshot button is unchanged)
+- Screenshots shared from GPay/PhonePe/Paytm now open the review
+  screen directly; if the app was PIN-locked they are held and
+  offered for review after unlock, so no scan is lost
+
 ## [2.2.0] - 2026-12-24
 ### Changed — 20 real themes instead of 48 colour-only presets
 - The 48 presets only changed hue, so every theme looked the same.
