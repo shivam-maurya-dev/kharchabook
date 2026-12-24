@@ -90,6 +90,36 @@ void main() {
     });
     test('junk returns null', () {
       expect(FeatureLogic.parsePaymentText('hello world'), isNull);
+      expect(FeatureLogic.parsePaymentText(''), isNull);
+      expect(FeatureLogic.parsePaymentText('Your OTP is 123456'), isNull);
+    });
+    test('bare amount without currency prefix (paste-SMS bug)', () {
+      final p = FeatureLogic.parsePaymentText(
+          'A/c XX1234 debited by 500.00 on 24-12-26. Avl Bal Rs.9000');
+      expect(p, isNotNull);
+      expect(p!.amount, 500);
+      expect(p.isDebit, isTrue);
+      final q = FeatureLogic.parsePaymentText('You paid 500 to Ramesh via UPI');
+      expect(q!.amount, 500);
+      expect(q.isDebit, isTrue);
+      expect(q.payee, contains('Ramesh'));
+      final r = FeatureLogic.parsePaymentText(
+          '500.00 credited to your account from EMPLOYER');
+      expect(r!.amount, 500);
+      expect(r.isDebit, isFalse);
+    });
+    test('balance amount is not the transaction amount', () {
+      final p = FeatureLogic.parsePaymentText(
+          'Amt: 1,250.50 spent at DMART. Avl Bal Rs.9,000.00');
+      expect(p!.amount, 1250.50);
+      expect(p.isDebit, isTrue);
+    });
+    test('received payment is credit, not debit', () {
+      final p = FeatureLogic.parsePaymentText(
+          'Payment of Rs.2000 received from Priya via UPI');
+      expect(p!.amount, 2000);
+      expect(p.isDebit, isFalse);
+      expect(p.payee, contains('Priya'));
     });
     test('receipt OCR total and date', () {
       final r = FeatureLogic.parseReceipt(
