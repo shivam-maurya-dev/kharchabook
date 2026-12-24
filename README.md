@@ -47,8 +47,22 @@ No account, no server, no ads: your money data never leaves your phone.
 - 👥 **Split with friends** — groups, equal split, who-owes-whom, simplify debts, settle up (offline)
 - 📱 **Home-screen widget** (balance + month expense) and app shortcuts
 - 💳 **Credit cards, EMI tracker, subscriptions and net worth**
-- 📥 **Paste-SMS drafts** — copy a bank/UPI SMS, paste it, and KharchaBook parses it into an approval draft. No SMS or notification-access permission.
 - 🧾 **Receipt OCR** — bill photo auto-fills amount and date (ML Kit, on-device)
+
+### v2.3 — scanner inside the Add form
+- 🔍 **Scan button on every tab** — Expense, Income and Transfer each
+  have a Scan button in the Add form. The ML Kit document scanner
+  straightens/cleans the bill photo (gallery import included, so UPI
+  screenshots work too), then amount, payee, date, category and
+  payment mode auto-fill that tab's form — edit anything, then Save.
+  Plain camera fallback if the scanner is unavailable
+- 🏷️ **Amount chips in one row** — every amount read from the scan
+  sits in a single horizontal scrolling row under the amount field,
+  best first (no chip grid pushing the form down)
+- 🗑️ **Paste-SMS drafts page removed** — scanning lives in the form
+  now; the home-header scanner icon and drafts inbox are gone.
+  Screenshots shared into the app open the review screen directly
+  (held safely and offered after unlock if the app was PIN-locked)
 
 ### v2.1 — attach-bill upgrade
 - 📸 **UPI screenshot parsing** — attach or share a Google Pay / PhonePe /
@@ -65,8 +79,8 @@ No account, no server, no ads: your money data never leaves your phone.
   shop name, so repeat bills categorise themselves; the amount label you
   pick (e.g. "net payable" on a light bill) is also remembered per
   merchant, so the next bill pre-selects the right amount
-- 📥 **Share & batch import** — share screenshots from payment apps into
-  KharchaBook, or import many bills from the gallery into a drafts inbox
+- 📥 **Share import** — share a screenshot from a payment app into
+  KharchaBook and the review screen opens straight away
 - 🇮🇳 **Hindi bills** — Devanagari OCR second pass (Gujarati script is not
   supported by on-device ML Kit; amounts/dates still read)
 - 🎨 **20 real app themes** — 10 design families x 2 colours (Dark
