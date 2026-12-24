@@ -114,6 +114,54 @@ void main() {
       expect(p!.amount, 1250.50);
       expect(p.isDebit, isTrue);
     });
+    test('bank Dr./Cr. SMS: amount first, payee from VPA, ref/date', () {
+      // Abbreviated direction both ways; AvlBal is not the amount.
+      final p = FeatureLogic.parsePaymentText(
+          'Rs.250.00 Dr. from A/C XXXXXX1234 and Cr. to '
+          'someshop.98765432@okbank. Ref:111122223333. '
+          'AvlBal:Rs999.00(2026:01:02 03:04:05). '
+          'Not you? Call 1800000000/5000-BOB');
+      expect(p, isNotNull);
+      expect(p!.amount, 250);
+      expect(p.isDebit, isTrue);
+      expect(p.payee, 'Someshop');
+      expect(p.vpa, 'someshop.98765432@okbank');
+      expect(p.ref, '111122223333');
+      expect(p.date, DateTime(2026, 1, 2));
+      expect(p.source, 'BOB');
+    });
+    test('bank Cr./Dr. SMS is credit from the sender VPA', () {
+      final p = FeatureLogic.parsePaymentText(
+          'Rs.1,500.00 Cr. to A/C XXXXXX1234 and Dr. from '
+          'friendname@okbank. Ref:444455556666. '
+          'AvlBal:Rs2,499.00(2026:01:03 04:05:06). '
+          'Not you? Call 1800000000/5000-BOB');
+      expect(p, isNotNull);
+      expect(p!.amount, 1500);
+      expect(p.isDebit, isFalse);
+      expect(p.payee, 'Friendname');
+      expect(p.ref, '444455556666');
+      expect(p.date, DateTime(2026, 1, 3));
+    });
+    test('partial SMS salvages payee/ref/date, balance not amount', () {
+      // Amount + debited line missing (copied from the middle).
+      const partialText = 'someshop.12345678@okbank. Ref:111122223333. '
+          'AvlBal:Rs999.00(2026:01:02 03:04:05). Not you? Call 1800000000-BANK';
+      expect(FeatureLogic.parsePaymentText(partialText), isNull);
+      final p = FeatureLogic.parsePartialPaymentText(partialText);
+      expect(p, isNotNull);
+      expect(p!.payee, contains('Someshop'));
+      expect(p.vpa, 'someshop.12345678@okbank');
+      expect(p.ref, '111122223333');
+      expect(p.date, DateTime(2026, 1, 2));
+    });
+    test('partial SMS with nothing salvageable returns null', () {
+      expect(FeatureLogic.parsePartialPaymentText('hello world'), isNull);
+      expect(FeatureLogic.parsePartialPaymentText(''), isNull);
+      expect(
+          FeatureLogic.parsePartialPaymentText('AvlBal:Rs999.00 only'),
+          isNull);
+    });
     test('received payment is credit, not debit', () {
       final p = FeatureLogic.parsePaymentText(
           'Payment of Rs.2000 received from Priya via UPI');
