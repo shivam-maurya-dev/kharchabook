@@ -76,9 +76,9 @@ print("android patch done")
 import glob, re
 for f in glob.glob('android/app/build.gradle*'):
     t=open(f).read()
-    t=re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion','compileSdk = 36',t)
-    t=re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion','compileSdkVersion 36',t)
-    t=re.sub(r'compileSdk\s*=?\s*\d+','compileSdk = 36',t)
+    t=re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion','compileSdk = 37',t)
+    t=re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion','compileSdkVersion 37',t)
+    t=re.sub(r'compileSdk\s*=?\s*\d+','compileSdk = 37',t)
     open(f,'w').write(t)
 
 # ---- v2: biometric permission, widget ----
