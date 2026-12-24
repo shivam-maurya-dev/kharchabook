@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/app_theme.dart';
 import 'data/platform_services.dart';
@@ -10,7 +11,14 @@ import 'presentation/screens/reports_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
 
-void main() => runApp(const KharchaBookApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (d) => debugPrint('FlutterError: ${d.exception}');
+  ErrorWidget.builder = (d) => const Material(
+      child: Center(child: Text('Something went wrong. Restart the app.')));
+  runZonedGuarded(() => runApp(const KharchaBookApp()),
+      (e, st) => debugPrint('Uncaught: $e\n$st'));
+}
 
 class KharchaBookApp extends StatefulWidget {
   const KharchaBookApp({super.key});
@@ -31,12 +39,14 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     WidgetsBinding.instance.addObserver(this);
     _state.addListener(() {
       if (mounted) setState(() {});
-      PlatformServices.updateWidget(
-          _state.moneyRaw(_state.totalBalance), _state.moneyRaw(_state.monthExpense));
+      if (!_state.loading) {
+        PlatformServices.updateWidget(
+            _state.moneyRaw(_state.totalBalance), _state.moneyRaw(_state.monthExpense));
+      }
     });
-    PlatformServices.initShortcuts((action) {
-      // Shortcut opens app; user lands on home with Add ready.
-      debugPrint('Shortcut: $action');
+    // Defer optional platform features until after first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      PlatformServices.initShortcuts((action) => debugPrint('Shortcut: $action'));
     });
     _init();
   }
@@ -56,9 +66,16 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   }
 
   Future<void> _init() async {
-    await _state.load();
-    _onboardingDone = await SettingsService.onboardingDone();
-    _pinRequired = await SettingsService.hasPin();
+    try {
+      await _state.load().timeout(const Duration(seconds: 20));
+    } catch (e) { debugPrint('load timeout/error: $e'); }
+    try {
+      _onboardingDone = await SettingsService.onboardingDone();
+      _pinRequired = await SettingsService.hasPin();
+    } catch (e) {
+      debugPrint('settings read failed: $e');
+      _onboardingDone = true; _pinRequired = false;
+    }
     if (mounted) setState(() {});
   }
 
