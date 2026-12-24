@@ -62,7 +62,7 @@ class AppDrawer extends StatelessWidget {
 
     return Drawer(
       child: SafeArea(
-        child: ListView(
+        child: ListView(cacheExtent: 2000,
           padding: EdgeInsets.zero,
           children: [
             Container(
@@ -76,13 +76,13 @@ class AppDrawer extends StatelessWidget {
                     Icon(Icons.account_balance_wallet,
                         color: scheme.onPrimaryContainer),
                     const SizedBox(width: 8),
-                    Text('KharchaBook',
+                    Expanded(child: Text('KharchaBook', overflow: TextOverflow.ellipsis,
                         style: Theme.of(context)
                             .textTheme
                             .titleLarge
                             ?.copyWith(
                                 color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.bold)),
+                                fontWeight: FontWeight.bold))),
                   ]),
                   const SizedBox(height: 12),
                   Text(state.t('totalBalance'),
