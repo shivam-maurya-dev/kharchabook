@@ -139,22 +139,36 @@ class FeatureLogic {
   ///   "A/c XX1234 debited by 500.00 on 24-12-26"
   ///   "You paid 500 to Ramesh via UPI" / "500.00 credited to your A/c"
   ///   "Amt: 1,250.50 spent at DMART. Avl Bal Rs.9,000" (balance ignored)
+  ///   "Rs.250.00 Dr. from A/C XXXXXX1234 and Cr. to someshop@okbank.
+  ///    Ref:111122223333. AvlBal:Rs999.00(2026:01:02 03:04:05) ...-BOB"
+  ///    (abbreviated Dr./Cr.; the first one is the account direction,
+  ///    the second is the other side — payee/ref/date are read too)
   /// Returns null when no amount or no debit/credit direction is read —
   /// callers must tell the user instead of failing silently.
-  static ({double amount, bool isDebit, String payee, String source})?
-      parsePaymentText(String text) {
+  static ({
+    double amount,
+    bool isDebit,
+    String payee,
+    String source,
+    String vpa,
+    String ref,
+    DateTime? date
+  })? parsePaymentText(String text) {
     final t = text.replaceAll(',', '').trim();
     if (t.isEmpty) return null;
     final lower = t.toLowerCase();
 
     // Direction: explicit credit words win over generic "payment";
     // explicit debit words win over a stray "credited" (cashback lines).
-    final strongDebit = RegExp(
-            r'\b(debited|debit|paid|sent|spent|withdrawn|deducted|purchase[ds]?)\b')
-        .hasMatch(lower);
-    final strongCredit = RegExp(
-            r'\b(credited|credit|received|deposited|refund(ed)?)\b')
-        .hasMatch(lower);
+    // Banks also abbreviate: "Dr. from A/C ... and Cr. to <vpa>" (debit)
+    // and "Cr. to A/C ... and Dr. from <vpa>" (credit) — both
+    // abbreviations appear, so the FIRST one is the account direction.
+    final debitWords = RegExp(
+        r'\b(debited|debit|dr|paid|sent|spent|withdrawn|deducted|purchase[ds]?)\b');
+    final creditWords =
+        RegExp(r'\b(credited|credit|cr|received|deposited|refund(ed)?)\b');
+    final strongDebit = debitWords.hasMatch(lower);
+    final strongCredit = creditWords.hasMatch(lower);
     final weakDebit = RegExp(r'payment of|transferred|transfer to')
         .hasMatch(lower);
     final bool isDebit;
@@ -164,12 +178,8 @@ class FeatureLogic {
       isDebit = false;
     } else if (strongDebit && strongCredit) {
       // Both present: whichever direction word comes first is the txn.
-      final dAt = RegExp(r'debited|paid|sent|spent|withdrawn|deducted')
-          .firstMatch(lower)!
-          .start;
-      final cAt = RegExp(r'credited|received|deposited|refund')
-          .firstMatch(lower)!
-          .start;
+      final dAt = debitWords.firstMatch(lower)!.start;
+      final cAt = creditWords.firstMatch(lower)!.start;
       isDebit = dAt < cAt;
     } else if (weakDebit) {
       isDebit = true;
@@ -198,14 +208,14 @@ class FeatureLogic {
       final patterns = [
         // debited by 500 / credited with 500 / paid 500 / sent 500
         RegExp(
-            r'\b(?:debited|credited|paid|sent|received|spent|deducted|transferred|withdrawn|deposited)(?:\s+(?:by|with|of|for))?\s+(?:rs\.?|inr|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)',
+            r'\b(?:debited|credited|dr|cr|paid|sent|received|spent|deducted|transferred|withdrawn|deposited)(?:\s+(?:by|with|of|for))?\s+(?:rs\.?|inr|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)',
             caseSensitive: false),
         // Amt: 500 / Amount 500 / Txn amount 500
         RegExp(r'\b(?:amt|amount)\s*[:\-]?\s*(?:rs\.?|inr|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)',
             caseSensitive: false),
         // 500.00 debited / 500 credited
         RegExp(
-            r'([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr)?\s+(?:debited|credited|deducted|deposited)\b',
+            r'([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr)?\s+(?:debited|credited|dr|cr|deducted|deposited)\b',
             caseSensitive: false),
       ];
       for (final p in patterns) {
@@ -223,12 +233,12 @@ class FeatureLogic {
     final payeePatterns = isDebit
         ? [
             RegExp(
-                r'(?:paid to|sent to|transfer(?:red)? to|payment to|to|at|towards)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on\b|\s+via\b|\s+ref\b|\s+upi\b|\.|,|$)',
+                r'(?:paid to|sent to|transfer(?:red)? to|payment to|to|at|towards)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on\b|\s+via\b|\s+ref\b|\s+upi\b|@|\.|,|$)',
                 caseSensitive: false),
           ]
         : [
             RegExp(
-                r'(?:received from|credited by|from|by)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on\b|\s+via\b|\s+ref\b|\s+upi\b|\.|,|$)',
+                r'(?:received from|credited by|from|by)\s+([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)(?:\s+on\b|\s+via\b|\s+ref\b|\s+upi\b|@|\.|,|$)',
                 caseSensitive: false),
           ];
     for (final p in payeePatterns) {
@@ -243,14 +253,133 @@ class FeatureLogic {
         if (payee.isNotEmpty) break;
       }
     }
-    final source = lower.contains('phonepe')
+    // Bank SMS names the other side only as a UPI id
+    // ("Cr. to someshop.98765432@okbank") — derive the payee from it.
+    // An explicit multi-word name in the text still wins.
+    final vpa = _extractVpa(t);
+    final vpaPayee = _payeeFromVpa(vpa);
+    if (vpaPayee.isNotEmpty &&
+        (payee.isEmpty ||
+            (!payee.contains(' ') &&
+                vpa.split('@').first.toLowerCase().startsWith(
+                    payee.toLowerCase())))) {
+      payee = vpaPayee;
+    }
+    return (
+      amount: amount,
+      isDebit: isDebit,
+      payee: payee,
+      source: _paymentSource(lower),
+      vpa: vpa,
+      ref: _extractRef(t),
+      date: _extractSmsDate(t),
+    );
+  }
+
+  static String _extractVpa(String t) =>
+      RegExp(r'([A-Za-z0-9._-]{2,}@[A-Za-z]{2,}[A-Za-z0-9]*)')
+          .firstMatch(t)
+          ?.group(1) ??
+      '';
+
+  static String _extractRef(String t) =>
+      RegExp(r'(?:ref(?:erence)?(?:\s*no)?|utr|rrn|txn(?:\s*id)?)\s*[:#-]?\s*([0-9]{6,})',
+              caseSensitive: false)
+          .firstMatch(t)
+          ?.group(1) ??
+      '';
+
+  /// Date from an SMS tail: banks use "(yyyy:MM:dd HH:mm:ss)"; also
+  /// accept the usual dd-MM-yyyy / dd/MM/yy forms.
+  static DateTime? _extractSmsDate(String t) {
+    DateTime? checked(int y, int m, int d) {
+      if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+      final date = DateTime(y, m, d);
+      return (date.year == y && date.month == m && date.day == d)
+          ? date
+          : null;
+    }
+
+    final isoLike =
+        RegExp(r'(\d{4})[:/-](\d{1,2})[:/-](\d{1,2})').firstMatch(t);
+    if (isoLike != null) {
+      return checked(int.parse(isoLike.group(1)!),
+          int.parse(isoLike.group(2)!), int.parse(isoLike.group(3)!));
+    }
+    final dmy =
+        RegExp(r'\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b').firstMatch(t);
+    if (dmy != null) {
+      var year = int.parse(dmy.group(3)!);
+      if (year < 100) year += 2000;
+      return checked(
+          year, int.parse(dmy.group(2)!), int.parse(dmy.group(1)!));
+    }
+    return null;
+  }
+
+  /// Payee name from a UPI id's local part: drop trailing digit runs
+  /// and separators ("someshop.12345678" -> "Someshop"). Masked ids
+  /// ("******2718@...") and PSP names ("paytm.s123@...") yield nothing.
+  static String _payeeFromVpa(String vpa) {
+    if (vpa.isEmpty) return '';
+    var local = vpa.split('@').first;
+    local = local.replaceAll(RegExp(r'[0-9]+$'), '');
+    local = local.replaceAll(RegExp(r'[._-]+'), ' ').trim();
+    local = local.replaceAll(RegExp(r'\b[0-9]+\b'), '').trim();
+    if (local.length < 2 || !RegExp(r'[A-Za-z]').hasMatch(local)) return '';
+    final name = local
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => w.length <= 3
+            ? w.toUpperCase()
+            : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+    const pspNames = {'paytm', 'phonepe', 'gpay', 'google pay', 'bhim', 'upi'};
+    return pspNames.contains(name.toLowerCase()) ? '' : name;
+  }
+
+  static String _paymentSource(String lower) {
+    if (RegExp(r'bank of baroda|bobsms|(^|[\s\-])bob\b').hasMatch(lower)) {
+      return 'BOB';
+    }
+    return lower.contains('phonepe')
         ? 'PhonePe'
         : lower.contains('paytm')
             ? 'Paytm'
             : lower.contains('gpay') || lower.contains('google pay')
                 ? 'Google Pay'
                 : 'Bank/UPI';
-    return (amount: amount, isDebit: isDebit, payee: payee, source: source);
+  }
+
+  /// Salvage what can be read from a *partial* bank/UPI SMS — e.g. the
+  /// user copied from the middle, so the amount + debited/credited line
+  /// at the start is missing but the payee UPI id, reference number and
+  /// date/time tail are there:
+  ///   "someshop.12345678@okbank. Ref:111122223333.
+  ///    AvlBal:Rs999.00(2026:01:02 03:04:05). Not you? Call ...-BANK"
+  /// Returns null when neither a UPI id nor a reference is present
+  /// (nothing worth salvaging). The balance amount is never used as
+  /// the transaction amount — the caller asks the user for it.
+  static ({
+    String payee,
+    String vpa,
+    String ref,
+    DateTime? date,
+    String source
+  })? parsePartialPaymentText(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return null;
+    final lower = t.toLowerCase();
+
+    final vpa = _extractVpa(t);
+    final ref = _extractRef(t);
+    if (vpa.isEmpty && ref.isEmpty) return null;
+
+    final payee = _payeeFromVpa(vpa);
+    final date = _extractSmsDate(t);
+    final source = _paymentSource(lower);
+
+    return (payee: payee, vpa: vpa, ref: ref, date: date, source: source);
   }
 
   static String dedupeKey(double amount, String payee, DateTime day) =>

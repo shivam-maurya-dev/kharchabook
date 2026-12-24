@@ -597,27 +597,45 @@ class _DraftsScreenState extends State<DraftsScreen> {
   /// Returns null on success, or a user-readable reason it did not save.
   /// (Previously every failure was silent: Save appeared to do nothing,
   /// and tapping again just showed the same clipboard text.)
-  Future<String?> _addDraft(String raw) async {
+  Future<String?> _addDraft(String raw,
+      {double? manualAmount, bool? manualIsDebit}) async {
     final parsed = FeatureLogic.parsePaymentText(raw);
-    if (parsed == null) {
-      return 'Could not read an amount + debit/credit from this text. '
-          'It should look like: "Rs.500 debited from A/c to Ramesh via UPI" '
-          'or "You paid 500 to Ramesh". Edit the text and save again.';
+    if (parsed == null && manualAmount == null) {
+      return 'Amount nahi mila — poora SMS shuru se paste karo. '
+          'Paste the full SMS from the start, e.g. '
+          '"Rs.500 debited from A/c to Ramesh via UPI".';
     }
+    // Partial SMS (amount line missing) + amount typed by the user:
+    // keep whatever could be read — payee, reference, date.
+    final partial =
+        parsed == null ? FeatureLogic.parsePartialPaymentText(raw) : null;
+    final amount = parsed?.amount ?? manualAmount!;
+    final isDebit = parsed?.isDebit ?? manualIsDebit ?? true;
+    final payee = parsed?.payee ?? partial?.payee ?? '';
+    final ref = parsed?.ref ?? partial?.ref ?? '';
+    final baseSource = parsed?.source ?? partial?.source ?? 'Bank/UPI';
+    final source = ref.isEmpty ? baseSource : '$baseSource • Ref $ref';
+    final date = parsed?.date ?? partial?.date ?? DateTime.now();
     final inserted = await widget.state.addFeatureRow('drafts', {
-      'amount': parsed.amount,
-      'isDebit': parsed.isDebit ? 1 : 0,
-      'payee': parsed.payee,
-      'source': parsed.source,
+      'amount': amount,
+      'isDebit': isDebit ? 1 : 0,
+      'payee': payee,
+      'source': source,
       'raw': raw,
-      'dedupeKey':
-          FeatureLogic.dedupeKey(parsed.amount, parsed.payee, DateTime.now()),
-      'date': DateTime.now().toIso8601String(),
+      // A reference number identifies the transaction exactly, so it
+      // dedupes better than amount+payee+day.
+      'dedupeKey': ref.isNotEmpty
+          ? 'ref|$ref'
+          : FeatureLogic.dedupeKey(amount, payee, date),
+      'date': date.toIso8601String(),
     });
     if (!inserted) {
-      return 'This draft is already in the list below '
-          '(same amount${parsed.payee.isEmpty ? '' : ' and payee'} today). '
-          'Approve or delete it there.';
+      return ref.isNotEmpty
+          ? 'Ye transaction pehle se list me hai (same Ref $ref). '
+              'Approve or delete it below.'
+          : 'This draft is already in the list below '
+              '(same amount${payee.isEmpty ? '' : ' and payee'} today). '
+              'Approve or delete it there.';
     }
     return null;
   }
@@ -626,8 +644,15 @@ class _DraftsScreenState extends State<DraftsScreen> {
     final data = await Clipboard.getData('text/plain');
     if (!mounted) return;
     final controller = TextEditingController(text: data?.text ?? '');
+    final amountController = TextEditingController();
     String? error;
     var saving = false;
+    // Shown when the SMS is partial (payee/ref read, amount missing):
+    // the user types the amount and picks expense/income instead of
+    // being stuck at an error.
+    var showManual = false;
+    var manualIsDebit = true;
+    var manualHint = '';
     await showDialog<void>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -648,6 +673,40 @@ class _DraftsScreenState extends State<DraftsScreen> {
                   errorMaxLines: 4,
                 ),
               ),
+              if (showManual) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(manualHint,
+                      style: Theme.of(c).textTheme.bodyMedium),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: amountController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Amount (₹) — khud likho / type it',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.arrow_upward),
+                        label: Text('Expense')),
+                    ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.arrow_downward),
+                        label: Text('Income')),
+                  ],
+                  selected: {manualIsDebit},
+                  onSelectionChanged: (s) =>
+                      setDialogState(() => manualIsDebit = s.first),
+                ),
+              ],
             ]),
           ),
           actions: [
@@ -664,18 +723,50 @@ class _DraftsScreenState extends State<DraftsScreen> {
                             () => error = 'Paste the SMS text first.');
                         return;
                       }
+                      double? manualAmount;
+                      if (showManual) {
+                        manualAmount = double.tryParse(
+                            amountController.text.trim().replaceAll(',', ''));
+                        if (manualAmount == null || manualAmount <= 0) {
+                          setDialogState(() => error =
+                              'Amount likho pehle. Type the amount first.');
+                          return;
+                        }
+                      }
                       setDialogState(() {
                         saving = true;
                         error = null;
                       });
-                      final problem = await _addDraft(raw);
+                      final problem = await _addDraft(raw,
+                          manualAmount: manualAmount,
+                          manualIsDebit: manualIsDebit);
                       if (!c.mounted) return;
                       if (problem != null) {
-                        // Keep the dialog open with the reason, so the
-                        // user can fix the text instead of guessing.
+                        // Partial SMS? Payee/ref/date were read but the
+                        // amount line is missing — offer typing it here
+                        // instead of leaving the user at a dead error.
+                        final partial = showManual
+                            ? null
+                            : FeatureLogic.parsePartialPaymentText(raw);
                         setDialogState(() {
                           saving = false;
-                          error = problem;
+                          if (partial != null) {
+                            showManual = true;
+                            error = null;
+                            final found = [
+                              if (partial.payee.isNotEmpty)
+                                'Payee: ${partial.payee}',
+                              if (partial.ref.isNotEmpty)
+                                'Ref: ${partial.ref}',
+                            ].join(' • ');
+                            manualHint =
+                                'SMS adhoora hai — amount wala hissa missing hai. '
+                                'Poora SMS shuru se paste karo, ya amount khud '
+                                'likh kar save kar do.'
+                                '${found.isEmpty ? '' : '\n$found'}';
+                          } else {
+                            error = problem;
+                          }
                         });
                         return;
                       }
@@ -695,6 +786,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
       ),
     );
     controller.dispose();
+    amountController.dispose();
   }
 
   @override
