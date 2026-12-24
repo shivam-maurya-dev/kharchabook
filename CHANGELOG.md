@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.2] - 2026-12-24
+### Fixed
+- Startup crash on some phones: disabled R8 minify/shrink in release
+  (it could strip plugin/ML Kit classes), added keep rules, deferred
+  shortcuts/widget updates, made notifications non-blocking at startup,
+  added global error handling so the app always opens.
+
+
 All notable changes to KharchaBook are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
