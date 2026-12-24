@@ -35,9 +35,9 @@ class PlatformServices {
     try {
       const QuickActions().initialize(onAction);
       const QuickActions().setShortcutItems(const [
-        ShortcutItem(type: 'add_expense', localizedTitle: 'Add expense', icon: 'ic_launcher'),
-        ShortcutItem(type: 'add_income', localizedTitle: 'Add income', icon: 'ic_launcher'),
-        ShortcutItem(type: 'udhaar', localizedTitle: 'Udhaar', icon: 'ic_launcher'),
+        ShortcutItem(type: 'add_expense', localizedTitle: 'Add expense'),
+        ShortcutItem(type: 'add_income', localizedTitle: 'Add income'),
+        ShortcutItem(type: 'udhaar', localizedTitle: 'Udhaar'),
       ]);
     } catch (e) { debugPrint('Shortcuts failed: $e'); }
   }
