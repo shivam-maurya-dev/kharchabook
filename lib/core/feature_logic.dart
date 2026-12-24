@@ -1,3 +1,4 @@
+import 'bill_parser.dart';
 /// Pure logic for v2 features. No Flutter dependencies; fully unit-tested.
 class FeatureLogic {
   /// Salary-day period containing [now]: starts on salaryDay.
@@ -162,33 +163,10 @@ class FeatureLogic {
   static String dedupeKey(double amount, String payee, DateTime day) =>
       '${amount.toStringAsFixed(2)}|${payee.toLowerCase().trim()}|${day.year}-${day.month}-${day.day}';
 
-  /// Receipt OCR: largest plausible total + first date.
+  /// Receipt OCR (legacy entry point; full logic in BillParser).
   static ({double? amount, DateTime? date}) parseReceipt(String text) {
-    final clean = text.replaceAll(',', '');
-    double? amount;
-    final totalLine = RegExp(r'(?:grand\s*total|total|amount\s*due|net\s*amount)[^\d]{0,20}([0-9]+(?:\.[0-9]{1,2})?)',
-            caseSensitive: false)
-        .firstMatch(clean);
-    if (totalLine != null) {
-      amount = double.tryParse(totalLine.group(1)!);
-    } else {
-      final nums = RegExp(r'([0-9]+(?:\.[0-9]{1,2})?)')
-          .allMatches(clean)
-          .map((m) => double.parse(m.group(1)!))
-          .where((v) => v >= 1 && v <= 1000000)
-          .toList()
-        ..sort();
-      if (nums.isNotEmpty) amount = nums.last;
-    }
-    DateTime? date;
-    final dm = RegExp(r'(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})').firstMatch(clean);
-    if (dm != null) {
-      var y = int.parse(dm.group(3)!);
-      if (y < 100) y += 2000;
-      final d = int.parse(dm.group(1)!), mo = int.parse(dm.group(2)!);
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) date = DateTime(y, mo, d);
-    }
-    return (amount: amount, date: date);
+    final parsed = BillParser.parse(text);
+    return (amount: parsed.amount, date: parsed.date);
   }
 
   static String upiSettleLink(
