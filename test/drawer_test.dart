@@ -7,7 +7,7 @@ import 'package:kharchabook/presentation/widgets/app_drawer.dart';
 void main() {
   testWidgets('drawer lists tabs and every feature, header shows balance',
       (tester) async {
-    final state = AppState();
+    tester.view.physicalSize = const Size(800, 1800); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset); final state = AppState();
     var tab = -1;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -61,7 +61,7 @@ void main() {
 
   testWidgets('settings holds only settings, no feature entries',
       (tester) async {
-    final state = AppState();
+    tester.view.physicalSize = const Size(800, 1800); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset); final state = AppState();
     await tester.pumpWidget(
         MaterialApp(home: SettingsScreen(state: state)));
     await tester.pumpAndSettle();
