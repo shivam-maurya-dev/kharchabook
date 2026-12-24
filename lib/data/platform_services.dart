@@ -1,13 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:quick_actions/quick_actions.dart';
 
-/// Biometric, home-screen widget, app shortcuts, notification capture.
+/// Biometric, home-screen widget, app shortcuts.
 class PlatformServices {
   static final _auth = LocalAuthentication();
-  static const _capture = MethodChannel('kharchabook/capture');
 
   static Future<bool> biometricAvailable() async {
     try {
@@ -44,24 +42,4 @@ class PlatformServices {
     } catch (e) { debugPrint('Shortcuts failed: $e'); }
   }
 
-  /// Open Android notification-access settings for UPI auto-capture.
-  static Future<bool> openNotificationAccess() async {
-    try {
-      return await _capture.invokeMethod<bool>('openNotificationAccess') ?? false;
-    } catch (_) { return false; }
-  }
-
-  static Future<bool> notificationAccessGranted() async {
-    try {
-      return await _capture.invokeMethod<bool>('isAccessGranted') ?? false;
-    } catch (_) { return false; }
-  }
-
-  /// Raw captured payment notifications queued by the listener service.
-  static Future<List<String>> drainCaptured() async {
-    try {
-      final list = await _capture.invokeListMethod<String>('drainCaptured');
-      return list ?? [];
-    } catch (_) { return []; }
-  }
 }
