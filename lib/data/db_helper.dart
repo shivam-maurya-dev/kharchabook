@@ -7,12 +7,13 @@ import '../domain/transaction.dart';
 import '../domain/wallet.dart';
 
 /// Single SQLite database, offline-first. All data stays on the device.
-/// Schema history: v1/v2 initial tables; v3 adds attachmentPath and
-/// recurringParentId to transactions (bill photo + auto-posted copies).
+/// Schema history: v1/v2 initial; v3 attachmentPath/recurringParentId;
+/// v4 feature tables + payee/tags; v5 attach-bill upgrade (merchant_rules,
+/// scan_drafts, utr/vpa/gstin/source/imageHash on transactions).
 class DbHelper {
   DbHelper._();
   static final DbHelper instance = DbHelper._();
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
   Database? _db;
   Future<Database> get db async => _db ??= await _open();
 
@@ -28,7 +29,8 @@ class DbHelper {
         'category TEXT NOT NULL, type TEXT NOT NULL, date TEXT NOT NULL, '
         'note TEXT, paymentMode TEXT, wallet TEXT, toWallet TEXT, '
         'isRecurring INTEGER, recurrence TEXT, attachmentPath TEXT, '
-        'recurringParentId INTEGER, payee TEXT, tags TEXT)');
+        'recurringParentId INTEGER, payee TEXT, tags TEXT, utr TEXT, vpa TEXT, '
+        'gstin TEXT, source TEXT, imageHash TEXT)');
     await d.execute(
         'CREATE TABLE IF NOT EXISTS custom_categories(name TEXT PRIMARY KEY)');
     await d.execute('CREATE TABLE IF NOT EXISTS wallets('
@@ -56,6 +58,9 @@ class DbHelper {
       'CREATE TABLE IF NOT EXISTS subscriptions(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, amount REAL, cycle TEXT, nextDate TEXT)',
       'CREATE TABLE IF NOT EXISTS drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL, isDebit INTEGER, payee TEXT, source TEXT, raw TEXT, dedupeKey TEXT UNIQUE, date TEXT)',
       'CREATE TABLE IF NOT EXISTS templates(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, amount REAL, category TEXT, type TEXT, note TEXT, payee TEXT, tags TEXT, wallet TEXT)',
+      // v5 attach-bill: learned merchant->category rules + scan inbox
+      'CREATE TABLE IF NOT EXISTS merchant_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, keyType TEXT NOT NULL, key TEXT NOT NULL, displayName TEXT, category TEXT, paymentMode TEXT, hitCount INTEGER, UNIQUE(keyType, key))',
+      'CREATE TABLE IF NOT EXISTS scan_drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, imagePath TEXT, kind TEXT, amount REAL, merchant TEXT, date TEXT, source TEXT, raw TEXT, parsedJson TEXT, dedupeKey TEXT UNIQUE, createdAt TEXT)',
     ]) { await d.execute(sql); }
   }
 
@@ -91,6 +96,14 @@ class DbHelper {
     }
     if (oldV < 4) {
       for (final col in ['payee', 'tags']) {
+        if (!await _hasColumn(d, 'transactions', col)) {
+          await d.execute(
+              "ALTER TABLE transactions ADD COLUMN $col TEXT DEFAULT ''");
+        }
+      }
+    }
+    if (oldV < 5) {
+      for (final col in ['utr', 'vpa', 'gstin', 'source', 'imageHash']) {
         if (!await _hasColumn(d, 'transactions', col)) {
           await d.execute(
               "ALTER TABLE transactions ADD COLUMN $col TEXT DEFAULT ''");
@@ -189,7 +202,7 @@ class DbHelper {
 
   static const featureTables = [
     'people','udhaar','split_groups','split_expenses','cards','emis',
-    'subscriptions','drafts','templates',
+    'subscriptions','drafts','templates','merchant_rules','scan_drafts',
   ];
   Future<List<Map<String, Object?>>> rows(String table) async =>
       (await db).query(table, orderBy: 'id DESC');

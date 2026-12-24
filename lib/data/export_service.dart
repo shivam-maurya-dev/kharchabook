@@ -29,12 +29,12 @@ class ExportService {
 
   static Future<void> shareCsv(List<Txn> list) async {
     final b = StringBuffer(
-        'Date,Type,Category,Amount,Wallet,ToWallet,Payment Mode,Note,Recurring\n');
+        'Date,Type,Category,Amount,Wallet,ToWallet,Payment Mode,Note,Recurring,Payee,UTR\n');
     for (final t in list) {
       b.writeln('${DateFormat('yyyy-MM-dd').format(t.date)},${t.type.name},'
           '${_csvCell(t.category)},${t.amount.toStringAsFixed(2)},'
           '${_csvCell(t.wallet)},${_csvCell(t.toWallet)},${t.paymentMode},'
-          '${_csvCell(t.note)},${t.recurrence}');
+          '${_csvCell(t.note)},${t.recurrence},${_csvCell(t.payee)},${t.utr}');
     }
     final f = await _tempFile('kharchabook.csv', b.toString());
     await Share.shareXFiles([XFile(f.path)], text: 'KharchaBook export');
@@ -51,6 +51,7 @@ class ExportService {
     final iAmt = col('amount'), iWallet = col('wallet');
     final iTo = col('towallet'), iMode = col('payment mode');
     final iNote = col('note'), iRec = col('recurring');
+    final iPayee = col('payee'), iUtr = col('utr');
     if (iDate < 0 || iAmt < 0) {
       throw const FormatException(
           'Not a KharchaBook CSV: Date and Amount columns are required');
@@ -80,6 +81,8 @@ class ExportService {
           toWallet: cell(r, iTo),
           isRecurring: rec.isNotEmpty && rec != 'none',
           recurrence: rec.isEmpty ? 'none' : rec,
+          payee: cell(r, iPayee),
+          utr: cell(r, iUtr),
         ));
       } catch (_) {
         skipped++;
@@ -144,7 +147,7 @@ class ExportService {
   }) async {
     final json = jsonEncode({
       'app': 'KharchaBook',
-      'version': 4,
+      'version': 5,
       'exportedAt': DateTime.now().toIso8601String(),
       'transactions': txns.map((t) => t.toJson()).toList(),
       'wallets': wallets.map((w) => w.toJson()).toList(),
@@ -177,7 +180,7 @@ class ExportService {
           'Not a KharchaBook backup (missing app marker)');
     }
     final version = data['version'];
-    if (version is! num || version < 1 || version > 4) {
+    if (version is! num || version < 1 || version > 5) {
       throw FormatException('Unsupported backup version: $version');
     }
     for (final key in ['transactions', 'wallets', 'budgets', 'goals', 'reminders']) {
