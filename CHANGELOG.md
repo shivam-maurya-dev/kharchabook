@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.1.0] - 2026-12-24
+### Added — attach-bill industry upgrade
+- UPI screenshot parser (Google Pay / PhonePe / Paytm / BHIM): status
+  (success/failed/pending), paid-to/received-from, amount, date-time,
+  VPA and 12-digit UTR; received money logs as income, failed payments
+  are blocked with a warning
+- Receipt parser: shop name, grand-total candidate scoring (subtotal /
+  tax / cash / change traps handled), date, GSTIN, invoice no., tax and
+  subtotal, lakh-format amounts (1,00,000), Devanagari digits
+- UPI-vs-receipt classifier with user override on the review screen
+- Review-before-save screen: confidence colours (sure/check/missing),
+  alternative amounts, duplicate warnings (exact UTR / exact photo /
+  same amount+day+name), category suggestion
+- Merchant learning: category remembered by UPI id > GSTIN > shop name
+  (fuzzy), plus seed categories for common Indian merchants
+- Share-to-app: share a screenshot from GPay/PhonePe/Paytm straight into
+  KharchaBook; gallery multi-import; scanned-bill drafts inbox (batch
+  review, nothing auto-saves, duplicates skipped)
+- Hindi (Devanagari) OCR second pass when the Latin parse is weak
+- DB schema v5 (merchant_rules, scan_drafts; utr/vpa/gstin/source/
+  imageHash on transactions), backup v5, CSV payee/UTR columns
+- Parser unit tests with sample GPay/PhonePe/Paytm/BHIM/receipt texts
+- Minify stays OFF (v2.0.2 crash fix); no notification listener
+
 ## [2.0.2] - 2026-12-24
 ### Fixed
 - Startup crash on some phones: disabled R8 minify/shrink in release

@@ -50,6 +50,22 @@ No account, no server, no ads: your money data never leaves your phone.
 - 📥 **Paste-SMS drafts** — copy a bank/UPI SMS, paste it, and KharchaBook parses it into an approval draft. No SMS or notification-access permission.
 - 🧾 **Receipt OCR** — bill photo auto-fills amount and date (ML Kit, on-device)
 
+### v2.1 — attach-bill upgrade
+- 📸 **UPI screenshot parsing** — attach or share a Google Pay / PhonePe /
+  Paytm / BHIM screenshot: payee, amount, date-time, UPI id and UTR are
+  read automatically; received money becomes income, failed payments are
+  flagged instead of logged
+- 🧾 **Smart bill reading** — shop name, grand total (subtotal/tax/cash
+  traps handled), GSTIN, invoice number, lakh-format amounts
+- ✅ **Review screen** — every field colour-coded by confidence, duplicate
+  warnings (same UTR / same photo / same amount+day), one-tap correction
+- 🧠 **Learns your shops** — category is remembered by UPI id, GSTIN or
+  shop name, so repeat bills categorise themselves
+- 📥 **Share & batch import** — share screenshots from payment apps into
+  KharchaBook, or import many bills from the gallery into a drafts inbox
+- 🇮🇳 **Hindi bills** — Devanagari OCR second pass (Gujarati script is not
+  supported by on-device ML Kit; amounts/dates still read)
+
 ## Tech Stack
 
 | Area | Technology |
