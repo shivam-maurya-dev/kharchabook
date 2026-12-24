@@ -81,20 +81,14 @@ for f in glob.glob('android/app/build.gradle*'):
     t=re.sub(r'compileSdk\s*=?\s*\d+','compileSdk = 36',t)
     open(f,'w').write(t)
 
-# ---- v2: biometric permission, widget, notification capture ----
+# ---- v2: biometric permission, widget ----
+# NOTE: No NotificationListenerService — Play Protect blocks sideloaded
+# installs requesting notification access (removed in v2.0.1).
 s = manifest.read_text()
 if "USE_BIOMETRIC" not in s:
     s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1)+'    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n', s, count=1)
-if "KharchaNotificationListener" not in s:
-    s = s.replace("    </application>", """        <service android:name=".KharchaNotificationListener"
-            android:label="KharchaBook UPI capture"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-        <receiver android:name=".KharchaWidgetProvider" android:exported="true">
+if "KharchaWidgetProvider" not in s:
+    s = s.replace("    </application>", """        <receiver android:name=".KharchaWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -111,32 +105,6 @@ if acts:
     act = pathlib.Path(acts[0])
     pkg = re.search(r"package\s+([\w.]+)", act.read_text()).group(1)
     folder = act.parent
-    # Notification listener: allowlist payment apps, queue raw text locally
-    (folder / "KharchaNotificationListener.kt").write_text(f'''package {pkg}
-import android.service.notification.NotificationListenerService
-import android.service.notification.StatusBarNotification
-import android.content.Context
-
-class KharchaNotificationListener : NotificationListenerService() {{
-    private val allowed = setOf(
-        "com.google.android.apps.nbu.paisa.user", // Google Pay
-        "com.phonepe.app", "com.paytm.business", "net.one97.paytm",
-        "in.org.npci.upiapp", "com.bhimupi")
-    override fun onNotificationPosted(sbn: StatusBarNotification) {{
-        if (sbn.packageName !in allowed) return
-        val extras = sbn.notification.extras
-        val title = extras.getString("android.title") ?: ""
-        val text = extras.getCharSequence("android.text")?.toString() ?: ""
-        val big = extras.getCharSequence("android.bigText")?.toString() ?: ""
-        val raw = "$title $text $big".trim()
-        if (raw.isEmpty()) return
-        val prefs = getSharedPreferences("kharcha_capture", Context.MODE_PRIVATE)
-        val existing = prefs.getStringSet("queue", emptySet())!!.toMutableSet()
-        existing.add(raw)
-        prefs.edit().putStringSet("queue", existing).apply()
-    }}
-}}
-''')
     # Home widget provider (home_widget reads SharedPreferences "HomeWidgetPreferences")
     (folder / "KharchaWidgetProvider.kt").write_text(f'''package {pkg}
 import android.appwidget.AppWidgetManager
@@ -158,56 +126,18 @@ class KharchaWidgetProvider : HomeWidgetProvider() {{
     }}
 }}
 ''')
-    # Patch MainActivity: FragmentActivity (local_auth) + capture channel
+    # Patch MainActivity: FragmentActivity (required by local_auth)
     code = act.read_text()
-    if "kharchabook/capture" not in code:
-        code = code.replace("FlutterActivity", "FlutterFragmentActivity")
-        code = code.replace("import io.flutter.embedding.android.FlutterFragmentActivity",
-            "import io.flutter.embedding.android.FlutterFragmentActivity\n"
-            "import io.flutter.embedding.engine.FlutterEngine\n"
-            "import io.flutter.plugin.common.MethodChannel\n"
-            "import android.content.Intent\n"
-            "import android.provider.Settings\n"
-            "import android.content.Context\n"
-            "import androidx.core.app.NotificationManagerCompat")
+    if "FlutterFragmentActivity" not in code:
+        code = code.replace(
+            "import io.flutter.embedding.android.FlutterActivity",
+            "import io.flutter.embedding.android.FlutterFragmentActivity")
+        code = code.replace(": FlutterActivity()", ": FlutterFragmentActivity()")
         if "FlutterFragmentActivity" not in code:
-            code = code.replace("class MainActivity",
-                "import io.flutter.embedding.android.FlutterFragmentActivity\n"
-                "import io.flutter.embedding.engine.FlutterEngine\n"
-                "import io.flutter.plugin.common.MethodChannel\n"
-                "import android.content.Intent\n"
-                "import android.provider.Settings\n"
-                "import android.content.Context\n"
-                "import androidx.core.app.NotificationManagerCompat\n\n"
-                "class MainActivity")
+            code = code.replace(
+                "class MainActivity",
+                "import io.flutter.embedding.android.FlutterFragmentActivity\n\nclass MainActivity", 1)
             code = code.replace(": FlutterActivity()", ": FlutterFragmentActivity()")
-        code = code.rstrip()
-        if code.endswith("}"):
-            code = code[:code.rfind("}")] + '''
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kharchabook/capture")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "openNotificationAccess" -> {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        result.success(true)
-                    }
-                    "isAccessGranted" -> result.success(
-                        NotificationManagerCompat.getEnabledListenerPackages(this)
-                            .contains(packageName))
-                    "drainCaptured" -> {
-                        val prefs = getSharedPreferences("kharcha_capture", Context.MODE_PRIVATE)
-                        val queue = prefs.getStringSet("queue", emptySet())!!.toList()
-                        prefs.edit().remove("queue").apply()
-                        result.success(queue)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-    }
-}
-'''
         act.write_text(code)
 
 # Widget layout + info xml
