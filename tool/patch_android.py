@@ -215,3 +215,46 @@ for name in ("build.gradle.kts", "build.gradle"):
             gradle.write_text(g)
         break
 print("v2.0.2 crash-fix patch done")
+
+
+# ---- v2.1 attach-bill: share-intent import + Devanagari OCR model ----
+# ACTION_SEND / SEND_MULTIPLE image/* so a GPay/PhonePe/Paytm screenshot
+# can be shared straight into KharchaBook (receive_sharing_intent).
+s = manifest.read_text()
+if "android.intent.action.SEND" not in s:
+    filters = """            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+"""
+    # Insert inside the MainActivity <activity> (first </activity>).
+    s = s.replace("        </activity>", filters + "        </activity>", 1)
+    if "android.intent.action.SEND" not in s:  # different indentation
+        s = s.replace("</activity>", filters + "</activity>", 1)
+    # singleTop so a share while running reuses the activity (plugin docs)
+    s = re.sub(r'android:launchMode="[^"]*"', 'android:launchMode="singleTop"', s, count=1)
+    manifest.write_text(s)
+
+# Devanagari text-recognition model for Hindi bills (dual-pass OCR).
+# Latin model comes with google_mlkit_text_recognition. Models are
+# delivered by Play services on first use; code falls back to Latin.
+for name in ("build.gradle.kts", "build.gradle"):
+    gradle = root / "android/app" / name
+    if gradle.exists():
+        g = gradle.read_text()
+        if "text-recognition-devanagari" not in g:
+            if name.endswith(".kts"):
+                g = g.replace("dependencies {",
+                    'dependencies {\n    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")', 1)
+            else:
+                g = g.replace("dependencies {",
+                    "dependencies {\n    implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'", 1)
+            gradle.write_text(g)
+        break
+print("v2.1 attach-bill patch done (minify stays OFF, no notification listener)")
