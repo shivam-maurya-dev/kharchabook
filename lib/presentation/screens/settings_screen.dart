@@ -71,7 +71,7 @@ class SettingsScreen extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary),
           title: const Text('App theme'),
           subtitle: Text('${state.themePreset.name} • '
-              '${AppTheme.presets.length} colour themes, light + dark'),
+              '${AppTheme.presets.length} themes, 10 design x 2 rang'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             CircleAvatar(
                 radius: 12, backgroundColor: state.themePreset.seed),
@@ -81,6 +81,16 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => Navigator.push(context,
               MaterialPageRoute(
                   builder: (_) => ThemePickerScreen(state: state))),
+        ),
+        ListTile(
+          leading: Icon(Icons.text_fields,
+              color: Theme.of(context).colorScheme.primary),
+          title: const Text('Text design (font)'),
+          subtitle: Text('${state.font.family} • 20 text design'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(
+                  builder: (_) => FontPickerScreen(state: state))),
         ),
         ListTile(
           leading: const Icon(Icons.currency_rupee),
@@ -210,6 +220,7 @@ class SettingsScreen extends StatelessWidget {
                   'currency': state.currency.code,
                   'language': state.language, 'hideBalances': state.hideBalances, 'salaryDay': state.salaryDay,
                   'themePreset': state.themePresetId,
+                  'fontId': state.fontId,
                 },
                 featureRows: state.features,
               );
@@ -432,6 +443,9 @@ Future<void> _pinDialog(BuildContext context) async {
       }
       if (st['themePreset'] is String) {
         await state.setThemePreset(st['themePreset'] as String);
+      }
+      if (st['fontId'] is String) {
+        await state.setFont(st['fontId'] as String);
       }
       await state.refresh();
       if (context.mounted) {
