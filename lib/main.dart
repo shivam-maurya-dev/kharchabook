@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/app_theme.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'data/ocr_service.dart';
 import 'data/platform_services.dart';
 import 'data/settings_service.dart';
 import 'presentation/screens/history_screen.dart';
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/screens/pin_screen.dart';
+import 'presentation/screens/features_screens.dart';
 import 'presentation/screens/reports_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
@@ -32,6 +35,8 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   bool? _onboardingDone;
   bool _unlocked = false;
   bool _pinRequired = false;
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<List<SharedMediaFile>>? _shareSub;
 
   @override
   void initState() {
@@ -47,14 +52,69 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     // Defer optional platform features until after first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       PlatformServices.initShortcuts((action) => debugPrint('Shortcut: $action'));
+      _initShareImport();
     });
     _init();
   }
 
   @override
   void dispose() {
+    _shareSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Share-to-app: GPay/PhonePe/Paytm screenshot -> Share -> KharchaBook.
+  /// Images land in the drafts inbox for review; nothing auto-saves and
+  /// a failure here must never affect startup.
+  void _initShareImport() {
+    try {
+      _shareSub = ReceiveSharingIntent.instance
+          .getMediaStream()
+          .listen(_handleShared, onError: (e) => debugPrint('share: $e'));
+      ReceiveSharingIntent.instance
+          .getInitialMedia()
+          .then(_handleShared)
+          .catchError((e) => debugPrint('share initial: $e'));
+    } catch (e) {
+      debugPrint('share import unavailable: $e');
+    }
+  }
+
+  Future<void> _handleShared(List<SharedMediaFile> files) async {
+    final images = files
+        .where((f) => f.type == SharedMediaType.image && f.path.isNotEmpty)
+        .toList();
+    if (images.isEmpty) return;
+    var added = 0;
+    for (final f in images) {
+      try {
+        final dest = await OcrService.copyToAttachments(f.path);
+        final parsed = await OcrService.scanImage(dest);
+        if (parsed != null &&
+            await OcrService.saveScanDraft(dest, parsed, source: 'share')) {
+          added++;
+        }
+      } catch (e) {
+        debugPrint('shared image failed: $e');
+      }
+    }
+    try {
+      await ReceiveSharingIntent.instance.reset();
+    } catch (_) {}
+    await _state.refresh();
+    final ctx = _navigatorKey.currentContext;
+    if (added > 0 && ctx != null && ctx.mounted && (!_pinRequired || _unlocked)) {
+      ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+        content: Text(
+            '$added screenshot(s) added to drafts. Check & save when ready.'),
+        action: SnackBarAction(
+          label: 'Review',
+          onPressed: () => _navigatorKey.currentState?.push(
+              MaterialPageRoute(builder: (_) => DraftsScreen(state: _state))),
+        ),
+      ));
+    }
   }
 
   /// Relock whenever the app goes to background (PIN set only).
@@ -82,6 +142,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'KharchaBook',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
