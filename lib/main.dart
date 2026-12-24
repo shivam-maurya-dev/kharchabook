@@ -146,8 +146,8 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       navigatorKey: _navigatorKey,
       title: 'KharchaBook',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(_state.themePreset),
-      darkTheme: AppTheme.dark(_state.themePreset),
+      theme: AppTheme.light(_state.themePreset, _state.font),
+      darkTheme: AppTheme.dark(_state.themePreset, _state.font),
       themeMode: _state.darkMode ? ThemeMode.dark : ThemeMode.light,
       home: _home(),
     );
