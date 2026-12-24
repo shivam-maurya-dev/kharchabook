@@ -14,6 +14,10 @@ class SettingsService {
       (await _p).getString('themePreset') ?? 'kharcha_teal';
   static Future<void> setThemePresetId(String v) async =>
       (await _p).setString('themePreset', v);
+  static Future<String> fontId() async =>
+      (await _p).getString('fontId') ?? 'poppins';
+  static Future<void> setFontId(String v) async =>
+      (await _p).setString('fontId', v);
   static Future<String> currencyCode() async => (await _p).getString('currency') ?? 'INR';
   static Future<void> setCurrencyCode(String v) async => (await _p).setString('currency', v);
   static Future<String> languageCode() async => (await _p).getString('language') ?? 'en';
