@@ -69,8 +69,13 @@ No account, no server, no ads: your money data never leaves your phone.
   KharchaBook, or import many bills from the gallery into a drafts inbox
 - 🇮🇳 **Hindi bills** — Devanagari OCR second pass (Gujarati script is not
   supported by on-device ML Kit; amounts/dates still read)
-- 🎨 **48 app themes** — colour palette presets with preview swatches in
-  Settings, light + dark variants, applied app-wide and remembered
+- 🎨 **20 real app themes** — 10 design families x 2 colours (Dark
+  Premium, Neon, Paper Notebook, Clean White, Colorful, Ocean, Sunset,
+  Forest, Royal, Minimal Grey); card/button/app-bar/density/background
+  all change, mini-mock preview in Settings, applied app-wide
+- 🔤 **20 text designs (fonts)** — separate picker with English + Hindi +
+  Gujarati preview; 16 fonts carry Hindi/Gujarati glyphs, the rest fall
+  back to system Noto Sans so no script ever breaks
 - 👆 **Fingerprint unlock** — on the PIN screen, with enrolment checks and
   a clear reason shown if it cannot run (never fails silently)
 

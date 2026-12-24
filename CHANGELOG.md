@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.2.0] - 2026-12-24
+### Changed — 20 real themes instead of 48 colour-only presets
+- The 48 presets only changed hue, so every theme looked the same.
+  Now 20 real themes: 10 design families x 2 colour variants
+  (Clean White, Dark Premium, Neon, Paper Notebook, Colorful, Ocean,
+  Sunset, Forest, Royal, Minimal Grey)
+- Families differ in card radius/elevation/border, button shape,
+  app-bar style, input style, density and background; Dark Premium
+  and Neon stay dark in both modes; the rest have light + dark
+- Theme picker shows a mini app mock (app bar, balance card, button)
+  per theme; old colour-preset choices migrate to the nearest theme
+### Added — 20 text designs (fonts), separate picker
+- Settings -> Text design: 20 fonts previewed in English + Hindi +
+  Gujarati, applied app-wide and remembered (also in backup)
+- 11 fonts carry Devanagari and 5 carry Gujarati glyphs themselves;
+  every font falls back to system Noto Sans Devanagari/Gujarati, so
+  Hindi/Gujarati text always renders correctly
+- Fonts load via google_fonts (downloaded once when online, then
+  cached for offline use; system font until then)
+
 ## [2.1.2] - 2026-12-24
 ### Fixed — partial bank SMS was a dead end in Paste SMS
 - Pasting only the tail of a bank SMS (payee UPI id + Ref + AvlBal,
