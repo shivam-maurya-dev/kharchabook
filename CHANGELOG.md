@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.2] - 2026-12-24
+### Fixed — partial bank SMS was a dead end in Paste SMS
+- Pasting only the tail of a bank SMS (payee UPI id + Ref + AvlBal,
+  amount/debited line missing) showed an error and saved nothing
+- Now the payee, reference and date are read from the partial text and
+  the same dialog offers typing the amount + Expense/Income choice;
+  the draft saves with the parsed payee/ref/date (ref also dedupes)
+- Hint now says it plainly in Hindi + English: "poora SMS shuru se
+  paste karo" / paste the full SMS from the start
+- The AvlBal balance is still never taken as the transaction amount
+- Full bank SMS in abbreviated form now parses too:
+  "Rs.250.00 Dr. from A/C ... and Cr. to <upi-id>. Ref:... .
+  AvlBal:Rs...(yyyy:MM:dd HH:mm:ss) ...-BOB" (and the Cr./Dr. credit
+  variant) — amount, direction, payee from the UPI id, reference and
+  date are read; the draft dedupes by reference
+
 ## [2.1.1] - 2026-12-24
 ### Added — every bill amount/date as tappable chips + label learning
 - Bills differ per shop/customer, so the review screen now shows ALL
