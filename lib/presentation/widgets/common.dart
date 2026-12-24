@@ -68,7 +68,7 @@ class TxnTile extends StatelessWidget {
             color: isIncome
                 ? Colors.green
                 : isTransfer
-                    ? Colors.blueGrey
+                    ? Theme.of(context).colorScheme.outline
                     : Colors.red,
           ),
         ),
