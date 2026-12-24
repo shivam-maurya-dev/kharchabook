@@ -37,6 +37,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late String _attachment = widget.existing?.attachmentPath ?? '';
   ParsedBill? _scanned; // last OCR result (confidence + duplicate keys)
   bool _saving = false;
+  bool _scanning = false;
+  bool _scanConfirmed = false; // duplicate/failed warning accepted on save
+  String _scanWarning = ''; // e.g. received screenshot on Expense tab
+  int _payeeFieldVersion = 0; // recreates payee field so scans show
 
   @override
   void dispose() {
@@ -107,6 +111,81 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         content: Text(learned.kind == BillKind.upi
             ? '${learned.app} screenshot read: amount, payee and date filled'
             : 'Bill read: amount, shop and date filled')));
+  }
+
+  /// Scanner button (every tab): ML Kit document scanner straightens
+  /// and cleans the bill photo first, then OCR auto-fills THIS tab's
+  /// form. The user can edit every field afterwards; nothing saves
+  /// until they tap Save. Falls back to the plain camera when the
+  /// scanner is unavailable.
+  Future<void> _scanBill() async {
+    if (_scanning) return;
+    setState(() => _scanning = true);
+    try {
+      String? path;
+      try {
+        path = await OcrService.scanDocumentImage();
+      } catch (_) {
+        final picked = await ImagePicker().pickImage(
+            source: ImageSource.camera, maxWidth: 2000, imageQuality: 85);
+        path = picked?.path;
+      }
+      if (path == null) return; // user backed out of the scanner
+      final dest = await OcrService.copyToAttachments(path);
+      if (mounted) setState(() => _attachment = dest);
+      final parsed = await OcrService.scanImage(dest);
+      if (!mounted) return;
+      if (parsed == null || parsed.rawText.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Scan attached, but no text could be read. Fill the form manually.')));
+        return;
+      }
+      _applyScan(widget.state.learnedBill(parsed));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not scan: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  /// Write a scan into the current tab's fields. Scanning is an
+  /// explicit action, so read values replace what is in the form;
+  /// fields the scan could not read are left untouched.
+  void _applyScan(ParsedBill learned) {
+    final fill = FeatureLogic.scanAutofill(
+      learned,
+      tab: _type.name,
+      categoryGuess: widget.state.categoryForBill(learned).category,
+      categories: _categories,
+      wallets: widget.state.wallets.map((w) => w.name).toList(),
+      fromWallet: _wallet,
+    );
+    setState(() {
+      _scanned = learned;
+      _scanConfirmed = false;
+      _scanWarning = fill.warning;
+      if (fill.date != null) _date = fill.date!;
+      if (fill.category != null) _category = fill.category!;
+      if (fill.toWallet != null) _toWallet = fill.toWallet!;
+      if (const ['Cash', 'UPI', 'Card', 'Bank'].contains(fill.paymentMode)) {
+        _mode = fill.paymentMode;
+      }
+    });
+    if (fill.amount != null) {
+      _amount.text = fill.amount!.toStringAsFixed(2);
+    }
+    if (fill.payee.isNotEmpty) {
+      _payee.text = fill.payee;
+      setState(() => _payeeFieldVersion++);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(fill.warning.isNotEmpty
+            ? 'Scan done — form filled. ${fill.warning}'
+            : 'Scan done — form filled. Check and edit anything.')));
   }
 
   void _calculator() {
@@ -188,6 +267,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('From and To wallet must be different')));
       return;
+    }
+    // A scan fills the form directly (no separate review screen), so
+    // the duplicate / failed-payment check happens here, once.
+    if (_scanned != null && !_scanConfirmed) {
+      final amount = FeatureLogic.evalExpression(_amount.text.trim()) ??
+          double.tryParse(_amount.text.trim());
+      final dup = amount == null
+          ? null
+          : widget.state.duplicateForBill(
+              _scanned!.copyWith(
+                  amount: amount, merchant: _payee.text.trim(), date: _date),
+              excludeId: widget.existing?.id);
+      final failed = _scanned!.status == PaymentStatus.failed;
+      if (dup != null || failed) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(failed
+                ? 'Payment had failed'
+                : dup!.hard
+                    ? 'Already logged?'
+                    : 'Possible duplicate'),
+            content: Text([
+              if (failed)
+                'This screenshot shows a failed payment. Save it anyway?',
+              if (dup != null) '${dup.reason}\n\nSave this entry anyway?',
+            ].join('\n\n')),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  child: const Text('Cancel')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('Save anyway')),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) return;
+        _scanConfirmed = true;
+      }
     }
     setState(() => _saving = true);
     try {
@@ -272,11 +391,37 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             selected: {_type},
             onSelectionChanged: (s) => setState(() => _type = s.first),
           ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: _scanning ? null : _scanBill,
+            icon: _scanning
+                ? const SizedBox(
+                    width: 18, height: 18, child: CircularProgressIndicator())
+                : const Icon(Icons.document_scanner_outlined),
+            label: Text(_scanning
+                ? 'Scanning...'
+                : switch (_type) {
+                    TxnType.expense => 'Scan bill / UPI screenshot',
+                    TxnType.income => 'Scan receipt / UPI screenshot',
+                    TxnType.transfer => 'Scan transfer proof',
+                  }),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Scan karke form khud bhar jayega — phir kuch bhi badal sakte ho.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
           const SizedBox(height: 16),
           TextFormField(
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: Validators.amount,
+            onChanged: (_) {
+              if (_scanned != null) setState(() {});
+            },
             decoration: InputDecoration(
               labelText: '${widget.state.t('amount')} (${widget.state.currency.symbol}) — calculator: 120+80',
               border: const OutlineInputBorder(),
@@ -284,6 +429,36 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   icon: const Icon(Icons.calculate), onPressed: _calculator),
             ),
           ),
+          if (_scanned != null && _scanned!.amountCandidates.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Amounts read from the scan — tap the correct one:',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+            const SizedBox(height: 8),
+            // One horizontal scrolling row (best amount first) — many
+            // amounts never push the form down or need page scrolling.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final c in _scanned!.amountCandidates) ...[
+                  ChoiceChip(
+                    label: Text(
+                        '${widget.state.currency.symbol}${c.value.toStringAsFixed(2)}'
+                        '${c.label.isEmpty ? '' : ' • ${c.label}'}'),
+                    selected: (double.tryParse(
+                                _amount.text.trim().replaceAll(',', '')) ??
+                            -1) ==
+                        c.value,
+                    onSelected: (_) => setState(
+                        () => _amount.text = c.value.toStringAsFixed(2)),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ]),
+            ),
+          ],
           if ((widget.state.features['templates'] ?? []).isNotEmpty) ...[
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
@@ -364,6 +539,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             onTap: _pickDate,
           ),
           Autocomplete<String>(
+            key: ValueKey('payee-$_payeeFieldVersion'),
             optionsBuilder: (v) => widget.state.knownPayees
                 .where((e) => e.toLowerCase().contains(v.text.toLowerCase())),
             onSelected: (v) => _payee.text = v,
@@ -439,6 +615,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   if (_scanned!.utr.isNotEmpty) 'UTR ${_scanned!.utr}',
                   if (_scanned!.gstin.isNotEmpty)
                     'GSTIN ${_scanned!.gstin}',
+                  if (_scanWarning.isNotEmpty) _scanWarning,
                   ..._scanned!.warnings,
                 ].join('\n')),
               ),

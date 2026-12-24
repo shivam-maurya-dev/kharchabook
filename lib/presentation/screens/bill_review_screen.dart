@@ -299,25 +299,31 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
                 ? 'Amount picked from "${_bill.appliedAmountLabel}" — '
                     'learned from your last bill of this merchant. '
                     'Tap another amount if it is wrong.'
-                : 'All amounts read from this bill — tap the correct one. '
+                : 'Amounts read from this bill — tap the correct one. '
                     'KharchaBook will remember its label for this merchant.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (var i = 0; i < _bill.amountCandidates.length; i++)
-              ChoiceChip(
-                label: Text(
-                    '${widget.state.currency.symbol}${_bill.amountCandidates[i].value.toStringAsFixed(2)}'
-                    ' • ${_bill.amountCandidates[i].label}'),
-                selected: _isPicked(i, _bill.amountCandidates[i]),
-                onSelected: (_) => setState(() {
-                  _pickedAmountIndex = i;
-                  _amount.text =
-                      _bill.amountCandidates[i].value.toStringAsFixed(2);
-                }),
-              ),
-          ]),
+          // One horizontal scrolling row (best amount first).
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (var i = 0; i < _bill.amountCandidates.length; i++) ...[
+                ChoiceChip(
+                  label: Text(
+                      '${widget.state.currency.symbol}${_bill.amountCandidates[i].value.toStringAsFixed(2)}'
+                      ' • ${_bill.amountCandidates[i].label}'),
+                  selected: _isPicked(i, _bill.amountCandidates[i]),
+                  onSelected: (_) => setState(() {
+                    _pickedAmountIndex = i;
+                    _amount.text =
+                        _bill.amountCandidates[i].value.toStringAsFixed(2);
+                  }),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ]),
+          ),
         ],
         const SizedBox(height: 16),
         Row(children: [
