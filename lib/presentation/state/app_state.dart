@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
+import '../../core/app_theme.dart';
 import '../../core/calculations.dart';
 import '../../core/currency.dart';
 import '../../core/bill_parser.dart';
@@ -18,6 +19,8 @@ class AppState extends ChangeNotifier {
   bool loading = true;
   String? error;
   bool darkMode = false;
+  String themePresetId = AppTheme.presets.first.id;
+  ThemePreset get themePreset => AppTheme.presetById(themePresetId);
   AppCurrency currency = currencies.first;
   String language = 'en';
   List<Txn> txns = [];
@@ -74,6 +77,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       darkMode = await SettingsService.darkMode();
+      themePresetId = await SettingsService.themePresetId();
       currency = currencyByCode(await SettingsService.currencyCode());
       language = await SettingsService.languageCode();
       hideBalances = await SettingsService.hideBalances();
@@ -178,6 +182,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setThemePreset(String id) async {
+    themePresetId = AppTheme.presetById(id).id;
+    await SettingsService.setThemePresetId(themePresetId);
+    notifyListeners();
+  }
+
   Future<void> setCurrency(String code) async {
     currency = currencyByCode(code);
     await SettingsService.setCurrencyCode(code);
@@ -225,9 +235,12 @@ class AppState extends ChangeNotifier {
     await SettingsService.setBudgetRollover(v);
     notifyListeners();
   }
-  Future<void> addFeatureRow(String table, Map<String, Object?> row) async {
-    await _db.insertRow(table, row);
+  /// Returns false when the row was ignored as a duplicate
+  /// (unique-key conflict), so callers can tell the user.
+  Future<bool> addFeatureRow(String table, Map<String, Object?> row) async {
+    final id = await _db.insertRow(table, row);
     await refresh();
+    return id > 0;
   }
   Future<void> updateFeatureRow(String table, Map<String, Object?> row) async {
     await _db.updateRow(table, row);
@@ -375,6 +388,15 @@ class AppState extends ChangeNotifier {
     return (category: BillParser.seedCategory(bill), learned: false);
   }
 
+  /// Apply this merchant's learned amount label (e.g. "net payable"):
+  /// the amount next to that label becomes the pre-selected amount.
+  ParsedBill learnedBill(ParsedBill bill) {
+    final rule = BillParser.matchRule(bill, merchantRules);
+    if (rule == null || rule.preferredAmountLabel.isEmpty) return bill;
+    return BillParser.applyPreferredAmountLabel(
+        bill, rule.preferredAmountLabel);
+  }
+
   DuplicateHit? duplicateForBill(ParsedBill bill, {int? excludeId}) =>
       BillParser.duplicate(
           bill,
@@ -390,12 +412,15 @@ class AppState extends ChangeNotifier {
 
   /// Remember merchant -> category under every available key so the next
   /// bill from this shop / UPI id auto-categorises (Zoho/Dext model).
+  /// [preferredAmountLabel] is the amount label the user picked/confirmed
+  /// on the review screen; empty keeps any previously learned label.
   Future<void> learnMerchant({
     required String merchant,
     required String category,
     String vpa = '',
     String gstin = '',
     String paymentMode = '',
+    String preferredAmountLabel = '',
   }) async {
     if (category.isEmpty) return;
     final keys = <(String, String)>[
@@ -415,6 +440,11 @@ class AppState extends ChangeNotifier {
         displayName: merchant,
         category: category,
         paymentMode: paymentMode,
+        preferredAmountLabel: preferredAmountLabel.isNotEmpty
+            ? BillParser.normalizeAmountLabel(preferredAmountLabel)
+            : (existing.isEmpty
+                ? ''
+                : existing.first.preferredAmountLabel),
         hitCount: existing.isEmpty ? 1 : existing.first.hitCount + 1,
       ).toMap();
       if (existing.isEmpty) {
