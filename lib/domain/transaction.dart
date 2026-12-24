@@ -16,6 +16,11 @@ class Txn {
   final int? recurringParentId;
   final String payee;
   final String tags; // comma separated
+  final String utr; // UPI reference from screenshot OCR (duplicate key)
+  final String vpa; // UPI id from screenshot OCR (learning key)
+  final String gstin; // shop GSTIN from bill OCR (learning key)
+  final String source; // manual | upi_screenshot | receipt | paste
+  final String imageHash; // sha256 of attached bill photo
 
   const Txn({
     this.id,
@@ -33,6 +38,11 @@ class Txn {
     this.recurringParentId,
     this.payee = '',
     this.tags = '',
+    this.utr = '',
+    this.vpa = '',
+    this.gstin = '',
+    this.source = 'manual',
+    this.imageHash = '',
   });
 
   Map<String, Object?> toMap() => {
@@ -51,6 +61,11 @@ class Txn {
         'recurringParentId': recurringParentId,
         'payee': payee,
         'tags': tags,
+        'utr': utr,
+        'vpa': vpa,
+        'gstin': gstin,
+        'source': source,
+        'imageHash': imageHash,
       };
 
   factory Txn.fromMap(Map<String, Object?> m) => Txn(
@@ -69,6 +84,11 @@ class Txn {
         recurringParentId: m['recurringParentId'] as int?,
         payee: (m['payee'] ?? '') as String,
         tags: (m['tags'] ?? '') as String,
+        utr: (m['utr'] ?? '') as String,
+        vpa: (m['vpa'] ?? '') as String,
+        gstin: (m['gstin'] ?? '') as String,
+        source: (m['source'] ?? 'manual') as String,
+        imageHash: (m['imageHash'] ?? '') as String,
       );
 
   Map<String, Object?> toJson() => toMap();
@@ -90,6 +110,11 @@ class Txn {
     int? recurringParentId,
     String? payee,
     String? tags,
+    String? utr,
+    String? vpa,
+    String? gstin,
+    String? source,
+    String? imageHash,
   }) =>
       Txn(
         id: id ?? this.id,
@@ -107,6 +132,11 @@ class Txn {
         recurringParentId: recurringParentId ?? this.recurringParentId,
         payee: payee ?? this.payee,
         tags: tags ?? this.tags,
+        utr: utr ?? this.utr,
+        vpa: vpa ?? this.vpa,
+        gstin: gstin ?? this.gstin,
+        source: source ?? this.source,
+        imageHash: imageHash ?? this.imageHash,
       );
 
   /// Next occurrence strictly after [from] for this recurrence rule.
