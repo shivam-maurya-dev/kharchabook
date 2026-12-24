@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -13,6 +14,34 @@ import 'db_helper.dart';
 /// concurrent (ML Kit guidance). Every step is guarded: OCR failure
 /// must never crash or block manual entry.
 class OcrService {
+  /// ML Kit document scanner (Android): edge detection, auto-crop,
+  /// straighten and shadow removal before OCR, plus gallery import so a
+  /// UPI screenshot can be picked here too. Returns the scanned image
+  /// path, or null when the user backed out. Throws when the scanner is
+  /// unavailable (non-Android, no Play services) so the caller can fall
+  /// back to the plain camera — scanning must never be a dead end.
+  static Future<String?> scanDocumentImage() async {
+    if (!Platform.isAndroid) {
+      throw UnsupportedError('Document scanner is Android-only');
+    }
+    final scanner = DocumentScanner(
+      options: DocumentScannerOptions(
+        documentFormats: const {DocumentFormat.jpeg},
+        mode: ScannerMode.full,
+        pageLimit: 1,
+        isGalleryImport: true,
+      ),
+    );
+    try {
+      final result = await scanner.scanDocument();
+      final images = result.images;
+      if (images == null || images.isEmpty) return null;
+      return images.first;
+    } finally {
+      scanner.close();
+    }
+  }
+
   static Future<String> copyToAttachments(String sourcePath) async {
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory(p.join(dir.path, 'attachments'));
@@ -185,8 +214,9 @@ class OcrService {
     );
   }
 
-  /// Save a scanned/shared image into the drafts inbox (never lose a scan
-  /// because the user backed out). Returns false if it was a duplicate.
+  /// Hold a shared screenshot that arrived while the app was PIN-locked
+  /// (or onboarding was not done), so it can be reviewed after unlock
+  /// instead of being lost. Returns false if it was a duplicate.
   static Future<bool> saveScanDraft(String imagePath, ParsedBill parsed,
       {String source = 'gallery'}) async {
     final dedupe = parsed.utr.isNotEmpty
