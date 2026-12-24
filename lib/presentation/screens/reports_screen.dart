@@ -5,11 +5,13 @@ import '../../core/calculations.dart';
 import '../../data/export_service.dart';
 import '../../domain/category.dart';
 import '../state/app_state.dart';
+import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 
 class ReportsScreen extends StatefulWidget {
   final AppState state;
-  const ReportsScreen({super.key, required this.state});
+  final VoidCallback? onMenu;
+  const ReportsScreen({super.key, required this.state, this.onMenu});
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
@@ -44,6 +46,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final maxMonthly = monthly.fold(0.0, (m, v) => v > m ? v : m);
     return Scaffold(
       appBar: AppBar(
+        leading: MenuButton(onPressed: widget.onMenu),
         title: Text(state.t('reports')),
         actions: [
           IconButton(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
+import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 import 'add_transaction_screen.dart';
 
@@ -8,7 +9,8 @@ enum SortBy { newest, oldest, amountHigh, amountLow }
 
 class HistoryScreen extends StatefulWidget {
   final AppState state;
-  const HistoryScreen({super.key, required this.state});
+  final VoidCallback? onMenu;
+  const HistoryScreen({super.key, required this.state, this.onMenu});
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
@@ -52,7 +54,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
         widget.state.txns.map((t) => t.category).toSet().toList()..sort();
     final list = _filtered;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.state.t('history'))),
+      appBar: AppBar(
+          leading: MenuButton(onPressed: widget.onMenu),
+          title: Text(widget.state.t('history'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(16),

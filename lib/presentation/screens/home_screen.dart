@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/calculations.dart';
 import '../state/app_state.dart';
+import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final AppState state;
   final VoidCallback onSeeAll;
-  const HomeScreen({super.key, required this.state, required this.onSeeAll});
+  final VoidCallback? onMenu;
+  const HomeScreen(
+      {super.key, required this.state, required this.onSeeAll, this.onMenu});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +21,9 @@ class HomeScreen extends StatelessWidget {
         b.month == state.now.month &&
         b.year == state.now.year);
     return Scaffold(
-      appBar: AppBar(title: const Text('KharchaBook')),
+      appBar: AppBar(
+          leading: MenuButton(onPressed: onMenu),
+          title: const Text('KharchaBook')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
