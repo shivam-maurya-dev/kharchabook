@@ -58,13 +58,21 @@ No account, no server, no ads: your money data never leaves your phone.
 - 🧾 **Smart bill reading** — shop name, grand total (subtotal/tax/cash
   traps handled), GSTIN, invoice number, lakh-format amounts
 - ✅ **Review screen** — every field colour-coded by confidence, duplicate
-  warnings (same UTR / same photo / same amount+day), one-tap correction
+  warnings (same UTR / same photo / same amount+day), one-tap correction.
+  ALL amounts and dates read from the bill appear as labelled chips
+  ("₹975.60 • Amount Payable by Due Date") — tap the correct one
 - 🧠 **Learns your shops** — category is remembered by UPI id, GSTIN or
-  shop name, so repeat bills categorise themselves
+  shop name, so repeat bills categorise themselves; the amount label you
+  pick (e.g. "net payable" on a light bill) is also remembered per
+  merchant, so the next bill pre-selects the right amount
 - 📥 **Share & batch import** — share screenshots from payment apps into
   KharchaBook, or import many bills from the gallery into a drafts inbox
 - 🇮🇳 **Hindi bills** — Devanagari OCR second pass (Gujarati script is not
   supported by on-device ML Kit; amounts/dates still read)
+- 🎨 **48 app themes** — colour palette presets with preview swatches in
+  Settings, light + dark variants, applied app-wide and remembered
+- 👆 **Fingerprint unlock** — on the PIN screen, with enrolment checks and
+  a clear reason shown if it cannot run (never fails silently)
 
 ## Tech Stack
 

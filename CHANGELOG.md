@@ -1,5 +1,97 @@
 # Changelog
 
+## [2.1.1] - 2026-12-24
+### Added — every bill amount/date as tappable chips + label learning
+- Bills differ per shop/customer, so the review screen now shows ALL
+  amounts read from the bill as tappable chips with their label/context
+  ("₹975.60 • Amount Payable by Due Date", "₹340.00 • Arrears", ...);
+  one tap sets the amount. Utility-bill traps (arrears, after-due-date
+  amount, charges) stay visible as chips but are never pre-selected
+- Same for dates: bill date vs due date (even a future due date) shown
+  as labelled chips; the bill/transaction date is pre-selected
+- Label learning: the label of the amount you pick/confirm is remembered
+  per merchant (UPI id > GSTIN > shop name, DB schema v6), so the next
+  bill from the same merchant pre-selects the amount next to that label
+  (e.g. "net payable" on a light bill)
+- Amount/date candidates survive scan-draft save/restore and the Hindi
+  OCR second pass (union of both passes); backup v6
+- Parser tests: candidate labels/context, date candidates, learned-label
+  re-pick, JSON round-trip with candidates
+
+### Fixed — fingerprint unlock never showed / failed silently
+- Root causes: biometric could be switched on with no PIN set (the prompt
+  only exists on the PIN screen) and with no fingerprint enrolled;
+  availability check used isDeviceSupported() (device credential, not
+  fingerprint); authenticate used biometricOnly: false (diverts to device
+  PIN/password, fails with no device lock); the prompt was fired from
+  initState before the activity resumed; every error was swallowed
+- Now: enabling biometric in Settings verifies PIN + enrolment and runs
+  a real prompt before switching on; unlock checks enrolment first,
+  uses biometricOnly: true (app PIN is the fallback), fires after first
+  frame, guards against double prompts, and shows the failure reason on
+  the PIN screen instead of failing silently
+- Android patch verifies MainActivity is FlutterFragmentActivity (Kotlin
+  and Java), adds fingerprint uses-feature, and forces compileSdk 37
+  (ML Kit / image_picker requirement)
+
+### Fixed — paste-SMS draft save appeared to do nothing
+- Root causes: parse failure and duplicate drafts returned silently
+  (no message, dialog closed, tapping again showed the same clipboard
+  text); the parser also missed common SMS formats without a currency
+  prefix ("debited by 500.00", "You paid 500 to Ramesh"), picked the
+  balance amount, and read "payment received" as a debit
+- Now: paste dialog is multiline, stays open with the reason on failure,
+  and success/duplicate show a SnackBar; parser handles bare amounts,
+  ignores balance amounts, and gets debit/credit direction right;
+  approve/delete also confirm and refresh
+
+### Fixed — real bill formats (Paytm receipt, cash memo, DGVCL bill)
+- Paytm receipt ("Paid Successfully / ₹75 / To: DMART / UPI Ref No /
+  04:56 PM, 22 Dec 2026"): app detected, time-first date parsed
+- Handwritten cash memo: qty numbers are not amount candidates, fuzzy
+  Total label (Tota1), OCR-confusable handwritten numbers (12OO),
+  Total-heading proximity boost for the amount written underneath
+- Electricity bill: Gujarati + transliterated payable labels
+  (ચૂકવવાપાત્ર / chukavvapatra) outrank total bill amount; subsidy/
+  charges/arrears are traps; payable = total - subsidy exact-difference
+  arithmetic pre-selects the payable amount even when Gujarati labels
+  cannot be read by on-device OCR
+- Rotation retry: when OCR text is weak/garbled (upside-down or sideways
+  photo), the image is rotated 180/90/270 degrees and re-OCR'd, keeping
+  the best-parsing orientation
+
+### Added — Indian bill-format corpus (label ladder + traps)
+- Researched ~90 Indian bill/receipt issuer variants (electricity,
+  gas, telecom, DMart/quick-commerce, UPI, credit card, insurance,
+  IRCTC, hospital, school, society, Amazon/Flipkart, petrol, LPG...)
+  and encoded the label system into the parser
+- Amount ladder: Tier-1 payable/paid labels (total amount payable,
+  amount to pay, grand total, total fare, final price, sale amount,
+  कुल राशि / kul rashi, ચૂકવવાપાત્ર / chukavvapatra...) > Tier-2 bill
+  totals > plain Total > Tier-3 components (subtotal, current charges,
+  base/ticket fare)
+- Decoys checked first and never pre-selected: minimum amount due,
+  sum assured, security deposit, credit limit, outstanding, MRP,
+  savings, after-due amount, arrears, previous balance/payment,
+  advance paid, payment received, discount/concession/subsidy,
+  late fee, next due, round off, rate/volume
+- Amazon TOTAL row (tax first, payable last), billing-history section
+  exclusion, Sold By merchant (seller, not marketplace)
+- Date ladder: payment/transaction > receipt/booking/order >
+  bill/invoice/statement > period > due/event/expiry/next-due;
+  DD-MMM-YY format (07-FEB-25) added
+
+### Added — 48 app themes
+- 48 colour palette presets (seed colours), each generating light + dark
+  Material 3 schemes via colorSchemeSeed, applied app-wide
+- Theme picker in Settings with preview swatches (primary/secondary/
+  tertiary + preview bar), tap to apply instantly, choice persisted and
+  included in backup/restore
+- Hardcoded-colour audit: theme-clashing colours (saved balance, budget
+  progress, transfer amount, error surfaces) now use
+  Theme.of(context).colorScheme; semantic income-green / expense-red /
+  warning-amber and per-category identity colours are kept
+
 ## [2.1.0] - 2026-12-24
 ### Added — attach-bill industry upgrade
 - UPI screenshot parser (Google Pay / PhonePe / Paytm / BHIM): status
