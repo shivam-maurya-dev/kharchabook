@@ -705,7 +705,7 @@ class BillParser {
       }
       if (vals.isEmpty) continue;
       final v = vals.last; // amount column is rightmost
-      final isTax = taxLabel.hasMatch(line) &&
+      final isTax = taxLabel.hasMatch(line) && !line.toLowerCase().contains('tax invoice') &&
           !strongTotal.hasMatch(line) &&
           !plainTotal.hasMatch(line.replaceAll(taxLabel, ''));
       if (subLabel.hasMatch(line)) subtotal ??= v;
