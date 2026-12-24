@@ -1,90 +1,404 @@
 import 'package:flutter/material.dart';
+import 'app_fonts.dart';
 
-/// One colour palette preset. The seed colour drives the whole
-/// Material 3 colour scheme (light and dark variants are generated
-/// from the same seed), so every preset works in both modes.
+/// One real theme: a design family (shape, elevation, app bar, density,
+/// background character) in one of its two colour variants.
+///
+/// v2.2.0 replaced the 48 colour-only presets (every one looked the
+/// same, only the hue changed) with 20 real themes: 10 design families
+/// x 2 colour variants. Families differ in card radius/elevation/border,
+/// button shape, app-bar style, density and background, so switching
+/// theme visibly changes the whole app, not just its colour.
 class ThemePreset {
   final String id;
-  final String name;
+  final String family;
+  final String variant;
   final Color seed;
-  const ThemePreset(this.id, this.name, this.seed);
+
+  /// Card corner radius for this family.
+  final double cardRadius;
+
+  /// Card elevation (0 = flat).
+  final double cardElevation;
+
+  /// Card border width (0 = no border).
+  final double cardBorderWidth;
+
+  /// Button corner radius (999 = pill).
+  final double buttonRadius;
+
+  /// Input field corner radius.
+  final double inputRadius;
+
+  /// App bar painted in the primary colour (vs flat surface colour).
+  final bool coloredAppBar;
+
+  /// Input fields filled with a tint (vs outline only).
+  final bool filledInputs;
+
+  /// Layout density of the family.
+  final VisualDensity density;
+
+  /// Dark Premium / Neon are dark by design in both light and dark mode.
+  final bool forceDark;
+
+  /// Scaffold background override (light mode / dark mode). Null keeps
+  /// the Material 3 surface colour from the seed.
+  final Color? lightBackground;
+  final Color? darkBackground;
+
+  /// Card colour override (light / dark). Null keeps scheme default.
+  final Color? lightCard;
+  final Color? darkCard;
+
+  const ThemePreset({
+    required this.id,
+    required this.family,
+    required this.variant,
+    required this.seed,
+    this.cardRadius = 16,
+    this.cardElevation = 0,
+    this.cardBorderWidth = 0,
+    this.buttonRadius = 12,
+    this.inputRadius = 12,
+    this.coloredAppBar = false,
+    this.filledInputs = false,
+    this.density = VisualDensity.standard,
+    this.forceDark = false,
+    this.lightBackground,
+    this.darkBackground,
+    this.lightCard,
+    this.darkCard,
+  });
+
+  String get name => '$family $variant';
 }
 
 class AppTheme {
   static const seed = Color(0xFF0F766E); // Kharcha Teal, the original
 
-  /// 48 palette presets. First entry is the default/original theme.
+  /// 20 real themes: 10 design families x 2 colour variants.
+  /// First entry is the default (keeps the old 'kharcha_teal' id so
+  /// existing installs keep a familiar look).
   static const presets = <ThemePreset>[
-    ThemePreset('kharcha_teal', 'Kharcha Teal', Color(0xFF0F766E)),
-    ThemePreset('emerald', 'Emerald', Color(0xFF059669)),
-    ThemePreset('forest', 'Forest', Color(0xFF166534)),
-    ThemePreset('mint', 'Mint', Color(0xFF10B981)),
-    ThemePreset('jade', 'Jade', Color(0xFF0D9488)),
-    ThemePreset('turquoise', 'Turquoise', Color(0xFF06B6D4)),
-    ThemePreset('aqua', 'Aqua', Color(0xFF0891B2)),
-    ThemePreset('peacock', 'Peacock', Color(0xFF0E7490)),
-    ThemePreset('ocean', 'Ocean', Color(0xFF0369A1)),
-    ThemePreset('sky', 'Sky', Color(0xFF0284C7)),
-    ThemePreset('royal_blue', 'Royal Blue', Color(0xFF2563EB)),
-    ThemePreset('navy', 'Navy', Color(0xFF1E40AF)),
-    ThemePreset('denim', 'Denim', Color(0xFF3B5BDB)),
-    ThemePreset('indigo', 'Indigo', Color(0xFF4F46E5)),
-    ThemePreset('violet', 'Violet', Color(0xFF7C3AED)),
-    ThemePreset('purple', 'Purple', Color(0xFF9333EA)),
-    ThemePreset('orchid', 'Orchid', Color(0xFFA855F7)),
-    ThemePreset('lavender', 'Lavender', Color(0xFF8B7CF6)),
-    ThemePreset('plum', 'Plum', Color(0xFF86198F)),
-    ThemePreset('fuchsia', 'Fuchsia', Color(0xFFC026D3)),
-    ThemePreset('magenta', 'Magenta', Color(0xFFDB2777)),
-    ThemePreset('rose', 'Rose', Color(0xFFE11D48)),
-    ThemePreset('ruby', 'Ruby', Color(0xFFBE123C)),
-    ThemePreset('crimson', 'Crimson', Color(0xFFDC2626)),
-    ThemePreset('wine', 'Wine', Color(0xFF9F1239)),
-    ThemePreset('berry', 'Berry', Color(0xFF9D174D)),
-    ThemePreset('coral', 'Coral', Color(0xFFF43F5E)),
-    ThemePreset('peach', 'Peach', Color(0xFFF97316)),
-    ThemePreset('sunset', 'Sunset Orange', Color(0xFFEA580C)),
-    ThemePreset('terracotta', 'Terracotta', Color(0xFFC2410C)),
-    ThemePreset('saffron', 'Saffron', Color(0xFFF59E0B)),
-    ThemePreset('marigold', 'Marigold', Color(0xFFFB923C)),
-    ThemePreset('amber', 'Amber', Color(0xFFD97706)),
-    ThemePreset('golden', 'Golden', Color(0xFFCA8A04)),
-    ThemePreset('mustard', 'Mustard', Color(0xFFA16207)),
-    ThemePreset('lime', 'Lime', Color(0xFF65A30D)),
-    ThemePreset('leaf', 'Leaf', Color(0xFF16A34A)),
-    ThemePreset('moss', 'Moss', Color(0xFF4D7C0F)),
-    ThemePreset('olive', 'Olive', Color(0xFF6B7F3E)),
-    ThemePreset('coffee', 'Coffee', Color(0xFF92400E)),
-    ThemePreset('chocolate', 'Chocolate', Color(0xFF78350F)),
-    ThemePreset('sand', 'Sand', Color(0xFFB45309)),
-    ThemePreset('stone', 'Stone', Color(0xFF57534E)),
-    ThemePreset('slate', 'Slate', Color(0xFF475569)),
-    ThemePreset('steel', 'Steel', Color(0xFF64748B)),
-    ThemePreset('graphite', 'Graphite', Color(0xFF3F3F46)),
-    ThemePreset('charcoal', 'Charcoal', Color(0xFF27272A)),
-    ThemePreset('cyan_pop', 'Cyan Pop', Color(0xFF00ACC1)),
+    // 1. Clean White — saada safed, bade saaf card, buzurg-friendly.
+    ThemePreset(
+      id: 'kharcha_teal', family: 'Clean White', variant: 'Teal',
+      seed: Color(0xFF0F766E), cardRadius: 14, buttonRadius: 12,
+      inputRadius: 12, density: VisualDensity.comfortable,
+      lightBackground: Color(0xFFFFFFFF), lightCard: Color(0xFFF7FAF9),
+    ),
+    ThemePreset(
+      id: 'clean_blue', family: 'Clean White', variant: 'Blue',
+      seed: Color(0xFF2563EB), cardRadius: 14, buttonRadius: 12,
+      inputRadius: 12, density: VisualDensity.comfortable,
+      lightBackground: Color(0xFFFFFFFF), lightCard: Color(0xFFF6F8FE),
+    ),
+    // 2. Dark Premium — kaala + sunehra/chaandi, hamesha dark.
+    ThemePreset(
+      id: 'premium_gold', family: 'Dark Premium', variant: 'Gold',
+      seed: Color(0xFFC9A227), cardRadius: 18, cardElevation: 2,
+      cardBorderWidth: 1, buttonRadius: 999, inputRadius: 14,
+      forceDark: true,
+      darkBackground: Color(0xFF0B0B0F), darkCard: Color(0xFF17171F),
+    ),
+    ThemePreset(
+      id: 'premium_silver', family: 'Dark Premium', variant: 'Silver',
+      seed: Color(0xFF9AA7B8), cardRadius: 18, cardElevation: 2,
+      cardBorderWidth: 1, buttonRadius: 999, inputRadius: 14,
+      forceDark: true,
+      darkBackground: Color(0xFF0C0E12), darkCard: Color(0xFF181C22),
+    ),
+    // 3. Neon — gehra kaala, chamakte rang, gol pill button, hamesha dark.
+    ThemePreset(
+      id: 'neon_cyan', family: 'Neon', variant: 'Cyan',
+      seed: Color(0xFF00E5FF), cardRadius: 22, cardBorderWidth: 1.5,
+      buttonRadius: 999, inputRadius: 18, filledInputs: true,
+      forceDark: true,
+      darkBackground: Color(0xFF050510), darkCard: Color(0xFF0D0D22),
+    ),
+    ThemePreset(
+      id: 'neon_lime', family: 'Neon', variant: 'Lime',
+      seed: Color(0xFF76FF03), cardRadius: 22, cardBorderWidth: 1.5,
+      buttonRadius: 999, inputRadius: 18, filledInputs: true,
+      forceDark: true,
+      darkBackground: Color(0xFF060A05), darkCard: Color(0xFF101A0C),
+    ),
+    // 4. Paper Notebook — kagaz jaisa cream, chaukor card, border wale.
+    ThemePreset(
+      id: 'paper_cream', family: 'Paper Notebook', variant: 'Cream',
+      seed: Color(0xFF8D6E63), cardRadius: 4, cardBorderWidth: 1,
+      buttonRadius: 4, inputRadius: 4,
+      lightBackground: Color(0xFFFBF6EC), lightCard: Color(0xFFFFFDF7),
+      darkBackground: Color(0xFF201A15), darkCard: Color(0xFF2B231C),
+    ),
+    ThemePreset(
+      id: 'paper_kraft', family: 'Paper Notebook', variant: 'Kraft',
+      seed: Color(0xFFA16207), cardRadius: 4, cardBorderWidth: 1,
+      buttonRadius: 4, inputRadius: 4,
+      lightBackground: Color(0xFFF7EFE0), lightCard: Color(0xFFFCF7EA),
+      darkBackground: Color(0xFF211B10), darkCard: Color(0xFF2C2415),
+    ),
+    // 5. Colorful — bade gol card, uthi hui parchaai, rang-biranga.
+    ThemePreset(
+      id: 'colorful_pink', family: 'Colorful', variant: 'Pink',
+      seed: Color(0xFFDB2777), cardRadius: 26, cardElevation: 3,
+      buttonRadius: 999, inputRadius: 20, filledInputs: true,
+      lightBackground: Color(0xFFFFF5F9),
+    ),
+    ThemePreset(
+      id: 'colorful_violet', family: 'Colorful', variant: 'Violet',
+      seed: Color(0xFF7C3AED), cardRadius: 26, cardElevation: 3,
+      buttonRadius: 999, inputRadius: 20, filledInputs: true,
+      lightBackground: Color(0xFFF7F3FF),
+    ),
+    // 6. Ocean — gehra neela, rangin app bar.
+    ThemePreset(
+      id: 'ocean_deep', family: 'Ocean', variant: 'Deep',
+      seed: Color(0xFF0369A1), cardRadius: 18, cardElevation: 1,
+      buttonRadius: 14, inputRadius: 14, coloredAppBar: true,
+      lightBackground: Color(0xFFF0F7FC),
+      darkBackground: Color(0xFF07141F),
+    ),
+    ThemePreset(
+      id: 'ocean_aqua', family: 'Ocean', variant: 'Aqua',
+      seed: Color(0xFF0891B2), cardRadius: 18, cardElevation: 1,
+      buttonRadius: 14, inputRadius: 14, coloredAppBar: true,
+      lightBackground: Color(0xFFEFFAFB),
+      darkBackground: Color(0xFF06181B),
+    ),
+    // 7. Sunset — narangi/gulabi, rangin app bar, naram gol card.
+    ThemePreset(
+      id: 'sunset_orange', family: 'Sunset', variant: 'Orange',
+      seed: Color(0xFFEA580C), cardRadius: 20, cardElevation: 1,
+      buttonRadius: 16, inputRadius: 16, coloredAppBar: true,
+      lightBackground: Color(0xFFFFF6EF),
+      darkBackground: Color(0xFF1D1008),
+    ),
+    ThemePreset(
+      id: 'sunset_rose', family: 'Sunset', variant: 'Rose',
+      seed: Color(0xFFE11D48), cardRadius: 20, cardElevation: 1,
+      buttonRadius: 16, inputRadius: 16, coloredAppBar: true,
+      lightBackground: Color(0xFFFFF3F5),
+      darkBackground: Color(0xFF1D0A10),
+    ),
+    // 8. Forest — hara, border wale card, shaant.
+    ThemePreset(
+      id: 'forest_green', family: 'Forest', variant: 'Green',
+      seed: Color(0xFF166534), cardRadius: 14, cardBorderWidth: 1,
+      buttonRadius: 10, inputRadius: 10,
+      lightBackground: Color(0xFFF2F7F0), lightCard: Color(0xFFFBFEFA),
+      darkBackground: Color(0xFF0A140C), darkCard: Color(0xFF122016),
+    ),
+    ThemePreset(
+      id: 'forest_moss', family: 'Forest', variant: 'Moss',
+      seed: Color(0xFF4D7C0F), cardRadius: 14, cardBorderWidth: 1,
+      buttonRadius: 10, inputRadius: 10,
+      lightBackground: Color(0xFFF6F8EC), lightCard: Color(0xFFFDFFF6),
+      darkBackground: Color(0xFF101408), darkCard: Color(0xFF1A2010),
+    ),
+    // 9. Royal — shaahi baingani/maroon, rangin app bar, kam gol.
+    ThemePreset(
+      id: 'royal_purple', family: 'Royal', variant: 'Purple',
+      seed: Color(0xFF6D28D9), cardRadius: 8, cardElevation: 2,
+      buttonRadius: 8, inputRadius: 8, coloredAppBar: true,
+      lightBackground: Color(0xFFF6F2FC),
+      darkBackground: Color(0xFF140B24),
+    ),
+    ThemePreset(
+      id: 'royal_maroon', family: 'Royal', variant: 'Maroon',
+      seed: Color(0xFF9F1239), cardRadius: 8, cardElevation: 2,
+      buttonRadius: 8, inputRadius: 8, coloredAppBar: true,
+      lightBackground: Color(0xFFFBF2F4),
+      darkBackground: Color(0xFF200910),
+    ),
+    // 10. Minimal Grey — bilkul saada, compact, bina shor ke.
+    ThemePreset(
+      id: 'minimal_grey', family: 'Minimal Grey', variant: 'Grey',
+      seed: Color(0xFF57534E), cardRadius: 10, cardBorderWidth: 1,
+      buttonRadius: 8, inputRadius: 8, density: VisualDensity.compact,
+      lightBackground: Color(0xFFF5F5F4), lightCard: Color(0xFFFFFFFF),
+      darkBackground: Color(0xFF121212), darkCard: Color(0xFF1C1C1C),
+    ),
+    ThemePreset(
+      id: 'minimal_slate', family: 'Minimal Grey', variant: 'Slate',
+      seed: Color(0xFF475569), cardRadius: 10, cardBorderWidth: 1,
+      buttonRadius: 8, inputRadius: 8, density: VisualDensity.compact,
+      lightBackground: Color(0xFFF3F5F8), lightCard: Color(0xFFFFFFFF),
+      darkBackground: Color(0xFF0F1319), darkCard: Color(0xFF171E28),
+    ),
   ];
 
-  static ThemePreset presetById(String? id) => presets.firstWhere(
-        (p) => p.id == id,
-        orElse: () => presets.first,
-      );
+  /// v2.1.1 colour-only preset ids -> nearest v2.2.0 theme, so an
+  /// existing user's saved choice lands on a similar colour.
+  static const _legacyIds = <String, String>{
+    'emerald': 'forest_green', 'forest': 'forest_green',
+    'mint': 'kharcha_teal', 'jade': 'kharcha_teal',
+    'turquoise': 'ocean_aqua', 'aqua': 'ocean_aqua',
+    'peacock': 'ocean_deep', 'ocean': 'ocean_deep',
+    'sky': 'clean_blue', 'royal_blue': 'clean_blue',
+    'navy': 'ocean_deep', 'denim': 'clean_blue',
+    'indigo': 'royal_purple', 'violet': 'colorful_violet',
+    'purple': 'royal_purple', 'orchid': 'colorful_violet',
+    'lavender': 'colorful_violet', 'plum': 'royal_maroon',
+    'fuchsia': 'colorful_pink', 'magenta': 'colorful_pink',
+    'rose': 'sunset_rose', 'ruby': 'royal_maroon',
+    'crimson': 'sunset_rose', 'wine': 'royal_maroon',
+    'berry': 'royal_maroon', 'coral': 'sunset_rose',
+    'peach': 'sunset_orange', 'sunset': 'sunset_orange',
+    'terracotta': 'sunset_orange', 'saffron': 'paper_kraft',
+    'marigold': 'sunset_orange', 'amber': 'paper_kraft',
+    'golden': 'premium_gold', 'mustard': 'paper_kraft',
+    'lime': 'forest_moss', 'leaf': 'forest_green',
+    'moss': 'forest_moss', 'olive': 'forest_moss',
+    'coffee': 'paper_cream', 'chocolate': 'paper_cream',
+    'sand': 'paper_kraft', 'stone': 'minimal_grey',
+    'slate': 'minimal_slate', 'steel': 'minimal_slate',
+    'graphite': 'minimal_grey', 'charcoal': 'premium_silver',
+    'cyan_pop': 'neon_cyan',
+  };
 
-  static ThemeData _theme(Color seedColor, Brightness brightness) =>
-      ThemeData(
-        useMaterial3: true,
-        brightness: brightness,
-        colorSchemeSeed: seedColor,
-        cardTheme: const CardThemeData(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(16)),
-          ),
+  static ThemePreset presetById(String? id) {
+    final mapped = _legacyIds[id] ?? id;
+    return presets.firstWhere((p) => p.id == mapped,
+        orElse: () => presets.first);
+  }
+
+  static List<String> get families =>
+      presets.map((p) => p.family).toSet().toList();
+
+  static ThemeData _theme(
+      ThemePreset preset, Brightness brightness, FontChoice font) {
+    final effective =
+        preset.forceDark ? Brightness.dark : brightness;
+    var scheme =
+        ColorScheme.fromSeed(seedColor: preset.seed, brightness: effective);
+    final background = effective == Brightness.dark
+        ? preset.darkBackground
+        : preset.lightBackground;
+    final cardColor =
+        effective == Brightness.dark ? preset.darkCard : preset.lightCard;
+    if (background != null) {
+      scheme = scheme.copyWith(surface: background);
+    }
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(preset.cardRadius),
+      side: preset.cardBorderWidth > 0
+          ? BorderSide(
+              color: preset.forceDark
+                  ? scheme.primary.withValues(alpha: 0.45)
+                  : scheme.outlineVariant,
+              width: preset.cardBorderWidth)
+          : BorderSide.none,
+    );
+    final buttonShape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(preset.buttonRadius));
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: effective,
+      colorScheme: scheme,
+      visualDensity: preset.density,
+    );
+    return base.copyWith(
+      scaffoldBackgroundColor: background ?? scheme.surface,
+      cardTheme: CardThemeData(
+        elevation: preset.cardElevation,
+        color: cardColor,
+        shape: cardShape,
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      ),
+      appBarTheme: AppBarTheme(
+        elevation: preset.coloredAppBar ? 0 : 0,
+        backgroundColor:
+            preset.coloredAppBar ? scheme.primary : (background ?? scheme.surface),
+        foregroundColor:
+            preset.coloredAppBar ? scheme.onPrimary : scheme.onSurface,
+        centerTitle: false,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: buttonShape,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
-      );
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          shape: buttonShape,
+          elevation: preset.cardElevation,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: buttonShape,
+          side: BorderSide(
+              color: scheme.primary,
+              width: preset.cardBorderWidth > 0 ? 1.5 : 1),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: buttonShape),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: preset.filledInputs,
+        fillColor: preset.filledInputs
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
+            : null,
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(preset.inputRadius)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.circular(preset.buttonRadius >= 999 ? 999 : preset.inputRadius)),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+                preset.buttonRadius >= 999 ? 999 : preset.cardRadius)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: cardColor ?? scheme.surfaceContainer,
+        indicatorColor: scheme.primaryContainer,
+        indicatorShape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+                preset.buttonRadius >= 999 ? 999 : preset.inputRadius)),
+      ),
+      listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(preset.cardRadius)),
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(preset.cardRadius + 4)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+              top: Radius.circular(preset.cardRadius + 8)),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant,
+        thickness: preset.cardBorderWidth > 0 ? 1 : 0.6,
+      ),
+      textTheme: AppFonts.textTheme(font, base.textTheme),
+      primaryTextTheme: AppFonts.textTheme(font, base.primaryTextTheme),
+    );
+  }
 
-  static ThemeData light([ThemePreset? preset]) =>
-      _theme((preset ?? presets.first).seed, Brightness.light);
-  static ThemeData dark([ThemePreset? preset]) =>
-      _theme((preset ?? presets.first).seed, Brightness.dark);
+  static ThemeData light([ThemePreset? preset, FontChoice? font]) => _theme(
+      preset ?? presets.first, Brightness.light, font ?? AppFonts.choices.first);
+  static ThemeData dark([ThemePreset? preset, FontChoice? font]) => _theme(
+      preset ?? presets.first, Brightness.dark, font ?? AppFonts.choices.first);
 }
