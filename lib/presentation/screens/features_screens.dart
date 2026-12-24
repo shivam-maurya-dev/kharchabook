@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/feature_logic.dart';
-import '../../data/platform_services.dart';
 import '../../data/settings_service.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
@@ -66,7 +65,7 @@ class FeaturesHubScreen extends StatelessWidget {
       (Icons.group, state.t('split'), 'Split with friends', SplitScreen(state: state)),
       (Icons.credit_card, state.t('cardsEmi'), 'Cards, EMI, subscriptions, net worth', CardsScreen(state: state)),
       (Icons.calendar_month, state.t('calendar'), 'Expenses by day', CalendarScreen(state: state)),
-      (Icons.inbox, state.t('drafts'), 'UPI auto-capture drafts', DraftsScreen(state: state)),
+      (Icons.inbox, state.t('drafts'), 'Paste SMS drafts', DraftsScreen(state: state)),
       (Icons.bookmark, state.t('templates'), 'Fast-entry templates', TemplatesScreen(state: state)),
     ];
     return Scaffold(
@@ -521,7 +520,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 }
 
-/// 8) Draft inbox: notification capture + paste parser
+/// 8) Draft inbox: paste-SMS parser
 class DraftsScreen extends StatefulWidget {
   final AppState state;
   const DraftsScreen({super.key, required this.state});
@@ -530,22 +529,6 @@ class DraftsScreen extends StatefulWidget {
 }
 
 class _DraftsScreenState extends State<DraftsScreen> {
-  bool? _access;
-  @override
-  void initState() {
-    super.initState();
-    _check();
-  }
-
-  Future<void> _check() async {
-    final granted = await PlatformServices.notificationAccessGranted();
-    // Drain captured notifications into drafts (deduped).
-    for (final raw in await PlatformServices.drainCaptured()) {
-      await _addDraft(raw);
-    }
-    if (mounted) setState(() => _access = granted);
-  }
-
   Future<void> _addDraft(String raw) async {
     final parsed = FeatureLogic.parsePaymentText(raw);
     if (parsed == null) return;
@@ -568,34 +551,13 @@ class _DraftsScreenState extends State<DraftsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(state.t('drafts'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('UPI auto-capture',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(_access == true
-                  ? 'Notification access ON. GPay / PhonePe / Paytm payment notifications will appear here as drafts. Nothing is saved without your approval, and data never leaves the phone.'
-                  : 'Turn on notification access so KharchaBook can read GPay / PhonePe / Paytm payment notifications on this phone and make draft entries for your approval. No SMS permission, no server.'),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: () async {
-                  await PlatformServices.openNotificationAccess();
-                },
-                child: const Text('Open notification access settings'),
-              ),
-              TextButton(onPressed: _check, child: const Text('Refresh drafts')),
-            ]),
-          ),
-        ),
         ListTile(
           leading: const Icon(Icons.content_paste),
           title: const Text('Paste bank / UPI SMS'),
           subtitle: const Text('Parse a copied message into a draft'),
           onTap: () async {
             final data = await Clipboard.getData('text/plain');
-            final f = await _form(context, 'Paste SMS / notification',
+            final f = await _form(context, 'Paste SMS',
                 [('raw', 'Message text', false)],
                 {'raw': data?.text ?? ''});
             if (f != null && f['raw']!.isNotEmpty) {
@@ -609,7 +571,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
           const EmptyState(
               icon: Icons.inbox_outlined,
               title: 'No drafts',
-              subtitle: 'Captured payments will wait here for approval.')
+              subtitle: 'Pasted payments will wait here for approval.')
         else
           for (final r in drafts)
             ListTile(
@@ -628,7 +590,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
                       category: r['isDebit'] == 1 ? 'Other' : 'Other Income',
                       type: r['isDebit'] == 1 ? TxnType.expense : TxnType.income,
                       date: DateTime.now(),
-                      note: 'Auto-capture ${_str(r['source'])}',
+                      note: 'Paste draft ${_str(r['source'])}',
                       payee: _str(r['payee']),
                       paymentMode: 'UPI',
                       wallet: state.wallets.any((w) => w.name == 'UPI')
