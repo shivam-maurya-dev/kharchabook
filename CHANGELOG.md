@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.4.0] - 2026-12-24
+### Added — hamburger side menu, Settings is only settings now
+- Home (and every main tab) has a 3-line hamburger button at the
+  top-left; the menu slides in from the left with the app name and
+  total balance on top, then Home / History / Reports, every
+  feature (Udhaar, Split, Cards/EMI/subscriptions/net worth,
+  Calendar, Templates, Wallets, Budgets, Goals, Bill Reminders,
+  Categories) and Settings at the bottom
+- Bottom bar is unchanged (Home, History, Reports, Settings) and
+  those four are in the side menu too; tapping one there switches
+  the tab
+- Settings now holds only settings (dark mode, theme, font,
+  currency, language, hide balances, fingerprint, salary day,
+  budget rollover, PIN, backup/restore, CSV export/import); the
+  old More Features page and the feature entries inside Settings
+  are gone — features live in the side menu
+
 ## [2.3.0] - 2026-12-24
 ### Added — scanner inside the Add form (every tab)
 - Expense, Income and Transfer tabs each have a Scan button in the
