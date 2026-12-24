@@ -7,6 +7,7 @@ import 'package:kharchabook/data/platform_services.dart';
 
 void main() {
   // Fonts download at runtime on a real phone; tests must not fetch.
+  TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   group('real themes (v2.2.0)', () {
     test('20 themes = 10 families x 2 variants, unique ids', () {
