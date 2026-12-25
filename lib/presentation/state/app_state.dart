@@ -28,6 +28,22 @@ class AppState extends ChangeNotifier {
   String language = 'en';
   List<Txn> txns = [];
   List<Wallet> wallets = [];
+  /// Payment mode is derived from the chosen wallet's type (Cash/Bank/
+  /// UPI/Card) — one 'Paid from' field, no separate payment-mode field.
+  String paymentModeForWallet(String name) {
+    for (final w in wallets) {
+      if (w.name == name) return w.type;
+    }
+    return const ['Cash', 'UPI', 'Card', 'Bank'].contains(name) ? name : 'Cash';
+  }
+
+  /// Wallet matching a scanned payment mode (by type or name), if any.
+  String? walletForPaymentMode(String mode) {
+    for (final w in wallets) {
+      if (w.type == mode || w.name == mode) return w.name;
+    }
+    return null;
+  }
   List<Budget> budgets = [];
   List<SavingsGoal> goals = [];
   List<BillReminder> reminders = [];
