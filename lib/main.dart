@@ -258,11 +258,33 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin {
   int _index = 0;
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _drawerOpen = false;
+  int _drawerEpoch = 0; // restarts item stagger on every open
+  late final _drawerAnim = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 420));
 
-  void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
+  @override
+  void dispose() {
+    _drawerAnim.dispose();
+    super.dispose();
+  }
+
+  void _setDrawer(bool open) {
+    setState(() {
+      _drawerOpen = open;
+      if (open) _drawerEpoch++;
+    });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _drawerAnim.value = open ? 1 : 0;
+    } else if (open) {
+      _drawerAnim.forward();
+    } else {
+      _drawerAnim.reverse();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -270,35 +292,85 @@ class _MainShellState extends State<MainShell> {
       HomeScreen(
           state: widget.state,
           onSeeAll: () => setState(() => _index = 1),
-          onMenu: _openDrawer),
-      HistoryScreen(state: widget.state, onMenu: _openDrawer),
-      ReportsScreen(state: widget.state, onMenu: _openDrawer),
-      SettingsScreen(state: widget.state, onMenu: _openDrawer),
+          onMenu: () => _setDrawer(true)),
+      HistoryScreen(state: widget.state, onMenu: () => _setDrawer(true)),
+      ReportsScreen(state: widget.state, onMenu: () => _setDrawer(true)),
+      SettingsScreen(state: widget.state, onMenu: () => _setDrawer(true)),
     ];
-    return Scaffold(
-      key: _scaffoldKey,
-      drawer: AppDrawer(
-        state: widget.state,
-        selectedTab: _index,
-        onSelectTab: (i) => setState(() => _index = i),
-      ),
-      // Content scrolls under the floating glass bar so the blur has
-      // something to frost; tab screens pad their lists by
-      // kLiquidGlassBarClearance so nothing hides behind it.
-      extendBody: true,
-      body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: LiquidGlassTabBar(
-        selectedIndex: _index,
-        onSelected: (i) => setState(() => _index = i),
-        tabs: [
-          LiquidGlassTab(icon: Icons.home, label: widget.state.t('home')),
-          LiquidGlassTab(icon: Icons.list, label: widget.state.t('history')),
-          LiquidGlassTab(
-              icon: Icons.pie_chart, label: widget.state.t('reports')),
-          LiquidGlassTab(
-              icon: Icons.settings, label: widget.state.t('settings')),
-        ],
-      ),
+    final drawerWidth = (MediaQuery.sizeOf(context).width * 0.82)
+        .clamp(260.0, 340.0);
+    return AnimatedBuilder(
+      animation: _drawerAnim,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_drawerAnim.value);
+        return Stack(children: [
+          // Main content: slides right, scales down and tilts in 3D
+          // as the sidebar opens.
+          Transform(
+            alignment: Alignment.centerLeft,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0011)
+              ..translateByDouble(drawerWidth * 0.72 * t, 0, 0, 1)
+              ..rotateY(-0.22 * t)
+              ..scaleByDouble(1 - 0.07 * t, 1 - 0.07 * t, 1, 1),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28 * t),
+              child: Scaffold(
+                extendBody: true,
+                body: IndexedStack(index: _index, children: pages),
+                bottomNavigationBar: LiquidGlassTabBar(
+                  selectedIndex: _index,
+                  onSelected: (i) => setState(() => _index = i),
+                  tabs: [
+                    LiquidGlassTab(
+                        icon: Icons.home, label: widget.state.t('home')),
+                    LiquidGlassTab(
+                        icon: Icons.list, label: widget.state.t('history')),
+                    LiquidGlassTab(
+                        icon: Icons.pie_chart,
+                        label: widget.state.t('reports')),
+                    LiquidGlassTab(
+                        icon: Icons.settings,
+                        label: widget.state.t('settings')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_drawerAnim.value > 0)
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => _setDrawer(false),
+                child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.38 * t)),
+              ),
+            ),
+          // Sidebar: slides in with a 3D swing; items stagger inside.
+          Positioned(
+            left: -drawerWidth + drawerWidth * t,
+            top: 0,
+            bottom: 0,
+            width: drawerWidth,
+            child: Transform(
+              alignment: Alignment.centerRight,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0011)
+                ..rotateY(0.35 * (1 - t)),
+              child: Material(
+                elevation: 16 * t,
+                child: AppDrawer(
+                  key: ValueKey('drawer-$_drawerEpoch'),
+                  state: widget.state,
+                  selectedTab: _index,
+                  onSelectTab: (i) => setState(() => _index = i),
+                  onClose: () => _setDrawer(false),
+                  width: drawerWidth,
+                ),
+              ),
+            ),
+          ),
+        ]);
+      },
     );
   }
 }
