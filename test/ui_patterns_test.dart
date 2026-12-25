@@ -92,14 +92,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Stepper), findsOneWidget);
     // Empty name: Continue must not advance.
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue').hitTestable().first);
     await tester.pumpAndSettle();
     expect(find.text('Goal name is required'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Bike');
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue').hitTestable().first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, '50000');
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue').hitTestable().first);
     await tester.pumpAndSettle();
     expect(find.text('Create goal'), findsOneWidget);
     await tester.tap(find.text('Create goal'));
