@@ -14,6 +14,7 @@ import '../../data/settings_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/domino_pin.dart';
 import 'theme_picker_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -212,7 +213,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.4.0'),
+          title: Text('KharchaBook v2.5.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),
@@ -228,62 +229,88 @@ Future<void> _pinDialog(BuildContext context) async {
     final newC = TextEditingController();
     final form = GlobalKey<FormState>();
     var submitted = false;
+    // Domino boxes mirror the new PIN; setting a first PIN topples them
+    // before the dialog closes (changing one still verifies the current
+    // PIN after close, so no success animation is shown for that path).
+    var dominoState = DominoPinState.entering;
     final action = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('PIN lock'),
-        content: Form(
-          key: form,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (hasPin)
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialogState) => AlertDialog(
+          title: const Text('PIN lock'),
+          content: Form(
+            key: form,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DominoPinBoxes(
+                filledCount: newC.text.length,
+                state: dominoState,
+                boxWidth: 40,
+                onAnimationComplete: () {
+                  if (c.mounted && dominoState == DominoPinState.success) {
+                    Navigator.pop(c, 'set:${oldC.text}:${newC.text}');
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+              if (hasPin)
+                TextFormField(
+                  controller: oldC,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  validator: Validators.pin,
+                  decoration: const InputDecoration(labelText: 'Current PIN'),
+                ),
               TextFormField(
-                controller: oldC,
+                controller: newC,
                 obscureText: true,
                 keyboardType: TextInputType.number,
                 maxLength: 4,
-                validator: Validators.pin,
-                decoration: const InputDecoration(labelText: 'Current PIN'),
+                onChanged: (_) => setDialogState(() {}),
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? null : Validators.pin(v),
+                decoration: InputDecoration(
+                    labelText:
+                        hasPin ? 'New PIN (blank = keep)' : 'New 4-digit PIN'),
               ),
-            TextFormField(
-              controller: newC,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? null : Validators.pin(v),
-              decoration: InputDecoration(
-                  labelText: hasPin ? 'New PIN (blank = keep)' : 'New 4-digit PIN'),
-            ),
-          ]),
-        ),
-        actions: [
-          if (hasPin)
-            TextButton(
-                onPressed: () {
-                  if (submitted) return;
-                  if (form.currentState!.validate()) {
-                    submitted = true;
-                    Navigator.pop(c, 'remove:${oldC.text}');
-                  }
-                },
-                child: const Text('Remove PIN')),
-          TextButton(
-              onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              if (submitted) return;
-              if (!hasPin && Validators.pin(newC.text) != null) {
-                form.currentState!.validate();
-                return;
-              }
-              if (form.currentState!.validate()) {
-                submitted = true;
-                Navigator.pop(c, 'set:${oldC.text}:${newC.text}');
-              }
-            },
-            child: const Text('Save'),
+            ]),
           ),
-        ],
+          actions: [
+            if (hasPin)
+              TextButton(
+                  onPressed: () {
+                    if (submitted) return;
+                    if (form.currentState!.validate()) {
+                      submitted = true;
+                      Navigator.pop(c, 'remove:${oldC.text}');
+                    }
+                  },
+                  child: const Text('Remove PIN')),
+            TextButton(
+                onPressed: submitted ? null : () => Navigator.pop(c),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (submitted) return;
+                if (!hasPin && Validators.pin(newC.text) != null) {
+                  form.currentState!.validate();
+                  return;
+                }
+                if (form.currentState!.validate()) {
+                  submitted = true;
+                  if (!hasPin && newC.text.length == 4) {
+                    // Topple, then onAnimationComplete pops the dialog.
+                    setDialogState(
+                        () => dominoState = DominoPinState.success);
+                  } else {
+                    Navigator.pop(c, 'set:${oldC.text}:${newC.text}');
+                  }
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
     final oldPin = oldC.text;
