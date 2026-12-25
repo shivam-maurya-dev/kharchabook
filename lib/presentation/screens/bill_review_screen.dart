@@ -221,7 +221,20 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
     if (!_categories.contains(_category)) _category = _categories.last;
     return Scaffold(
       appBar: AppBar(title: const Text('Check bill details')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(
+            onPressed: _saving || (failed && !_saveAnyway) ? null : _save,
+            icon: const Icon(Icons.check),
+            label: Text(_saving ? 'Saving...' : 'Save entry'),
+          ),
+        ),
+      ),
+      body: ListView(
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, MediaQuery.paddingOf(context).bottom + 32),
+          children: [
         if (widget.imagePath.isNotEmpty &&
             File(widget.imagePath).existsSync())
           ClipRRect(
@@ -454,12 +467,7 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
             value: _saveAnyway,
             onChanged: (v) => setState(() => _saveAnyway = v ?? false),
           ),
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: _saving || (failed && !_saveAnyway) ? null : _save,
-          icon: const Icon(Icons.check),
-          label: Text(_saving ? 'Saving...' : 'Save entry'),
-        ),
+        const SizedBox(height: 8),
       ]),
     );
   }

@@ -3,8 +3,9 @@ import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
-import '../widgets/liquid_glass_tab_bar.dart';
 import '../widgets/ui_patterns.dart';
+import '../widgets/swipe_actions.dart';
+import 'package:intl/intl.dart';
 import 'add_transaction_screen.dart';
 
 enum SortBy { newest, oldest, amountHigh, amountLow }
@@ -22,10 +23,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   TxnType? _type;
   String? _category;
   SortBy _sort = SortBy.newest;
-  final _dismissedIds = <int>{}; // swiped away, delete in flight
+  DateRangeSelection _range = DateRangeSelection.all;
 
   List<Txn> get _filtered {
-    var list = widget.state.txns.where((t) => !_dismissedIds.contains(t.id)).where((t) {
+    var list = widget.state.txns.where((t) {
+      if (!_range.contains(t.date, widget.state.now)) return false;
       final q = _query.toLowerCase();
       final matchesQuery = q.isEmpty ||
           t.category.toLowerCase().contains(q) ||
@@ -73,6 +75,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
+            ),
+            const SizedBox(height: 12),
+            DateRangeFilter(
+              value: _range,
+              now: widget.state.now,
+              onChanged: (v) => setState(() => _range = v),
             ),
             const SizedBox(height: 12),
             SingleChildScrollView(
@@ -126,8 +134,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   title: 'Nothing found',
                   subtitle: 'Try a different search or filter.')
               : ListView.builder(
-                  padding: const EdgeInsets.only(
-                      bottom: kLiquidGlassBarClearance + 16),
+                  padding: EdgeInsets.only(
+                      bottom: bottomClearance(context, tabBar: true)),
                   itemCount: list.length,
                   itemBuilder: (c, i) {
                     final t = list[i];
@@ -138,85 +146,162 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   state: widget.state, existing: t)),
                         );
                     final scheme = Theme.of(context).colorScheme;
-                    return Dismissible(
+                    return SwipeActionRow(
                       key: ValueKey('txn-${t.id}'),
-                      // Swipe right: edit. Swipe left: delete (confirm + undo).
-                      background: Container(
-                        color: scheme.primaryContainer,
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.only(left: 20),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.edit_outlined,
-                              color: scheme.onPrimaryContainer),
-                          const SizedBox(width: 8),
-                          Text('Edit',
-                              style: TextStyle(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.bold)),
-                        ]),
-                      ),
-                      secondaryBackground: Container(
-                        color: scheme.errorContainer,
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 20),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text('Delete',
-                              style: TextStyle(
-                                  color: scheme.onErrorContainer,
-                                  fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 8),
-                          Icon(Icons.delete_outline,
-                              color: scheme.onErrorContainer),
-                        ]),
-                      ),
-                      confirmDismiss: (direction) async {
-                        if (direction == DismissDirection.startToEnd) {
-                          openEdit();
-                          return false;
-                        }
-                        return confirmDialog(context, 'Delete transaction?',
-                            'You can undo for a few seconds.');
-                      },
-                      onDismissed: (_) async {
-                        setState(() => _dismissedIds.add(t.id!));
-                        await widget.state.deleteTxn(t.id!);
-                        if (context.mounted) {
-                          showUndoSnackBar(
-                              context,
-                              'Transaction deleted',
-                              () => widget.state.saveTxn(Txn(
-                                    amount: t.amount,
-                                    category: t.category,
-                                    type: t.type,
-                                    date: t.date,
-                                    note: t.note,
-                                    paymentMode: t.paymentMode,
-                                    wallet: t.wallet,
-                                    toWallet: t.toWallet,
-                                    isRecurring: t.isRecurring,
-                                    recurrence: t.recurrence,
-                                    attachmentPath: t.attachmentPath,
-                                    recurringParentId: t.recurringParentId,
-                                    payee: t.payee,
-                                    tags: t.tags,
-                                    utr: t.utr,
-                                    vpa: t.vpa,
-                                    gstin: t.gstin,
-                                    source: t.source,
-                                    imageHash: t.imageHash,
-                                  )));
-                        }
-                      },
+                      actions: [
+                        SwipeAction(
+                          icon: Icons.visibility_outlined,
+                          label: 'View',
+                          background: scheme.secondaryContainer,
+                          foreground: scheme.onSecondaryContainer,
+                          onTap: () => _showDetail(t),
+                        ),
+                        SwipeAction(
+                          icon: Icons.edit_outlined,
+                          label: 'Edit',
+                          background: scheme.primaryContainer,
+                          foreground: scheme.onPrimaryContainer,
+                          onTap: openEdit,
+                        ),
+                        SwipeAction(
+                          icon: Icons.delete_outline,
+                          label: 'Delete',
+                          background: scheme.errorContainer,
+                          foreground: scheme.onErrorContainer,
+                          onTap: () => _delete(t),
+                        ),
+                      ],
                       child: TxnTile(
                         txn: t,
                         money: widget.state.money,
-                        onTap: openEdit,
+                        onTap: () => _showDetail(t),
                       ),
                     );
                   },
                 ),
         ),
           ]),
+    );
+  }
+
+  Future<void> _delete(Txn t) async {
+    final ok = await confirmDialog(context, 'Delete transaction?',
+        '${t.category} • ${widget.state.money(t.amount)}\nYou can undo for a few seconds.');
+    if (!ok || !mounted) return;
+    await widget.state.deleteTxn(t.id!);
+    if (mounted) {
+      showUndoSnackBar(context, 'Transaction deleted',
+          () => widget.state.saveTxn(Txn(
+                amount: t.amount, category: t.category, type: t.type,
+                date: t.date, note: t.note, paymentMode: t.paymentMode,
+                wallet: t.wallet, toWallet: t.toWallet,
+                isRecurring: t.isRecurring, recurrence: t.recurrence,
+                attachmentPath: t.attachmentPath,
+                recurringParentId: t.recurringParentId, payee: t.payee,
+                tags: t.tags, utr: t.utr, vpa: t.vpa, gstin: t.gstin,
+                source: t.source, imageHash: t.imageHash,
+              )));
+    }
+  }
+
+  void _showDetail(Txn t) {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 4, 20, MediaQuery.paddingOf(c).bottom + 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Appear(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [scheme.primaryContainer, scheme.secondaryContainer],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                        color: scheme.primary.withValues(alpha: .35),
+                        blurRadius: 24,
+                        offset: const Offset(0, 12)),
+                  ],
+                ),
+                child: Column(children: [
+                  Text(t.type == TxnType.transfer
+                      ? '${t.wallet} → ${t.toWallet}'
+                      : t.category,
+                      style: Theme.of(c).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                      '${t.type == TxnType.income ? '+' : t.type == TxnType.expense ? '-' : ''}${widget.state.money(t.amount)}',
+                      style: Theme.of(c).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold)),
+                  Text(DateFormat('dd MMM yyyy, hh:mm a').format(t.date)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 16),
+            for (final (i, row) in <(String, String)>[
+              ('Type', t.type.name),
+              ('Wallet', t.wallet),
+              if (t.toWallet.isNotEmpty) ('To wallet', t.toWallet),
+              ('Payment mode', t.paymentMode),
+              if (t.payee.isNotEmpty) ('Payee', t.payee),
+              if (t.note.isNotEmpty) ('Note', t.note),
+              if (t.tags.isNotEmpty) ('Tags', t.tags),
+              if (t.isRecurring) ('Recurring', t.recurrence),
+              if (t.utr.isNotEmpty) ('UTR', t.utr),
+            ].indexed)
+              Appear(
+                index: i + 1,
+                child: ListTile(
+                  dense: true,
+                  title: Text(row.$1),
+                  trailing: Text(row.$2,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit'),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => AddTransactionScreen(
+                                state: widget.state, existing: t)));
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError),
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete'),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    _delete(t);
+                  },
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
     );
   }
 }

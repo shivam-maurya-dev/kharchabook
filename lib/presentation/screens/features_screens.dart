@@ -7,6 +7,7 @@ import '../../data/settings_service.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/swipe_actions.dart';
 
 double _num(Object? v) => (v as num?)?.toDouble() ?? 0;
 String _str(Object? v) => (v ?? '').toString();
@@ -94,7 +95,7 @@ class UdhaarScreen extends StatelessWidget {
               icon: Icons.people_outline,
               title: 'No udhaar yet',
               subtitle: 'Add money you gave or took from someone.')
-          : ListView(children: [
+          : ListView(padding: EdgeInsets.only(bottom: bottomClearance(context) + 64), children: [
               for (final entry in people.entries) ...[
                 Builder(builder: (context) {
                   final bal = FeatureLogic.udhaarBalance(entry.value
@@ -219,7 +220,7 @@ class SplitScreen extends StatelessWidget {
           });
         },
       ),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64), children: [
         if (groups.isNotEmpty)
           Wrap(spacing: 8, children: [
             for (final g in groups) Chip(label: Text(_str(g['name']))),
@@ -306,7 +307,7 @@ class CardsScreen extends StatelessWidget {
         ]);
     return Scaffold(
       appBar: AppBar(title: Text(state.t('cardsEmi'))),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64), children: [
         Card(
           color: Theme.of(context).colorScheme.primaryContainer,
           child: Padding(
@@ -437,7 +438,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             .toList();
     return Scaffold(
       appBar: AppBar(title: Text(state.t('calendar'))),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64), children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           IconButton(
               icon: const Icon(Icons.chevron_left),
@@ -527,7 +528,7 @@ class TemplatesScreen extends StatelessWidget {
               icon: Icons.bookmark_border,
               title: 'No templates',
               subtitle: 'Save frequent expenses for 1-tap entry.')
-          : ListView(children: [
+          : ListView(padding: EdgeInsets.only(bottom: bottomClearance(context) + 64), children: [
               for (final r in rows)
                 ListTile(
                   leading: const Icon(Icons.bolt),

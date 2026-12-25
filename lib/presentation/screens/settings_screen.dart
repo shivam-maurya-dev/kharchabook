@@ -14,8 +14,8 @@ import '../../data/settings_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/swipe_actions.dart';
 import '../widgets/domino_pin.dart';
-import '../widgets/liquid_glass_tab_bar.dart';
 import 'theme_picker_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -65,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
           title: Text(state.t('settings'))),
       body: ListView(
           padding:
-              const EdgeInsets.only(bottom: kLiquidGlassBarClearance + 16),
+              EdgeInsets.only(bottom: bottomClearance(context, tabBar: true)),
           children: [
         SwitchListTile(
           secondary: const Icon(Icons.dark_mode),
@@ -217,7 +217,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.7.0'),
+          title: Text('KharchaBook v2.8.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),

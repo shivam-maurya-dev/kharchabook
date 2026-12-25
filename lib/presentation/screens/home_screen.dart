@@ -4,8 +4,8 @@ import '../../core/calculations.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
-import '../widgets/liquid_glass_tab_bar.dart';
 import '../widgets/ui_patterns.dart';
+import '../widgets/swipe_actions.dart';
 import '../../domain/transaction.dart';
 import 'add_transaction_screen.dart';
 
@@ -29,7 +29,7 @@ class HomeScreen extends StatelessWidget {
           title: const Text('KharchaBook')),
       // Lifted clear of the floating Liquid Glass tab bar.
       floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: kLiquidGlassBarClearance - 16),
+        padding: EdgeInsets.only(bottom: bottomClearance(context, tabBar: true) - 8),
         child: SpeedDialFab(
         label: state.t('add'),
         actions: [
@@ -48,16 +48,6 @@ class HomeScreen extends StatelessWidget {
             label: 'Transfer',
             onTap: () => _openAdd(context, TxnType.transfer),
           ),
-          SpeedDialAction(
-            icon: Icons.document_scanner_outlined,
-            label: 'Scan bill',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) =>
-                      AddTransactionScreen(state: state, autoScan: true)),
-            ),
-          ),
         ],
         ),
       ),
@@ -66,8 +56,8 @@ class HomeScreen extends StatelessWidget {
           : RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-                16, 16, 16, kLiquidGlassBarClearance + 72),
+            padding: EdgeInsets.fromLTRB(16, 16, 16,
+                bottomClearance(context, tabBar: true) + 72),
             children: [
           Card(
             color: Theme.of(context).colorScheme.primaryContainer,

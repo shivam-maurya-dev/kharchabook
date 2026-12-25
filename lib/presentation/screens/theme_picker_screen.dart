@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/swipe_actions.dart';
 import '../../core/app_fonts.dart';
 import '../../core/app_theme.dart';
 import '../state/app_state.dart';
@@ -17,7 +18,7 @@ class ThemePickerScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('App theme')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
             '20 themes — 10 design, har design ke 2 rang. '
@@ -191,7 +192,7 @@ class FontPickerScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Text design (font)')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
             '20 text design — tap karte hi poori app ka text badal '

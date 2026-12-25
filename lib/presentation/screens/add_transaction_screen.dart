@@ -10,6 +10,7 @@ import '../../domain/category.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import 'bill_review_screen.dart';
+import '../widgets/swipe_actions.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final AppState state;
@@ -395,9 +396,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           title: Text(widget.existing == null
               ? widget.state.t('addTransaction')
               : widget.state.t('editTransaction'))),
+      // Save pinned above the Android navigation bar — never hidden.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving...' : widget.state.t('save'))),
+        ),
+      ),
       body: Form(
         key: _form,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: ListView(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
+            children: [
           SegmentedButton<TxnType>(
             segments: const [
               ButtonSegment(value: TxnType.expense, label: Text('Expense')),
@@ -652,10 +664,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   .toList(),
               onChanged: (v) => setState(() => _recurrence = v!),
             ),
-          const SizedBox(height: 24),
-          FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Saving...' : widget.state.t('save'))),
+          const SizedBox(height: 8),
         ]),
       ),
     );

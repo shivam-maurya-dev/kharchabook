@@ -9,6 +9,7 @@ import '../../domain/reminder.dart';
 import '../../domain/wallet.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/swipe_actions.dart';
 
 Future<String?> _textDialog(BuildContext context, String title, String label,
     {bool number = false, String initial = ''}) async {
@@ -152,6 +153,7 @@ class WalletsScreen extends StatelessWidget {
       body: state.wallets.isEmpty
           ? const EmptyState(title: 'No wallets', subtitle: 'Add Cash, Bank or UPI.')
           : ListView(
+              padding: EdgeInsets.only(bottom: bottomClearance(context) + 64),
               children: state.wallets.map((w) {
                 final bal = state.walletBalance(w);
                 return Card(
@@ -259,7 +261,7 @@ class BudgetsScreen extends StatelessWidget {
               title: 'No budget this month',
               subtitle: 'Set an overall or per-category monthly limit.')
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64),
               children: current.map((b) {
                 final spent = state.spentForBudget(b);
                 final usage = Calculations.budgetUsage(spent, b.limit);
@@ -377,7 +379,7 @@ class GoalsScreen extends StatelessWidget {
               title: 'No goals yet',
               subtitle: 'Save for a phone, bike, trip or emergency fund.')
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64),
               children: state.goals.map((g) {
                 return Card(
                   child: Padding(
@@ -478,6 +480,7 @@ class RemindersScreen extends StatelessWidget {
               title: 'No bill reminders',
               subtitle: 'Add rent, recharge, EMI or electricity bills.')
           : ListView(
+              padding: EdgeInsets.only(bottom: bottomClearance(context) + 64),
               children: state.reminders.map((r) {
                 return ListTile(
                   leading: Icon(
@@ -560,7 +563,7 @@ class CategoriesScreen extends StatelessWidget {
         },
         child: const Icon(Icons.add),
       ),
-      body: ListView(children: [
+      body: ListView(padding: EdgeInsets.only(bottom: bottomClearance(context) + 64), children: [
         const ListTile(title: Text('Expense', style: TextStyle(fontWeight: FontWeight.bold))),
         ...expenseCategories.map((c) => ListTile(
               leading: Icon(c.icon, color: c.color),
