@@ -22,6 +22,9 @@ No account, no server, no ads: your money data never leaves your phone.
 
 ## Features
 
+- ✨ **Mobile UI patterns** — swipe-to-edit/delete in History (with
+  Undo), skeleton loading placeholders, goal-creation Stepper, and a
+  speed-dial Add button (Expense / Income / Transfer / Scan bill)
 - ☰ **Side menu** — hamburger button opens every feature (udhaar, split, cards/EMI, calendar, templates, wallets, budgets, goals, reminders, categories); bottom bar keeps Home, History, Reports, Settings, and Settings holds only settings
 
 - 💰 **Income, expenses & transfers** between wallets

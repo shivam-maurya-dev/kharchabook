@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.6.0] - 2026-12-25
+### Added — mobile UI patterns (swipe, skeleton, stepper, speed dial)
+- History rows: swipe right to edit, swipe left to delete with
+  confirm dialog and Undo snackbar (coloured Edit/Delete backgrounds)
+- Skeleton shimmer placeholders on Home and History while data loads
+  (no artificial delay; respects disable-animations setting)
+- Goal creation is now a 3-step Stepper (name -> target -> optional
+  deadline) with per-step validation and Back/Continue
+- Home speed-dial FAB expands to Expense / Income / Transfer /
+  Scan bill (scan opens the Add form straight into the scanner)
+- All theme-aware across the 20 themes
+
 ## [2.5.1] - 2026-12-25
 ### Changed — domino PIN rebuilt as 3D scene
 - White card, diagonal isometric domino tiles with digits, side/top
