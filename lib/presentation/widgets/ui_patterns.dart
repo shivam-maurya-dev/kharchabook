@@ -181,31 +181,35 @@ class _SpeedDialFabState extends State<SpeedDialFab>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
+    // Stack (not Column): collapsed actions take NO layout height, so
+    // the main Add button sits exactly where the Scaffold puts it and
+    // can never be pushed down behind the tab bar / nav bar.
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomRight,
       children: [
-        // Top action appears last in the stagger, nearest the button first.
-        for (var i = widget.actions.length - 1; i >= 0; i--) ...[
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              final start = (widget.actions.length - 1 - i) * 0.12;
-              final t = Curves.easeOut.transform(
-                  ((_controller.value - start) / (1 - start)).clamp(0, 1));
-              return IgnorePointer(
-                ignoring: !_open,
-                child: Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, 16 * (1 - t)),
-                    child: Transform.scale(scale: 0.8 + 0.2 * t, child: child),
+        for (var i = 0; i < widget.actions.length; i++)
+          Positioned(
+            right: 0,
+            bottom: 64 + (widget.actions.length - 1 - i) * 60,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final start = (widget.actions.length - 1 - i) * 0.12;
+                final t = Curves.easeOut.transform(
+                    ((_controller.value - start) / (1 - start)).clamp(0, 1));
+                return IgnorePointer(
+                  ignoring: !_open,
+                  child: Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, 16 * (1 - t)),
+                      child:
+                          Transform.scale(scale: 0.8 + 0.2 * t, child: child),
+                    ),
                   ),
-                ),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+                );
+              },
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Material(
                   color: scheme.surfaceContainerHigh,
@@ -228,7 +232,6 @@ class _SpeedDialFabState extends State<SpeedDialFab>
               ]),
             ),
           ),
-        ],
         FloatingActionButton.extended(
           heroTag: 'speedDialMain',
           onPressed: _toggle,

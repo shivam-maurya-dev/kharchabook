@@ -81,17 +81,113 @@ class TxnTile extends StatelessWidget {
   }
 }
 
-Future<bool> confirmDialog(BuildContext context, String title, String body) async {
-  final result = await showDialog<bool>(
+/// 3D attractive confirmation: the card flips/scales in with depth,
+/// a glowing icon medallion, and Cancel / confirm buttons. Delete
+/// confirmations (title contains "Delete") get the red treatment.
+Future<bool> confirmDialog(BuildContext context, String title, String body,
+    {String? confirmLabel, IconData? icon, bool? destructive}) async {
+  final isDelete = destructive ?? title.toLowerCase().contains('delete');
+  final result = await showGeneralDialog<bool>(
     context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes')),
-      ],
-    ),
+    barrierDismissible: true,
+    barrierLabel: 'Dismiss',
+    barrierColor: Colors.black.withValues(alpha: .45),
+    transitionDuration: const Duration(milliseconds: 380),
+    transitionBuilder: (c, anim, _, child) {
+      final t = Curves.easeOutBack.transform(anim.value.clamp(0, 1));
+      return Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.0016)
+          ..rotateX((1 - t) * -0.9)
+          ..scaleByDouble(0.7 + 0.3 * t, 0.7 + 0.3 * t, 1, 1),
+        child: Opacity(opacity: anim.value.clamp(0, 1), child: child),
+      );
+    },
+    pageBuilder: (c, _, __) {
+      final scheme = Theme.of(c).colorScheme;
+      final accent = isDelete ? scheme.error : scheme.primary;
+      final accentBox =
+          isDelete ? scheme.errorContainer : scheme.primaryContainer;
+      return SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Material(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(28),
+              elevation: 18,
+              shadowColor: accent.withValues(alpha: .45),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [accentBox, accent.withValues(alpha: .55)],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                            color: accent.withValues(alpha: .45),
+                            blurRadius: 22,
+                            offset: const Offset(0, 10)),
+                      ],
+                    ),
+                    child: Icon(
+                        icon ??
+                            (isDelete
+                                ? Icons.delete_forever_outlined
+                                : Icons.help_outline),
+                        size: 38,
+                        color: isDelete
+                            ? scheme.onErrorContainer
+                            : scheme.onPrimaryContainer),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(title,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(c)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text(body,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(c).textTheme.bodyMedium),
+                  const SizedBox(height: 24),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(c, false),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: isDelete
+                            ? FilledButton.styleFrom(
+                                backgroundColor: scheme.error,
+                                foregroundColor: scheme.onError)
+                            : null,
+                        onPressed: () => Navigator.pop(c, true),
+                        child: Text(confirmLabel ??
+                            (isDelete ? 'Delete' : 'Yes')),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
   return result ?? false;
 }
@@ -100,6 +196,8 @@ Future<bool> confirmDialog(BuildContext context, String title, String body) asyn
 void showUndoSnackBar(
     BuildContext context, String message, Future<void> Function() onUndo) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    margin: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.paddingOf(context).bottom + 104),
     content: Text(message),
     duration: const Duration(seconds: 5),
     action: SnackBarAction(
