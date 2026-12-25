@@ -184,7 +184,13 @@ class _SpeedDialFabState extends State<SpeedDialFab>
     // Stack (not Column): collapsed actions take NO layout height, so
     // the main Add button sits exactly where the Scaffold puts it and
     // can never be pushed down behind the tab bar / nav bar.
-    return Stack(
+    // Explicit height so expanded actions lie INSIDE the Stack bounds
+    // and stay hit-testable (Positioned overflow outside a Stack is
+    // painted with Clip.none but cannot receive taps).
+    return SizedBox(
+      width: 240,
+      height: 64 + widget.actions.length * 60.0,
+      child: Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.bottomRight,
       children: [
@@ -243,6 +249,7 @@ class _SpeedDialFabState extends State<SpeedDialFab>
           label: Text(widget.label),
         ),
       ],
+      ),
     );
   }
 }

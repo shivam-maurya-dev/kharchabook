@@ -113,19 +113,25 @@ class _AppDrawerState extends State<AppDrawer> {
                     Icon(Icons.account_balance_wallet,
                         color: scheme.onPrimaryContainer),
                     const SizedBox(width: 8),
-                    Text('KharchaBook',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(
-                                color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.bold)),
+                    Flexible(
+                      child: Text('KharchaBook',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.bold)),
+                    ),
                   ]),
                   const SizedBox(height: 12),
                   Text(state.t('totalBalance'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: scheme.onPrimaryContainer)),
                   Text(state.money(state.totalBalance),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context)
                           .textTheme
                           .headlineMedium
@@ -181,8 +187,12 @@ class _AppDrawerState extends State<AppDrawer> {
               Icon(Icons.account_balance_wallet,
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
-              Text('KharchaBook v2.8.0',
-                  style: Theme.of(context).textTheme.bodySmall),
+              Flexible(
+                child: Text('KharchaBook v2.8.0',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
             ]),
           ),
         ]),

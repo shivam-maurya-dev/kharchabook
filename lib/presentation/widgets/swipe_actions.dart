@@ -160,7 +160,7 @@ class _SwipeActionRowState extends State<SwipeActionRow>
               ..rotateY((1 - eased) * -math.pi / 2)
               ..scaleByDouble(0.6 + 0.4 * eased, 0.6 + 0.4 * eased, 1, 1),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               child: Material(
                 color: action.background,
                 borderRadius: BorderRadius.circular(16),
@@ -174,18 +174,24 @@ class _SwipeActionRowState extends State<SwipeActionRow>
                     action.onTap();
                   },
                   child: SizedBox(
-                    height: 60,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(action.icon, color: action.foreground, size: 22),
-                        const SizedBox(height: 2),
-                        Text(action.label,
-                            style: TextStyle(
-                                color: action.foreground,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold)),
-                      ],
+                    height: 46,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(action.icon, color: action.foreground, size: 18),
+                          const SizedBox(height: 1),
+                          Text(action.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                  color: action.foreground,
+                                  fontSize: 10,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.bold)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
