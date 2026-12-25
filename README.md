@@ -34,7 +34,9 @@ No account, no server, no ads: your money data never leaves your phone.
 - 🔍 **History** — search, filter by type/category, sort by date/amount
 - 📄 **Export** — PDF report and CSV, share on WhatsApp or email
 - 💾 **Backup & restore** — validated JSON backup (incl. categories/settings), file restore, CSV import/export
-- 🔐 **PIN lock** — salted-hash storage, attempt lockout, relock on background
+- 🔐 **PIN lock** — animated domino PIN entry (correct PIN topples the
+  boxes one by one; wrong PIN stops at the second box, red shake, reset),
+  salted-hash storage, attempt lockout, relock on background
 - 📎 **Bill photo attachment** — camera/gallery receipt photos
 - 🗣️ **Hindi / Gujarati / English** main-label language setting
 - 🌙 **Dark / light theme**

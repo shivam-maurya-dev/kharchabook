@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.5.0] - 2026-12-25
+### Added — animated domino PIN entry
+- The PIN unlock screen is now a domino keypad screen: the four PIN
+  boxes stand like dominoes, and a correct PIN topples them one by
+  one (left to right) before the app unlocks
+- A wrong PIN starts the chain but stops at the second box — the
+  boxes turn red, shake, stand back up and clear for another try;
+  attempt counting and the 5-minute lockout are unchanged
+- Round numeric keypad with fingerprint key (when enabled),
+  backspace and haptic ticks; auto-submits on the 4th digit
+- Settings -> PIN lock shows the same domino boxes while typing a
+  new PIN, and they topple when a first PIN is saved
+- Theme- and font-aware (all 20 themes), and respects the phone's
+  "disable animations" accessibility setting
+
 ## [2.4.0] - 2026-12-24
 ### Added — hamburger side menu, Settings is only settings now
 - Home (and every main tab) has a 3-line hamburger button at the
