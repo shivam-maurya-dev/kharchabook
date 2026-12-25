@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.8.1] - 2026-12-25
+### Fixed
+- Add button lowered to just above the Liquid Glass tab bar
+  (small gap, fully visible)
+- Wallet + Payment mode merged into one clear field: 'Paid from'
+  (expense) / 'Received in' (income) / 'From wallet' + 'To wallet'
+  (transfer). Payment mode is derived from the wallet type and a
+  scan auto-selects the matching wallet
+
 ## [2.8.0] - 2026-12-25
 ### Fixed — user-reported UI issues + professional Reports
 - History swipe is now partial: swipe left reveals View / Edit /
