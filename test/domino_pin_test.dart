@@ -1,15 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kharchabook/presentation/widgets/domino_pin.dart';
-
-double _angleOf(WidgetTester tester, int index) {
-  final transform = tester.widget<Transform>(
-      find.byKey(ValueKey('domino-box-$index')));
-  final storage = transform.transform.storage;
-  return math.atan2(storage[1], storage[0]);
-}
 
 Widget _host(DominoPinState state,
     {int filled = 4, VoidCallback? onComplete}) {
@@ -18,6 +9,7 @@ Widget _host(DominoPinState state,
       body: Center(
         child: DominoPinBoxes(
           filledCount: filled,
+          digits: '1234',
           state: state,
           onAnimationComplete: onComplete,
         ),
@@ -27,69 +19,51 @@ Widget _host(DominoPinState state,
 }
 
 void main() {
-  testWidgets('success: dominoes topple one by one, then completes',
-      (tester) async {
+  test('success fall is sequential and completes flat', () {
+    // Pendulum phase: nothing fallen yet.
+    expect(DominoPinBoxes.tileFall(DominoPinState.success, 0, 0.2), 0);
+    // Mid: first falling, last untouched.
+    expect(DominoPinBoxes.tileFall(DominoPinState.success, 0, 0.45),
+        greaterThan(0.3));
+    expect(DominoPinBoxes.tileFall(DominoPinState.success, 3, 0.45), 0);
+    // End: all flat + fully green.
+    for (var i = 0; i < 4; i++) {
+      expect(DominoPinBoxes.tileFall(DominoPinState.success, i, 1), 1);
+      expect(DominoPinBoxes.tileColorMix(DominoPinState.success, i, 1), 1);
+    }
+  });
+
+  test('failure stops at second tile, red, then resets', () {
+    expect(DominoPinBoxes.tileFall(DominoPinState.failure, 0, 0.6), 1);
+    final second = DominoPinBoxes.tileFall(DominoPinState.failure, 1, 0.62);
+    expect(second, greaterThan(0.1));
+    expect(second, lessThan(0.5));
+    expect(DominoPinBoxes.tileFall(DominoPinState.failure, 2, 0.62), 0);
+    expect(DominoPinBoxes.tileFall(DominoPinState.failure, 3, 0.62), 0);
+    expect(DominoPinBoxes.tileColorMix(DominoPinState.failure, 3, 0.7), 1);
+    for (var i = 0; i < 4; i++) {
+      expect(DominoPinBoxes.tileFall(DominoPinState.failure, i, 1), 0);
+    }
+  });
+
+  testWidgets('scene paints and success completes', (tester) async {
     var completed = false;
     await tester.pumpWidget(
         _host(DominoPinState.entering, onComplete: () => completed = true));
-    for (var i = 0; i < 4; i++) {
-      expect(_angleOf(tester, i), closeTo(0, 0.001));
-    }
-
+    expect(find.byKey(const ValueKey('domino-scene')), findsOneWidget);
     await tester.pumpWidget(
         _host(DominoPinState.success, onComplete: () => completed = true));
-    // Early: first box is falling, the last has not started yet.
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(_angleOf(tester, 0), greaterThan(0.2));
-    expect(_angleOf(tester, 3), closeTo(0, 0.001));
-    expect(completed, isFalse);
-
-    // End: every box has fallen and completion fired exactly at the end.
     await tester.pump(DominoPinBoxes.successDuration);
     await tester.pump();
-    for (var i = 0; i < 4; i++) {
-      expect(_angleOf(tester, i), greaterThan(1.0),
-          reason: 'box $i should be fallen');
-    }
     expect(completed, isTrue);
   });
 
-  testWidgets('failure: chain stops at second box, shakes, then resets',
-      (tester) async {
+  testWidgets('failure completes after reset', (tester) async {
     var completed = false;
     await tester.pumpWidget(
-        _host(DominoPinState.entering, onComplete: () => completed = true));
-    await tester.pumpWidget(
         _host(DominoPinState.failure, onComplete: () => completed = true));
-
-    // Mid-failure: first box down, second only tilted (stopped),
-    // third and fourth never move.
-    await tester.pump(const Duration(milliseconds: 480));
-    expect(_angleOf(tester, 0), greaterThan(1.0));
-    expect(_angleOf(tester, 1), greaterThan(0.05));
-    expect(_angleOf(tester, 1), lessThan(0.5));
-    expect(_angleOf(tester, 2), closeTo(0, 0.001));
-    expect(_angleOf(tester, 3), closeTo(0, 0.001));
-    expect(completed, isFalse);
-
-    // Boxes turn the theme error colour while refusing.
-    final scheme = Theme.of(tester.element(find.byType(DominoPinBoxes)))
-        .colorScheme;
-    final containers = tester
-        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-        .toList();
-    final fills = containers
-        .map((c) => (c.decoration as BoxDecoration).color)
-        .toList();
-    expect(fills, everyElement(isNot(scheme.primary)));
-
-    // End: reset upright and completion fired so entry can clear.
     await tester.pump(DominoPinBoxes.failureDuration);
     await tester.pump();
-    for (var i = 0; i < 4; i++) {
-      expect(_angleOf(tester, i), closeTo(0, 0.001),
-          reason: 'box $i should be reset upright');
-    }
     expect(completed, isTrue);
   });
 
