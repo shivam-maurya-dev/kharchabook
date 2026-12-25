@@ -2,50 +2,82 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Visual state of the domino PIN boxes.
-enum DominoPinState {
-  /// Digits are being entered; boxes stand upright.
-  entering,
+/// Visual state of the domino PIN scene.
+enum DominoPinState { entering, success, failure }
 
-  /// Correct PIN: boxes topple one after another, left to right.
-  success,
-
-  /// Wrong PIN: the chain starts, stops at the second box, the boxes
-  /// turn red and shake, then stand back up (reset).
-  failure,
-}
-
-/// Four PIN boxes standing like dominoes.
+/// 3D isometric domino PIN scene (original implementation).
 ///
-/// Original implementation of the domino-topple concept: on
-/// [DominoPinState.success] each box rotates around its bottom edge and
-/// falls onto the next in sequence; on [DominoPinState.failure] only the
-/// first box falls, the second starts to tilt and stops, all boxes turn
-/// the theme error colour and the row shakes before resetting upright.
-///
-/// [onAnimationComplete] fires once when a success/failure animation
-/// finishes, so the caller can unlock (success) or clear the entry
-/// (failure). Colours come from the active theme, so every app theme and
-/// font applies. Respects the platform "disable animations" setting.
+/// Four tall white tiles recede diagonally to the upper-right on a ground
+/// track, each showing its entered digit on the front face with visible
+/// side/top thickness and a soft shadow. A pendulum stand on the left
+/// swings its metal ball into the first tile: on success the tiles turn
+/// green and topple flat one-by-one along the diagonal; on failure they
+/// turn red and the fall stops at the second tile before resetting.
 class DominoPinBoxes extends StatefulWidget {
   final int filledCount;
+  final String digits;
   final DominoPinState state;
   final VoidCallback? onAnimationComplete;
 
-  /// Box width; height is derived (dominoes are taller than wide).
+  /// Scene width scale hint (kept for dialog use); height derives.
   final double boxWidth;
 
   const DominoPinBoxes({
     super.key,
     required this.filledCount,
+    this.digits = '',
     this.state = DominoPinState.entering,
     this.onAnimationComplete,
     this.boxWidth = 52,
   });
 
   static const int pinLength = 4;
-  static const Duration successDuration = Duration(milliseconds: 1150);
-  static const Duration failureDuration = Duration(milliseconds: 1050);
+  static const Duration successDuration = Duration(milliseconds: 1950);
+  static const Duration failureDuration = Duration(milliseconds: 1750);
+
+  /// Fall progress 0..1 of tile [index] at overall progress [t].
+  /// Exposed for tests.
+  static double tileFall(DominoPinState state, int index, double t) {
+    double local(double s, double e) =>
+        ((t - s) / (e - s)).clamp(0.0, 1.0);
+    switch (state) {
+      case DominoPinState.entering:
+        return 0;
+      case DominoPinState.success:
+        final start = 0.24 + index * 0.155;
+        return Curves.easeInQuad.transform(local(start, start + 0.30));
+      case DominoPinState.failure:
+        double fall;
+        if (index == 0) {
+          fall = Curves.easeInQuad.transform(local(0.24, 0.52));
+        } else if (index == 1) {
+          // Tilts, is stopped, rebounds: chain dies here.
+          fall = 0.38 * Curves.easeOut.transform(local(0.46, 0.62)) -
+              0.22 * Curves.easeInOut.transform(local(0.62, 0.76));
+        } else {
+          fall = 0;
+        }
+        final reset = Curves.easeInOut.transform(local(0.84, 1));
+        return fall * (1 - reset);
+    }
+  }
+
+  /// Colour mix: 0 white, 1 green (success) / red (failure) per tile.
+  static double tileColorMix(DominoPinState state, int index, double t) {
+    double local(double s, double e) =>
+        ((t - s) / (e - s)).clamp(0.0, 1.0);
+    switch (state) {
+      case DominoPinState.entering:
+        return 0;
+      case DominoPinState.success:
+        return Curves.easeOut
+            .transform(local(0.24 + index * 0.155, 0.50 + index * 0.155));
+      case DominoPinState.failure:
+        final on = Curves.easeOut.transform(local(0.44, 0.62));
+        final off = Curves.easeInOut.transform(local(0.86, 1));
+        return on * (1 - off);
+    }
+  }
 
   @override
   State<DominoPinBoxes> createState() => _DominoPinBoxesState();
@@ -60,8 +92,8 @@ class _DominoPinBoxesState extends State<DominoPinBoxes>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed && !_completed) {
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed && !_completed) {
           _completed = true;
           widget.onAnimationComplete?.call();
         }
@@ -72,23 +104,22 @@ class _DominoPinBoxesState extends State<DominoPinBoxes>
   }
 
   @override
-  void didUpdateWidget(DominoPinBoxes oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.state != oldWidget.state &&
+  void didUpdateWidget(DominoPinBoxes old) {
+    super.didUpdateWidget(old);
+    if (widget.state != old.state &&
         widget.state != DominoPinState.entering) {
       _play();
     } else if (widget.state == DominoPinState.entering &&
-        oldWidget.state != DominoPinState.entering) {
+        old.state != DominoPinState.entering) {
       _controller.reset();
     }
   }
 
   void _play() {
     if (!mounted) return;
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ??
-        false;
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     _completed = false;
-    _controller.duration = reduceMotion
+    _controller.duration = reduce
         ? const Duration(milliseconds: 1)
         : widget.state == DominoPinState.success
             ? DominoPinBoxes.successDuration
@@ -102,67 +133,10 @@ class _DominoPinBoxesState extends State<DominoPinBoxes>
     super.dispose();
   }
 
-  /// Local 0..1 progress of box [index] within the overall [t].
-  double _local(double t, double start, double end) =>
-      ((t - start) / (end - start)).clamp(0.0, 1.0);
-
-  /// Fall angle (radians, clockwise) of box [index] at progress [t].
-  double _angle(int index, double t) {
-    const maxAngle = 1.22; // ~70 degrees: clearly fallen, not flat.
-    switch (widget.state) {
-      case DominoPinState.entering:
-        return 0;
-      case DominoPinState.success:
-        // Staggered starts so each domino knocks the next one over.
-        final start = index * 0.19;
-        final local = _local(t, start, start + 0.42);
-        // Accelerate into the fall, then a tiny settle bounce.
-        var angle = maxAngle * Curves.easeInQuad.transform(local);
-        if (local > 0.82 && local < 1) {
-          angle -= math.sin((local - 0.82) / 0.18 * math.pi) * 0.045;
-        }
-        return angle;
-      case DominoPinState.failure:
-        double angle;
-        if (index == 0) {
-          angle = maxAngle * Curves.easeInQuad.transform(_local(t, 0, 0.34));
-        } else if (index == 1) {
-          // Starts to fall, is stopped, and rebounds part-way: the chain
-          // visibly fails here and never reaches boxes 3 and 4.
-          final tilt = _local(t, 0.24, 0.46);
-          final rebound = _local(t, 0.46, 0.62);
-          angle = 0.42 * Curves.easeOut.transform(tilt) -
-              0.24 * Curves.easeInOut.transform(rebound);
-        } else {
-          angle = 0;
-        }
-        // Reset phase: boxes stand back up before the entry clears.
-        final reset = Curves.easeInOut.transform(_local(t, 0.78, 1));
-        return angle * (1 - reset);
-    }
-  }
-
-  /// 0 = normal colours, 1 = fully error-coloured (failure only).
-  double _errorMix(double t) {
-    if (widget.state != DominoPinState.failure) return 0;
-    final on = Curves.easeOut.transform(_local(t, 0.34, 0.52));
-    final off = Curves.easeInOut.transform(_local(t, 0.82, 1));
-    return on * (1 - off);
-  }
-
-  /// Horizontal shake offset of the whole row (failure only).
-  double _shake(double t) {
-    if (widget.state != DominoPinState.failure || t < 0.4 || t > 0.82) {
-      return 0;
-    }
-    final local = (t - 0.4) / 0.42;
-    return math.sin(local * math.pi * 6) * 9 * (1 - local);
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final boxHeight = widget.boxWidth * 1.46;
+    final width = (widget.boxWidth * 5.5).clamp(238.0, 292.0);
     return Semantics(
       label: 'PIN, ${widget.filledCount} of ${DominoPinBoxes.pinLength} '
           'digits entered',
@@ -172,123 +146,277 @@ class _DominoPinBoxesState extends State<DominoPinBoxes>
           final t = widget.state == DominoPinState.entering
               ? 0.0
               : _controller.value;
-          final errorMix = _errorMix(t);
-          return Transform.translate(
-            offset: Offset(_shake(t), 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < DominoPinBoxes.pinLength; i++) ...[
-                      if (i > 0) SizedBox(width: widget.boxWidth * 0.27),
-                      _box(context, scheme, i, t, errorMix, boxHeight),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 6),
-                // Ground line the dominoes stand on.
-                Container(
-                  width: widget.boxWidth * 5.1,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: Color.lerp(
-                        scheme.outlineVariant, scheme.error, errorMix),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ],
+          return CustomPaint(
+            key: const ValueKey('domino-scene'),
+            size: Size(width, width * 0.62),
+            painter: _DominoScenePainter(
+              digits: widget.digits,
+              filledCount: widget.filledCount,
+              state: widget.state,
+              t: t,
+              accent: scheme.primary,
+              ink: scheme.onSurface,
             ),
           );
         },
       ),
     );
   }
+}
 
-  Widget _box(BuildContext context, ColorScheme scheme, int index, double t,
-      double errorMix, double boxHeight) {
-    final filled = index < widget.filledCount ||
-        widget.state == DominoPinState.success;
-    final angle = _angle(index, t);
-    final baseFill = filled ? scheme.primary : scheme.surfaceContainerHighest;
-    final fill = Color.lerp(baseFill, scheme.error, errorMix)!;
-    final baseBorder = filled ? scheme.primary : scheme.outline;
-    final border = Color.lerp(baseBorder, scheme.error, errorMix)!;
-    final pip = filled
-        ? Color.lerp(scheme.onPrimary, scheme.onError, errorMix)!
-        : scheme.outlineVariant;
-    return Transform.translate(
-      // Drift slightly in the fall direction so the topple reads as
-      // weight shifting, not just spinning in place.
-      offset: Offset(angle * 5, angle * 1.5),
-      child: Transform.rotate(
-        key: ValueKey('domino-box-$index'),
-        angle: angle,
-        alignment: Alignment.bottomCenter,
-        child: AnimatedScale(
-          // Little pop as each digit lands.
-          scale: filled && widget.state == DominoPinState.entering ? 1.0 : 0.96,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutBack,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: widget.boxWidth,
-            height: boxHeight,
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(widget.boxWidth * 0.2),
-              border: Border.all(color: border, width: 1.6),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: 0.18),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Expanded(child: Center(child: _pip(pip))),
-                Container(
-                  height: 1.4,
-                  margin:
-                      EdgeInsets.symmetric(horizontal: widget.boxWidth * 0.18),
-                  color: pip.withValues(alpha: filled ? 0.55 : 0.8),
-                ),
-                Expanded(
-                  child: Center(
-                    child: filled
-                        ? _pip(pip)
-                        : SizedBox(
-                            width: widget.boxWidth * 0.2,
-                            height: widget.boxWidth * 0.2,
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+class _DominoScenePainter extends CustomPainter {
+  final String digits;
+  final int filledCount;
+  final DominoPinState state;
+  final double t;
+  final Color accent;
+  final Color ink;
+
+  _DominoScenePainter({
+    required this.digits,
+    required this.filledCount,
+    required this.state,
+    required this.t,
+    required this.accent,
+    required this.ink,
+  });
+
+  static const _green = Color(0xFF22C55E);
+  static const _red = Color(0xFFEF4444);
+
+  double _local(double s, double e) => ((t - s) / (e - s)).clamp(0.0, 1.0);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / 340; // design units
+    canvas.save();
+    canvas.scale(u);
+
+    // Failure shake.
+    if (state == DominoPinState.failure && t > 0.5 && t < 0.84) {
+      final l = (t - 0.5) / 0.34;
+      canvas.translate(math.sin(l * math.pi * 6) * 5 * (1 - l), 0);
+    }
+
+    _groundTrack(canvas);
+    // Far tiles first so nearer tiles overlap correctly.
+    for (var i = DominoPinBoxes.pinLength - 1; i >= 0; i--) {
+      _tile(canvas, i);
+    }
+    _pendulum(canvas);
+    canvas.restore();
+  }
+
+  /// Base centre of tile i: diagonal receding upper-right, shrinking.
+  Offset _base(int i) => Offset(118 + i * 52, 168 - i * 24);
+  double _scale(int i) => 1.0 - i * 0.09;
+
+  void _groundTrack(Canvas canvas) {
+    // Soft diagonal track the tiles stand on.
+    final track = Path()
+      ..moveTo(52, 190)
+      ..lineTo(300, 84)
+      ..lineTo(326, 98)
+      ..lineTo(84, 206)
+      ..close();
+    canvas.drawPath(
+        track, Paint()..color = ink.withValues(alpha: 0.07));
+    canvas.drawPath(
+        track,
+        Paint()
+          ..color = ink.withValues(alpha: 0.16)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2);
+    // Track centre line.
+    canvas.drawLine(
+        const Offset(68, 198),
+        const Offset(312, 91),
+        Paint()
+          ..color = ink.withValues(alpha: 0.12)
+          ..strokeWidth = 2);
+  }
+
+  void _tile(Canvas canvas, int i) {
+    final s = _scale(i);
+    final base = _base(i);
+    final fall = DominoPinBoxes.tileFall(state, i, t);
+    final mix = DominoPinBoxes.tileColorMix(state, i, t);
+    final tint = state == DominoPinState.failure ? _red : _green;
+
+    final w = 42 * s; // front width
+    final h = 88 * s; // standing height
+    final depth = Offset(15 * s, -11 * s); // thickness vector (side/top)
+
+    // Fall: top swings along diagonal direction, height foreshortens.
+    final ang = fall * math.pi / 2 * 0.96;
+    final heightNow = h * math.cos(ang);
+    final lean = Offset(0.82, -0.38) * (h * math.sin(ang));
+    // Front face corners (bottom-left, bottom-right, top-right, top-left).
+    final bl = base + Offset(-w / 2, 0);
+    final br = base + Offset(w / 2, 0);
+    final tr = br + lean + Offset(0, -heightNow);
+    final tl = bl + lean + Offset(0, -heightNow);
+
+    // Soft shadow on ground, grows/shifts as tile falls.
+    final shadow = Path()
+      ..moveTo(bl.dx - 6, bl.dy + 5)
+      ..lineTo(br.dx + 16 + lean.dx * 0.7, br.dy + 5 + lean.dy * 0.7)
+      ..lineTo(br.dx + 22 + lean.dx, br.dy - 2 + lean.dy)
+      ..lineTo(bl.dx + 4 + lean.dx * 0.6, bl.dy - 2 + lean.dy * 0.6)
+      ..close();
+    canvas.drawPath(
+        shadow,
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.16)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+
+    final front = Color.lerp(Colors.white, tint, mix)!;
+    final side = Color.lerp(const Color(0xFFD8DEE9), tint, mix * 0.85)!;
+    final top = Color.lerp(const Color(0xFFF2F5FA), tint, mix * 0.6)!;
+    final edge = Color.lerp(const Color(0xFFB9C2D4), tint, mix)!;
+
+    Path poly(List<Offset> pts) => Path()..addPolygon(pts, true);
+
+    // Side face (right thickness), then top face, then front.
+    final sidePts = [br, br + depth, tr + depth, tr];
+    final topPts = [tl, tr, tr + depth, tl + depth];
+    final frontPts = [bl, br, tr, tl];
+    for (final (pts, color) in [
+      (sidePts, side),
+      (topPts, top),
+      (frontPts, front),
+    ]) {
+      canvas.drawPath(poly(pts), Paint()..color = color);
+      canvas.drawPath(
+          poly(pts),
+          Paint()
+            ..color = edge
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.1
+            ..strokeJoin = StrokeJoin.round);
+    }
+
+    // Digit on front face, foreshortening with the fall.
+    final entered = i < digits.length;
+    final label = entered ? digits[i] : (i < filledCount ? '•' : '–');
+    final digitColor = mix > 0.45
+        ? Colors.white
+        : (entered ? const Color(0xFF1F2937) : const Color(0xFFC3CAD8));
+    final centre = Offset(
+      (bl.dx + br.dx + tr.dx + tl.dx) / 4,
+      (bl.dy + br.dy + tr.dy + tl.dy) / 4,
+    );
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          color: digitColor,
+          fontSize: 34 * s,
+          fontWeight: FontWeight.w800,
         ),
       ),
-    );
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    // Shear with lean + vertical squash as the tile lies flat.
+    final squash = math.max(0.18, math.cos(ang));
+    canvas.transform(Matrix4(
+      1, 0, 0, 0, //
+      lean.dx / h * 0.9, squash, 0, 0, //
+      0, 0, 1, 0, //
+      0, 0, 0, 1,
+    ).storage);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
+
+    // Small divider line under digit (domino feel) while mostly upright.
+    if (fall < 0.6) {
+      final y = centre.dy + 26 * s * math.cos(ang);
+      canvas.drawLine(
+        Offset(centre.dx - w * 0.28 + lean.dx * 0.35, y),
+        Offset(centre.dx + w * 0.28 + lean.dx * 0.35, y),
+        Paint()
+          ..color = edge.withValues(alpha: 0.8)
+          ..strokeWidth = 1.4,
+      );
+    }
   }
 
-  Widget _pip(Color color) {
-    final size = widget.boxWidth * 0.2;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
+  void _pendulum(Canvas canvas) {
+    // Stand: base, pole, pivot arm on the left.
+    final metal = Paint()..color = const Color(0xFF8A94A6);
+    final darkMetal = Paint()..color = const Color(0xFF5B6577);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(14, 188, 62, 10), const Radius.circular(5)),
+        darkMetal);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(38, 42, 7, 150), const Radius.circular(3)),
+        metal);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(38, 38, 44, 7), const Radius.circular(3)),
+        metal);
+
+    const pivot = Offset(76, 42);
+    canvas.drawCircle(pivot, 5, darkMetal);
+
+    // Swing: rests left, swings right to strike tile 0 at t≈0.24,
+    // then rebounds and settles. Idle entering: gentle sway.
+    double angle;
+    if (state == DominoPinState.entering) {
+      angle = -0.42;
+    } else if (t < 0.24) {
+      angle = -0.62 +
+          0.78 * Curves.easeInQuad.transform(_local(0, 0.24));
+    } else {
+      final back = Curves.easeOut.transform(_local(0.24, 0.55));
+      final settle = math.sin(_local(0.55, 1) * math.pi * 3) *
+          0.06 *
+          (1 - _local(0.55, 1));
+      angle = 0.16 - 0.5 * back + settle;
+    }
+    const len = 96.0;
+    final ball = pivot + Offset(math.sin(angle) * len, math.cos(angle) * len);
+    canvas.drawLine(
+        pivot,
+        ball,
+        Paint()
+          ..color = const Color(0xFF5B6577)
+          ..strokeWidth = 2);
+    // Metal ball with radial highlight.
+    final ballPaint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.4, -0.4),
+        colors: const [
+          Color(0xFFF8FAFC),
+          Color(0xFFB6C0D1),
+          Color(0xFF64748B),
+        ],
+      ).createShader(Rect.fromCircle(center: ball, radius: 15));
+    canvas.drawCircle(ball, 15, ballPaint);
+    canvas.drawCircle(
+        ball,
+        15,
+        Paint()
+          ..color = const Color(0xFF475569)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
   }
+
+  @override
+  bool shouldRepaint(_DominoScenePainter old) =>
+      old.t != t ||
+      old.state != state ||
+      old.digits != digits ||
+      old.filledCount != filledCount ||
+      old.accent != accent ||
+      old.ink != ink;
 }
 
 /// Round numeric keypad for PIN entry, theme-aware.
-///
-/// Bottom row is fingerprint (when [onFingerprint] is given) / blank,
-/// 0, backspace — the layout users expect from lock screens.
 class DominoPinKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
