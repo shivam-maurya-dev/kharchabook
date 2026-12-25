@@ -16,6 +16,7 @@ import 'presentation/screens/reports_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
 import 'presentation/widgets/app_drawer.dart';
+import 'presentation/widgets/liquid_glass_tab_bar.dart';
 import 'presentation/widgets/ui_patterns.dart';
 
 void main() {
@@ -281,21 +282,21 @@ class _MainShellState extends State<MainShell> {
         selectedTab: _index,
         onSelectTab: (i) => setState(() => _index = i),
       ),
+      // Content scrolls under the floating glass bar so the blur has
+      // something to frost; tab screens pad their lists by
+      // kLiquidGlassBarClearance so nothing hides behind it.
+      extendBody: true,
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: LiquidGlassTabBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-              icon: const Icon(Icons.home), label: widget.state.t('home')),
-          NavigationDestination(
-              icon: const Icon(Icons.list), label: widget.state.t('history')),
-          NavigationDestination(
-              icon: const Icon(Icons.pie_chart),
-              label: widget.state.t('reports')),
-          NavigationDestination(
-              icon: const Icon(Icons.settings),
-              label: widget.state.t('settings')),
+        onSelected: (i) => setState(() => _index = i),
+        tabs: [
+          LiquidGlassTab(icon: Icons.home, label: widget.state.t('home')),
+          LiquidGlassTab(icon: Icons.list, label: widget.state.t('history')),
+          LiquidGlassTab(
+              icon: Icons.pie_chart, label: widget.state.t('reports')),
+          LiquidGlassTab(
+              icon: Icons.settings, label: widget.state.t('settings')),
         ],
       ),
     );
