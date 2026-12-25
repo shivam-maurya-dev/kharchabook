@@ -261,7 +261,6 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   int _index = 0;
-  bool _drawerOpen = false;
   int _drawerEpoch = 0; // restarts item stagger on every open
   late final _drawerAnim = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 420));
@@ -274,7 +273,6 @@ class _MainShellState extends State<MainShell>
 
   void _setDrawer(bool open) {
     setState(() {
-      _drawerOpen = open;
       if (open) _drawerEpoch++;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
