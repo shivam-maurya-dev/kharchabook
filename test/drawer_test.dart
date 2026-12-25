@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     // Settings is pinned in the drawer footer; scroll for money section.
     expect(find.text(state.t('settings')), findsOneWidget);
-    expect(find.text('KharchaBook v2.8.0'), findsOneWidget);
+    expect(find.text('KharchaBook v2.8.1'), findsOneWidget);
     await tester.scrollUntilVisible(find.text(state.t('categories')), 120,
         scrollable: find.byType(Scrollable).first);
     for (final label in [
