@@ -25,9 +25,10 @@ No account, no server, no ads: your money data never leaves your phone.
 - 🫧 **Liquid Glass tab bar** — floating frosted-glass pill; the
   selected tab's liquid bubble slides, stretches and settles with an
   elastic wobble (same Home / History / Reports / Settings tabs)
-- ✨ **Mobile UI patterns** — swipe-to-edit/delete in History (with
-  Undo), skeleton loading placeholders, goal-creation Stepper, and a
-  speed-dial Add button (Expense / Income / Transfer / Scan bill)
+- ✨ **Mobile UI patterns** — partial swipe in History revealing
+  View / Edit / Delete (3D flip-in, card stays visible), skeleton
+  loading placeholders, goal-creation Stepper, and a
+  speed-dial Add button (Expense / Income / Transfer)
 - ☰ **Side menu** — hamburger button opens every feature (udhaar, split, cards/EMI, calendar, templates, wallets, budgets, goals, reminders, categories); bottom bar keeps Home, History, Reports, Settings, and Settings holds only settings
 
 - 💰 **Income, expenses & transfers** between wallets
@@ -36,8 +37,10 @@ No account, no server, no ads: your money data never leaves your phone.
 - 🏁 **Savings goals** — target, saved amount and progress bar
 - 🔔 **Bill reminders** — local notifications, overdue highlighting; paying records the expense
 - 🔁 **Recurring transactions** — daily/weekly/monthly/yearly, auto-posted on app start
-- 📊 **Reports** — month picker, category pie chart and 6-month expense bar chart
-- 🔍 **History** — search, filter by type/category, sort by date/amount
+- 📊 **Reports** — date-range filter (presets + custom), animated 3D
+  summary cards, donut + category bars, income-vs-expense bars,
+  daily trend line, top expenses, wallet split and insights
+- 🔍 **History** — search, date-range + type/category filters, sort by date/amount
 - 📄 **Export** — PDF report and CSV, share on WhatsApp or email
 - 💾 **Backup & restore** — validated JSON backup (incl. categories/settings), file restore, CSV import/export
 - 🔐 **PIN lock** — animated domino PIN entry (correct PIN topples the

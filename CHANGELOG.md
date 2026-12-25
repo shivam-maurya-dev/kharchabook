@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.8.0] - 2026-12-25
+### Fixed — user-reported UI issues + professional Reports
+- History swipe is now partial: swipe left reveals View / Edit /
+  Delete on the right while the card stays visible (3D flip-in
+  actions); swipe right or tap the card to close. View opens an
+  animated transaction detail sheet
+- Delete confirmation is a 3D flip-in dialog with glowing icon
+- Add (speed-dial) button no longer hides behind the Liquid Glass
+  tab bar; Scan option removed from the speed dial (Expense /
+  Income / Transfer only; scanner stays inside the Add form)
+- Save button pinned above the Android navigation bar in Add
+  Transaction and Bill Review; every page checked — bottom content
+  and buttons clear the glass tab bar and the phone nav bar
+- Sidebar opens with a 3D animated swing (content scales/tilts,
+  items stagger in), clear gradient header with balance, Settings +
+  version pinned in the footer
+- Reports rebuilt big-level: animated 3D summary cards, donut +
+  category bars, income-vs-expense bars, daily trend line, top
+  expenses, wallet split and insights
+- Date-range filter (All / Today / This week / This month / Last 30
+  days / Custom) in both Reports and History
+
 ## [2.7.0] - 2026-12-25
 ### Changed — Liquid Glass animated bottom tab bar (UI only)
 - The bottom bar is now a floating frosted-glass pill (backdrop blur,
