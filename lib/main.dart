@@ -16,6 +16,7 @@ import 'presentation/screens/reports_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
 import 'presentation/widgets/app_drawer.dart';
+import 'presentation/widgets/ui_patterns.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -171,9 +172,8 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   }
 
   Future<void> _init() async {
-    try {
-      await _state.load().timeout(const Duration(seconds: 20));
-    } catch (e) { debugPrint('load timeout/error: $e'); }
+    // Onboarding/PIN flags first (fast), so Home/History can show
+    // skeleton placeholders while the database load runs.
     try {
       _onboardingDone = await SettingsService.onboardingDone();
       _pinRequired = await SettingsService.hasPin();
@@ -181,6 +181,10 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       debugPrint('settings read failed: $e');
       _onboardingDone = true; _pinRequired = false;
     }
+    if (mounted) setState(() {});
+    try {
+      await _state.load().timeout(const Duration(seconds: 20));
+    } catch (e) { debugPrint('load timeout/error: $e'); }
     if (mounted) {
       setState(() {});
       WidgetsBinding.instance
@@ -221,8 +225,9 @@ class _KharchaBookAppState extends State<KharchaBookApp>
         ),
           ));
     }
-    if (_onboardingDone == null || _state.loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_onboardingDone == null) {
+      return const Scaffold(
+          appBar: _SkeletonAppBar(), body: HomeSkeleton());
     }
     if (!_onboardingDone!) {
       return OnboardingScreen(onDone: () {
@@ -295,4 +300,12 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+}
+
+class _SkeletonAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _SkeletonAppBar();
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  @override
+  Widget build(BuildContext context) => AppBar(title: const Text('KharchaBook'));
 }
