@@ -7,7 +7,7 @@ import 'package:kharchabook/presentation/widgets/app_drawer.dart';
 void main() {
   testWidgets('drawer lists tabs and every feature, header shows balance',
       (tester) async {
-    tester.view.physicalSize = const Size(800, 1800); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset); final state = AppState();
+    final state = AppState();
     var tab = -1;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -43,8 +43,10 @@ void main() {
     expect(tab, 2);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    // Scroll the drawer to the money section + settings.
-    await tester.scrollUntilVisible(find.text(state.t('settings')), 120,
+    // Settings is pinned in the drawer footer; scroll for money section.
+    expect(find.text(state.t('settings')), findsOneWidget);
+    expect(find.text('KharchaBook v2.8.0'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(state.t('categories')), 120,
         scrollable: find.byType(Scrollable).first);
     for (final label in [
       state.t('wallets'),
@@ -61,7 +63,7 @@ void main() {
 
   testWidgets('settings holds only settings, no feature entries',
       (tester) async {
-    tester.view.physicalSize = const Size(800, 1800); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset); final state = AppState();
+    final state = AppState();
     await tester.pumpWidget(
         MaterialApp(home: SettingsScreen(state: state)));
     await tester.pumpAndSettle();
