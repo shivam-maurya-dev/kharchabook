@@ -162,23 +162,61 @@ class _PinScreenState extends State<PinScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.lock, size: 56, color: scheme.primary),
-                    const SizedBox(height: 20),
-                    Text('Enter PIN',
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 6),
-                    Text(
-                      _phase == _Phase.success
-                          ? 'Welcome back!'
-                          : 'Tap your 4-digit PIN',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 36),
-                    DominoPinBoxes(
-                      filledCount: _digits.length,
-                      state: _dominoState,
-                      onAnimationComplete: _onAnimationComplete,
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(18, 22, 18, 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.shadow.withValues(alpha: 0.14),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            switch (_phase) {
+                              _Phase.checking => 'Checking...',
+                              _Phase.success => 'Welcome back!',
+                              _Phase.failure => 'Wrong PIN',
+                              _Phase.entering => 'Enter the 4-digit PIN',
+                            },
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(
+                                  color: _phase == _Phase.failure
+                                      ? const Color(0xFFDC2626)
+                                      : _phase == _Phase.success
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFF1F2937),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _phase == _Phase.success
+                                ? 'Dominoes down — unlocking'
+                                : 'The pendulum knocks your PIN over',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                    color: const Color(0xFF6B7280)),
+                          ),
+                          DominoPinBoxes(
+                            filledCount: _digits.length,
+                            digits: _digits,
+                            state: _dominoState,
+                            onAnimationComplete: _onAnimationComplete,
+                          ),
+                        ],
+                      ),
                     ),
                     // Reserved height so the keypad never jumps when an
                     // error appears.

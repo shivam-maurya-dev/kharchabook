@@ -213,7 +213,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.5.0'),
+          title: Text('KharchaBook v2.5.1'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),
@@ -243,6 +243,7 @@ Future<void> _pinDialog(BuildContext context) async {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               DominoPinBoxes(
                 filledCount: newC.text.length,
+                digits: newC.text,
                 state: dominoState,
                 boxWidth: 40,
                 onAnimationComplete: () {
