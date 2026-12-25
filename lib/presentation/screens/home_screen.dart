@@ -29,7 +29,8 @@ class HomeScreen extends StatelessWidget {
           title: const Text('KharchaBook')),
       // Lifted clear of the floating Liquid Glass tab bar.
       floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: bottomClearance(context, tabBar: true) - 8),
+        // Just above the glass bar (small gap) — not floating high.
+        padding: EdgeInsets.only(bottom: bottomClearance(context, tabBar: true) - 96),
         child: SpeedDialFab(
         label: state.t('add'),
         actions: [

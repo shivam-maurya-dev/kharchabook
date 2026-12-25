@@ -38,7 +38,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late String _category = widget.existing?.category ?? 'Food';
   late String _wallet = widget.existing?.wallet ?? 'Cash';
   late String _toWallet = widget.existing?.toWallet ?? 'Bank';
-  late String _mode = widget.existing?.paymentMode ?? 'Cash';
   late DateTime _date = widget.existing?.date ?? DateTime.now();
   late bool _recurring = widget.existing?.isRecurring ?? false;
   late String _recurrence = widget.existing?.recurrence ?? 'monthly';
@@ -121,9 +120,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (suggestion.category != null) {
       setState(() => _category = suggestion.category!);
     }
-    if (learned.paymentMode.isNotEmpty) {
-      setState(() => _mode = learned.paymentMode);
-    }
+    final modeWallet =
+        widget.state.walletForPaymentMode(learned.paymentMode);
+    if (modeWallet != null) setState(() => _wallet = modeWallet);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(learned.kind == BillKind.upi
             ? '${learned.app} screenshot read: amount, payee and date filled'
@@ -188,9 +187,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (fill.date != null) _date = fill.date!;
       if (fill.category != null) _category = fill.category!;
       if (fill.toWallet != null) _toWallet = fill.toWallet!;
-      if (const ['Cash', 'UPI', 'Card', 'Bank'].contains(fill.paymentMode)) {
-        _mode = fill.paymentMode;
-      }
+      final modeWallet =
+          widget.state.walletForPaymentMode(fill.paymentMode);
+      if (modeWallet != null) _wallet = modeWallet;
     });
     if (fill.amount != null) {
       _amount.text = fill.amount!.toStringAsFixed(2);
@@ -334,7 +333,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       type: _type,
       date: _date,
       note: _note.text.trim(),
-      paymentMode: _mode,
+      paymentMode: widget.state.paymentModeForWallet(_wallet),
       wallet: _wallet,
       toWallet: _type == TxnType.transfer ? _toWallet : '',
       isRecurring: _recurring,
@@ -366,7 +365,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           category: _category,
           vpa: _scanned?.vpa ?? '',
           gstin: _scanned?.gstin ?? '',
-          paymentMode: _mode,
+          paymentMode: widget.state.paymentModeForWallet(_wallet),
           preferredAmountLabel:
               picked == null ? '' : BillParser.learnableAmountLabel(picked),
         );
@@ -527,7 +526,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           DropdownButtonFormField<String>(
             value: _wallet,
             decoration: InputDecoration(
-                labelText: _type == TxnType.transfer ? 'From wallet' : widget.state.t('wallet'),
+                labelText: switch (_type) {
+                  TxnType.expense => 'Paid from',
+                  TxnType.income => 'Received in',
+                  TxnType.transfer => 'From wallet',
+                },
                 border: const OutlineInputBorder()),
             items: walletNames
                 .map((w) => DropdownMenuItem(value: w, child: Text(w)))
@@ -548,16 +551,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               onChanged: (v) => setState(() => _toWallet = v!),
             ),
           ],
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            value: _mode,
-            decoration: const InputDecoration(
-                labelText: 'Payment mode', border: OutlineInputBorder()),
-            items: const ['Cash', 'UPI', 'Card', 'Bank']
-                .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                .toList(),
-            onChanged: (v) => setState(() => _mode = v!),
-          ),
           const SizedBox(height: 16),
           ListTile(
             contentPadding: EdgeInsets.zero,

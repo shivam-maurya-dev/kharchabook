@@ -250,9 +250,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const SizedBox(height: 16),
             for (final (i, row) in <(String, String)>[
               ('Type', t.type.name),
-              ('Wallet', t.wallet),
-              if (t.toWallet.isNotEmpty) ('To wallet', t.toWallet),
-              ('Payment mode', t.paymentMode),
+              if (t.type == TxnType.transfer) ...[
+                ('From wallet', t.wallet),
+                if (t.toWallet.isNotEmpty) ('To wallet', t.toWallet),
+              ] else
+                (t.type == TxnType.income ? 'Received in' : 'Paid from',
+                    t.wallet),
               if (t.payee.isNotEmpty) ('Payee', t.payee),
               if (t.note.isNotEmpty) ('Note', t.note),
               if (t.tags.isNotEmpty) ('Tags', t.tags),

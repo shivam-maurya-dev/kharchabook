@@ -39,7 +39,6 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
   late String _category;
   late bool _categoryLearned;
   late String _wallet;
-  late String _mode;
   bool _saveAnyway = false;
   bool _saving = false;
 
@@ -54,9 +53,11 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
     _wallet = _bill.kind == BillKind.upi && wallets.contains('UPI')
         ? 'UPI'
         : (wallets.isEmpty ? 'Cash' : wallets.first);
-    _mode = _bill.paymentMode.isNotEmpty
-        ? _bill.paymentMode
-        : (_bill.kind == BillKind.upi ? 'UPI' : 'Cash');
+    // Scanned mode picks the matching wallet; one 'Paid from' field.
+    _wallet = widget.state.walletForPaymentMode(_bill.paymentMode) ??
+        (_bill.kind == BillKind.upi
+            ? (widget.state.walletForPaymentMode('UPI') ?? _wallet)
+            : _wallet);
     if (_bill.invoiceNo.isNotEmpty) _note.text = 'Bill ${_bill.invoiceNo}';
   }
 
@@ -177,7 +178,7 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
         type: _isIncome ? TxnType.income : TxnType.expense,
         date: _date,
         note: noteParts.join(' • '),
-        paymentMode: _mode,
+        paymentMode: widget.state.paymentModeForWallet(_wallet),
         wallet: _wallet,
         attachmentPath: widget.imagePath,
         payee: _merchant.text.trim(),
@@ -194,7 +195,7 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
         category: _category,
         vpa: _bill.vpa,
         gstin: _bill.gstin,
-        paymentMode: _mode,
+        paymentMode: widget.state.paymentModeForWallet(_wallet),
         // Remember which label the correct amount sat next to, so the
         // next bill from this merchant pre-selects that amount.
         preferredAmountLabel:
@@ -424,36 +425,21 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
           }),
         ),
         const SizedBox(height: 16),
-        Row(children: [
-          Expanded(
-            child: DropdownButtonFormField<String>(
-              value: widget.state.wallets.any((w) => w.name == _wallet)
-                  ? _wallet
-                  : (widget.state.wallets.isEmpty
-                      ? null
-                      : widget.state.wallets.first.name),
-              decoration: const InputDecoration(
-                  labelText: 'Wallet', border: OutlineInputBorder()),
-              items: widget.state.wallets
-                  .map((w) =>
-                      DropdownMenuItem(value: w.name, child: Text(w.name)))
-                  .toList(),
-              onChanged: (v) => setState(() => _wallet = v!),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: DropdownButtonFormField<String>(
-              value: _mode,
-              decoration: const InputDecoration(
-                  labelText: 'Payment mode', border: OutlineInputBorder()),
-              items: const ['Cash', 'UPI', 'Card', 'Bank']
-                  .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                  .toList(),
-              onChanged: (v) => setState(() => _mode = v!),
-            ),
-          ),
-        ]),
+        DropdownButtonFormField<String>(
+          value: widget.state.wallets.any((w) => w.name == _wallet)
+              ? _wallet
+              : (widget.state.wallets.isEmpty
+                  ? null
+                  : widget.state.wallets.first.name),
+          decoration: InputDecoration(
+              labelText: _isIncome ? 'Received in' : 'Paid from',
+              border: const OutlineInputBorder()),
+          items: widget.state.wallets
+              .map((w) =>
+                  DropdownMenuItem(value: w.name, child: Text(w.name)))
+              .toList(),
+          onChanged: (v) => setState(() => _wallet = v!),
+        ),
         const SizedBox(height: 16),
         TextField(
           controller: _note,
