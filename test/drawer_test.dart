@@ -26,6 +26,10 @@ void main() {
 
     expect(find.text('KharchaBook'), findsOneWidget);
     expect(find.text(state.t('totalBalance')), findsOneWidget);
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
     for (final label in [
       state.t('home'),
       state.t('history'),
