@@ -53,7 +53,10 @@ void main() {
     expect(find.byKey(const ValueKey('domino-scene')), findsOneWidget);
     await tester.pumpWidget(
         _host(DominoPinState.success, onComplete: () => completed = true));
-    await tester.pump(DominoPinBoxes.successDuration);
+    // First pump starts the ticker; then run past the full duration.
+    await tester.pump();
+    await tester
+        .pump(DominoPinBoxes.successDuration + const Duration(milliseconds: 100));
     await tester.pump();
     expect(completed, isTrue);
   });
@@ -62,7 +65,10 @@ void main() {
     var completed = false;
     await tester.pumpWidget(
         _host(DominoPinState.failure, onComplete: () => completed = true));
-    await tester.pump(DominoPinBoxes.failureDuration);
+    // Post-frame callback starts the animation on the next frame.
+    await tester.pump();
+    await tester
+        .pump(DominoPinBoxes.failureDuration + const Duration(milliseconds: 100));
     await tester.pump();
     expect(completed, isTrue);
   });
