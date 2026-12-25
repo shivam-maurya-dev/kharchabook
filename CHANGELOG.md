@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.7.0] - 2026-12-25
+### Changed — Liquid Glass animated bottom tab bar (UI only)
+- The bottom bar is now a floating frosted-glass pill (backdrop blur,
+  translucent theme tint, bright top edge highlight, soft shadow);
+  content scrolls underneath it
+- The selected tab sits in a liquid glass bubble that slides to the
+  next tab with an elastic overshoot, stretching horizontally and
+  squashing vertically in proportion to the distance travelled, then
+  settles; rapid taps redirect it mid-flight
+- Press-scale dip + haptic tick on tap; selected icon/label emphasised
+- Same four tabs (Home / History / Reports / Settings) and the same
+  behaviour; drawer and speed-dial FAB unchanged (FAB lifted clear of
+  the floating bar, tab lists padded so nothing hides behind it)
+- Theme-aware across all 20 themes, light and dark; respects the
+  phone's "disable animations" setting
+
 ## [2.6.0] - 2026-12-25
 ### Added — mobile UI patterns (swipe, skeleton, stepper, speed dial)
 - History rows: swipe right to edit, swipe left to delete with

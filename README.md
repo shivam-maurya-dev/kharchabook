@@ -22,6 +22,9 @@ No account, no server, no ads: your money data never leaves your phone.
 
 ## Features
 
+- 🫧 **Liquid Glass tab bar** — floating frosted-glass pill; the
+  selected tab's liquid bubble slides, stretches and settles with an
+  elastic wobble (same Home / History / Reports / Settings tabs)
 - ✨ **Mobile UI patterns** — swipe-to-edit/delete in History (with
   Undo), skeleton loading placeholders, goal-creation Stepper, and a
   speed-dial Add button (Expense / Income / Transfer / Scan bill)
