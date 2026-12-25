@@ -363,14 +363,11 @@ class GoalsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Savings Goals')),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final name = await _textDialog(context, 'New goal', 'Goal name');
-          if (name == null || !context.mounted) return;
-          final target =
-              await _textDialog(context, name, 'Target amount', number: true);
-          if (target != null) {
-            await state.saveGoal(
-                SavingsGoal(name: name, target: double.parse(target)));
-          }
+          final goal = await showDialog<SavingsGoal>(
+            context: context,
+            builder: (_) => const GoalStepperDialog(),
+          );
+          if (goal != null) await state.saveGoal(goal);
         },
         child: const Icon(Icons.add),
       ),
@@ -582,6 +579,159 @@ class CategoriesScreen extends StatelessWidget {
               )),
         ],
       ]),
+    );
+  }
+}
+
+/// Goal creation as a 3-step Stepper (name -> target -> deadline),
+/// replacing the old chain of separate dialogs. Each step validates
+/// before Continue; Back returns without losing typed values.
+class GoalStepperDialog extends StatefulWidget {
+  const GoalStepperDialog();
+  @override
+  State<GoalStepperDialog> createState() => GoalStepperDialogState();
+}
+
+class GoalStepperDialogState extends State<GoalStepperDialog> {
+  final _name = TextEditingController();
+  final _target = TextEditingController();
+  final _nameForm = GlobalKey<FormState>();
+  final _targetForm = GlobalKey<FormState>();
+  int _step = 0;
+  DateTime? _deadline;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _target.dispose();
+    super.dispose();
+  }
+
+  bool get _stepValid => switch (_step) {
+        0 => _nameForm.currentState?.validate() ?? false,
+        1 => _targetForm.currentState?.validate() ?? false,
+        _ => true,
+      };
+
+  void _continue() {
+    if (!_stepValid) return;
+    if (_step < 2) {
+      setState(() => _step++);
+    } else {
+      Navigator.pop(
+          context,
+          SavingsGoal(
+            name: _name.text.trim(),
+            target: double.parse(_target.text.trim()),
+            deadline: _deadline,
+          ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New goal'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Stepper(
+          currentStep: _step,
+          onStepTapped: (i) {
+            if (i < _step || _stepValid) setState(() => _step = i);
+          },
+          onStepContinue: _continue,
+          onStepCancel: () {
+            if (_step > 0) {
+              setState(() => _step--);
+            } else {
+              Navigator.pop(context);
+            }
+          },
+          controlsBuilder: (context, details) => Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Row(children: [
+              FilledButton(
+                onPressed: details.onStepContinue,
+                child: Text(_step == 2 ? 'Create goal' : 'Continue'),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: details.onStepCancel,
+                child: Text(_step == 0 ? 'Cancel' : 'Back'),
+              ),
+            ]),
+          ),
+          steps: [
+            Step(
+              title: const Text('Goal name'),
+              isActive: _step >= 0,
+              state: _step > 0 ? StepState.complete : StepState.indexed,
+              content: Form(
+                key: _nameForm,
+                child: TextFormField(
+                  controller: _name,
+                  autofocus: true,
+                  validator: (v) => Validators.required(v, 'Goal name'),
+                  decoration: const InputDecoration(
+                      labelText: 'Goal name',
+                      hintText: 'Phone, bike, trip...'),
+                ),
+              ),
+            ),
+            Step(
+              title: const Text('Target amount'),
+              isActive: _step >= 1,
+              state: _step > 1 ? StepState.complete : StepState.indexed,
+              content: Form(
+                key: _targetForm,
+                child: TextFormField(
+                  controller: _target,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  validator: Validators.amount,
+                  decoration:
+                      const InputDecoration(labelText: 'Target amount'),
+                ),
+              ),
+            ),
+            Step(
+              title: const Text('Deadline (optional)'),
+              isActive: _step >= 2,
+              content: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_deadline == null
+                        ? 'No deadline set'
+                        : 'By ${DateFormat('dd MMM yyyy').format(_deadline!)}'),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: const Text('Pick date'),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _deadline ??
+                                DateTime.now().add(const Duration(days: 90)),
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null) {
+                            setState(() => _deadline = picked);
+                          }
+                        },
+                      ),
+                      if (_deadline != null)
+                        TextButton(
+                          onPressed: () => setState(() => _deadline = null),
+                          child: const Text('Clear'),
+                        ),
+                    ]),
+                  ]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

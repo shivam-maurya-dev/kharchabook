@@ -14,7 +14,14 @@ import 'bill_review_screen.dart';
 class AddTransactionScreen extends StatefulWidget {
   final AppState state;
   final Txn? existing;
-  const AddTransactionScreen({super.key, required this.state, this.existing});
+  final TxnType? initialType;
+  final bool autoScan;
+  const AddTransactionScreen(
+      {super.key,
+      required this.state,
+      this.existing,
+      this.initialType,
+      this.autoScan = false});
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
 }
@@ -26,7 +33,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
   late final _payee = TextEditingController(text: widget.existing?.payee ?? '');
   late final _tags = TextEditingController(text: widget.existing?.tags ?? '');
-  late TxnType _type = widget.existing?.type ?? TxnType.expense;
+  late TxnType _type = widget.existing?.type ?? widget.initialType ?? TxnType.expense;
   late String _category = widget.existing?.category ?? 'Food';
   late String _wallet = widget.existing?.wallet ?? 'Cash';
   late String _toWallet = widget.existing?.toWallet ?? 'Bank';
@@ -41,6 +48,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _scanConfirmed = false; // duplicate/failed warning accepted on save
   String _scanWarning = ''; // e.g. received screenshot on Expense tab
   int _payeeFieldVersion = 0; // recreates payee field so scans show
+
+  @override
+  void initState() {
+    super.initState();
+    // Speed-dial "Scan": open straight into the document scanner.
+    if (widget.autoScan) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scanBill());
+    }
+  }
 
   @override
   void dispose() {

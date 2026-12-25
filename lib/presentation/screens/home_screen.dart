@@ -4,6 +4,8 @@ import '../../core/calculations.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/ui_patterns.dart';
+import '../../domain/transaction.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -24,16 +26,39 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
           leading: MenuButton(onPressed: onMenu),
           title: const Text('KharchaBook')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => AddTransactionScreen(state: state)),
-        ),
-        icon: const Icon(Icons.add),
-        label: Text(state.t('add')),
+      floatingActionButton: SpeedDialFab(
+        label: state.t('add'),
+        actions: [
+          SpeedDialAction(
+            icon: Icons.arrow_upward,
+            label: 'Expense',
+            onTap: () => _openAdd(context, TxnType.expense),
+          ),
+          SpeedDialAction(
+            icon: Icons.arrow_downward,
+            label: 'Income',
+            onTap: () => _openAdd(context, TxnType.income),
+          ),
+          SpeedDialAction(
+            icon: Icons.swap_horiz,
+            label: 'Transfer',
+            onTap: () => _openAdd(context, TxnType.transfer),
+          ),
+          SpeedDialAction(
+            icon: Icons.document_scanner_outlined,
+            label: 'Scan bill',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) =>
+                      AddTransactionScreen(state: state, autoScan: true)),
+            ),
+          ),
+        ],
       ),
-      body: RefreshIndicator(
+      body: state.loading
+          ? const HomeSkeleton()
+          : RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Card(
@@ -121,9 +146,16 @@ class HomeScreen extends StatelessWidget {
                 )),
           const SizedBox(height: 80),
         ]),
-      ),
+            ),
     );
   }
+
+  void _openAdd(BuildContext context, TxnType type) => Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                AddTransactionScreen(state: state, initialType: type)),
+      );
 
   Widget _mini(BuildContext c, String label, String value, Color color) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

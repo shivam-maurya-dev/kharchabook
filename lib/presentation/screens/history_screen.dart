@@ -3,6 +3,7 @@ import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/ui_patterns.dart';
 import 'add_transaction_screen.dart';
 
 enum SortBy { newest, oldest, amountHigh, amountLow }
@@ -20,9 +21,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   TxnType? _type;
   String? _category;
   SortBy _sort = SortBy.newest;
+  final _dismissedIds = <int>{}; // swiped away, delete in flight
 
   List<Txn> get _filtered {
-    var list = widget.state.txns.where((t) {
+    var list = widget.state.txns.where((t) => !_dismissedIds.contains(t.id)).where((t) {
       final q = _query.toLowerCase();
       final matchesQuery = q.isEmpty ||
           t.category.toLowerCase().contains(q) ||
@@ -57,7 +59,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       appBar: AppBar(
           leading: MenuButton(onPressed: widget.onMenu),
           title: Text(widget.state.t('history'))),
-      body: Column(children: [
+      body: widget.state.loading
+          ? const HistorySkeleton()
+          : Column(children: [
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
@@ -124,45 +128,92 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   itemCount: list.length,
                   itemBuilder: (c, i) {
                     final t = list[i];
-                    return TxnTile(
-                      txn: t,
-                      money: widget.state.money,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => AddTransactionScreen(
-                                state: widget.state, existing: t)),
+                    void openEdit() => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => AddTransactionScreen(
+                                  state: widget.state, existing: t)),
+                        );
+                    final scheme = Theme.of(context).colorScheme;
+                    return Dismissible(
+                      key: ValueKey('txn-${t.id}'),
+                      // Swipe right: edit. Swipe left: delete (confirm + undo).
+                      background: Container(
+                        color: scheme.primaryContainer,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.only(left: 20),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.edit_outlined,
+                              color: scheme.onPrimaryContainer),
+                          const SizedBox(width: 8),
+                          Text('Edit',
+                              style: TextStyle(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.bold)),
+                        ]),
                       ),
-                      onDelete: () async {
-                        if (await confirmDialog(context, 'Delete transaction?',
-                            'You can undo for a few seconds.')) {
-                          await widget.state.deleteTxn(t.id!);
-                          if (context.mounted) {
-                            showUndoSnackBar(
-                                context,
-                                'Transaction deleted',
-                                () => widget.state.saveTxn(Txn(
-                                      amount: t.amount,
-                                      category: t.category,
-                                      type: t.type,
-                                      date: t.date,
-                                      note: t.note,
-                                      paymentMode: t.paymentMode,
-                                      wallet: t.wallet,
-                                      toWallet: t.toWallet,
-                                      isRecurring: t.isRecurring,
-                                      recurrence: t.recurrence,
-                                      attachmentPath: t.attachmentPath,
-                                      recurringParentId: t.recurringParentId,
-                                    )));
-                          }
+                      secondaryBackground: Container(
+                        color: scheme.errorContainer,
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text('Delete',
+                              style: TextStyle(
+                                  color: scheme.onErrorContainer,
+                                  fontWeight: FontWeight.bold)),
+                          const SizedBox(width: 8),
+                          Icon(Icons.delete_outline,
+                              color: scheme.onErrorContainer),
+                        ]),
+                      ),
+                      confirmDismiss: (direction) async {
+                        if (direction == DismissDirection.startToEnd) {
+                          openEdit();
+                          return false;
+                        }
+                        return confirmDialog(context, 'Delete transaction?',
+                            'You can undo for a few seconds.');
+                      },
+                      onDismissed: (_) async {
+                        setState(() => _dismissedIds.add(t.id!));
+                        await widget.state.deleteTxn(t.id!);
+                        if (context.mounted) {
+                          showUndoSnackBar(
+                              context,
+                              'Transaction deleted',
+                              () => widget.state.saveTxn(Txn(
+                                    amount: t.amount,
+                                    category: t.category,
+                                    type: t.type,
+                                    date: t.date,
+                                    note: t.note,
+                                    paymentMode: t.paymentMode,
+                                    wallet: t.wallet,
+                                    toWallet: t.toWallet,
+                                    isRecurring: t.isRecurring,
+                                    recurrence: t.recurrence,
+                                    attachmentPath: t.attachmentPath,
+                                    recurringParentId: t.recurringParentId,
+                                    payee: t.payee,
+                                    tags: t.tags,
+                                    utr: t.utr,
+                                    vpa: t.vpa,
+                                    gstin: t.gstin,
+                                    source: t.source,
+                                    imageHash: t.imageHash,
+                                  )));
                         }
                       },
+                      child: TxnTile(
+                        txn: t,
+                        money: widget.state.money,
+                        onTap: openEdit,
+                      ),
                     );
                   },
                 ),
         ),
-      ]),
+          ]),
     );
   }
 }
