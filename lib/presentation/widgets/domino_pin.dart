@@ -44,8 +44,9 @@ class DominoPinBoxes extends StatefulWidget {
       case DominoPinState.entering:
         return 0;
       case DominoPinState.success:
-        final start = 0.24 + index * 0.155;
-        return Curves.easeInQuad.transform(local(start, start + 0.30));
+        // Last tile: 0.69..0.98, fully flat before t=1.
+        final start = 0.24 + index * 0.15;
+        return Curves.easeInQuad.transform(local(start, start + 0.29));
       case DominoPinState.failure:
         double fall;
         if (index == 0) {
@@ -71,7 +72,7 @@ class DominoPinBoxes extends StatefulWidget {
         return 0;
       case DominoPinState.success:
         return Curves.easeOut
-            .transform(local(0.24 + index * 0.155, 0.50 + index * 0.155));
+            .transform(local(0.24 + index * 0.15, 0.50 + index * 0.15));
       case DominoPinState.failure:
         final on = Curves.easeOut.transform(local(0.44, 0.62));
         final off = Curves.easeInOut.transform(local(0.86, 1));
