@@ -4,6 +4,7 @@ import '../../core/calculations.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/liquid_glass_tab_bar.dart';
 import '../widgets/ui_patterns.dart';
 import '../../domain/transaction.dart';
 import 'add_transaction_screen.dart';
@@ -26,7 +27,10 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
           leading: MenuButton(onPressed: onMenu),
           title: const Text('KharchaBook')),
-      floatingActionButton: SpeedDialFab(
+      // Lifted clear of the floating Liquid Glass tab bar.
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: kLiquidGlassBarClearance - 16),
+        child: SpeedDialFab(
         label: state.t('add'),
         actions: [
           SpeedDialAction(
@@ -55,12 +59,16 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
       body: state.loading
           ? const HomeSkeleton()
           : RefreshIndicator(
         onRefresh: state.refresh,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+                16, 16, 16, kLiquidGlassBarClearance + 72),
+            children: [
           Card(
             color: Theme.of(context).colorScheme.primaryContainer,
             child: Padding(

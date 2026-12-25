@@ -3,6 +3,7 @@ import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/liquid_glass_tab_bar.dart';
 import '../widgets/ui_patterns.dart';
 import 'add_transaction_screen.dart';
 
@@ -125,6 +126,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   title: 'Nothing found',
                   subtitle: 'Try a different search or filter.')
               : ListView.builder(
+                  padding: const EdgeInsets.only(
+                      bottom: kLiquidGlassBarClearance + 16),
                   itemCount: list.length,
                   itemBuilder: (c, i) {
                     final t = list[i];

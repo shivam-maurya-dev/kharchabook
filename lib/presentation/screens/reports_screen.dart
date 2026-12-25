@@ -7,6 +7,7 @@ import '../../domain/category.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
+import '../widgets/liquid_glass_tab_bar.dart';
 
 class ReportsScreen extends StatefulWidget {
   final AppState state;
@@ -81,7 +82,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               icon: Icons.bar_chart,
               title: 'No data yet',
               subtitle: 'Add transactions to see charts and reports.')
-          : ListView(padding: const EdgeInsets.all(16), children: [
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                  16, 16, 16, kLiquidGlassBarClearance + 16),
+              children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
