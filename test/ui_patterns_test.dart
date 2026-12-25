@@ -101,8 +101,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).last, '50000');
     await tester.tap(find.text('Continue').hitTestable().first);
     await tester.pumpAndSettle();
-    expect(find.text('Create goal'), findsOneWidget);
-    await tester.tap(find.text('Create goal'));
+    expect(find.text('Create goal').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Create goal').hitTestable().first);
     await tester.pumpAndSettle();
     expect(result?.name, 'Bike');
     expect(result?.target, 50000);
