@@ -56,7 +56,7 @@ class TxnTile extends StatelessWidget {
       ),
       title: Text(isTransfer ? '${txn.wallet} → ${txn.toWallet}' : txn.category),
       subtitle: Text(
-          '${DateFormat('dd MMM yyyy').format(txn.date)} • ${txn.wallet} • ${txn.paymentMode}'
+          '${DateFormat('dd MMM yyyy').format(txn.date)} • ${txn.wallet}'
           '${txn.isRecurring ? ' • ${txn.recurrence}' : ''}'
           '${txn.note.isEmpty ? '' : ' • ${txn.note}'}'
           '${txn.attachmentPath.isEmpty ? '' : ' • 📎 bill photo'}'),
