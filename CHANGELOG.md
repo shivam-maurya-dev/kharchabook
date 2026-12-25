@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1] - 2026-12-25
+### Changed — domino PIN rebuilt as 3D scene
+- White card, diagonal isometric domino tiles with digits, side/top
+  thickness, ground track and shadows; pendulum ball strikes first tile
+- Correct PIN: tiles turn green and topple flat in sequence
+- Wrong PIN: tiles turn red, fall stops at second tile, "Wrong PIN"
+
 ## [2.5.0] - 2026-12-25
 ### Added — animated domino PIN entry
 - The PIN unlock screen is now a domino keypad screen: the four PIN
