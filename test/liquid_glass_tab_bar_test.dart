@@ -11,7 +11,7 @@ const _tabs = [
 ];
 
 Widget _app(int index, ValueChanged<int> onSelected,
-        {bool dark = false, VoidCallback? onCenterTap}) =>
+        {bool dark = false}) =>
     MaterialApp(
       theme: ThemeData(
           brightness: dark ? Brightness.dark : Brightness.light,
@@ -23,7 +23,6 @@ Widget _app(int index, ValueChanged<int> onSelected,
           selectedIndex: index,
           onSelected: onSelected,
           tabs: _tabs,
-          onCenterTap: onCenterTap,
         ),
       ),
     );
@@ -86,28 +85,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('centre Add circle is an action, not a selectable tab',
-      (tester) async {
-    var selected = 0;
-    var centreTaps = 0;
-    await tester.pumpWidget(StatefulBuilder(builder: (context, setState) {
-      return _app(selected, (i) => setState(() => selected = i),
-          onCenterTap: () => centreTaps++);
-    }));
-    expect(find.byIcon(Icons.add), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-    expect(centreTaps, 1);
-    expect(selected, 0); // selection unchanged
-    // Tabs on both sides of the circle still report their own index.
-    await tester.tap(find.text('Reports'));
-    await tester.pump();
-    expect(selected, 2);
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.tap(find.text('History'));
-    await tester.pump();
-    expect(selected, 1);
-    await tester.pump(const Duration(milliseconds: 700));
+  testWidgets('no centre Add button in the bar', (tester) async {
+    await tester.pumpWidget(_app(0, (_) {}));
+    expect(find.byIcon(Icons.add), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
