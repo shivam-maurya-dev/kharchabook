@@ -23,6 +23,25 @@ No account, no server, no ads: your money data never leaves your phone.
 ## Features
 - Voice entry (Hinglish/Hindi/Gujarati/English, on-device parsing, preview before save)
 
+### v2.13 — Mega update (All Features hub in the side menu)
+- 📚 **Books** — Personal / Home / Shop / Freelance ledgers, switch anytime
+- 🗑️ **Trash** — soft delete with restore; totals exclude trashed entries
+- 🏦 **Bank statement import** — duplicates skipped, merchants cleaned
+  and auto-categorised, one-tap undo of the whole import
+- 🔒 **Encrypted backup** — password-protected backup + auto-backup
+  reminder (backup format v8, older backups still restore)
+- 📈 **Forecast**, ✉️ **envelopes** with rollover, 🔖 **saved views**,
+  🏷️ **subcategories**
+- 🧾 **GST & tax** — GST rate per entry, tax documents/ITC, CA CSV
+  export for the financial year, per-person statement PDF
+- ✅ **Reconciliation** — cleared flags + real-vs-app balance checks
+- ✈️ **Travel books** (multi-currency, rate + budget), 💳 **debts**
+  (APR / minimum payment), 🔐 **month lock**, edit history
+- 🇮🇳 **Lakh format** (₹1.25 L) and **large text** options
+- 📱 **Widget** with today + safe-to-spend and Add/Voice buttons
+  (masked when hidden/PIN-locked), **Quick Settings tile**, voice /
+  all-features shortcuts, deep links and share-text quick-add
+
 - 🫧 **Liquid Glass tab bar** — floating frosted-glass pill; the
   selected tab's liquid bubble slides, stretches and settles with an
   elastic wobble (same Home / History / Reports / Settings tabs)

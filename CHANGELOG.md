@@ -1,5 +1,39 @@
 # Changelog
 
+## [2.13.0] - 2026-12-27
+### Added — Mega update (All Features hub in the side menu)
+1. Books — separate Personal / Home / Shop / Freelance ledgers
+   (plus your own), switch the active book anytime
+2. Trash — deleted entries go to trash first; restore or delete
+   permanently, totals never count trashed entries
+3. Bank statement import — duplicate rows are skipped, merchants
+   are cleaned and auto-categorised, whole import can be undone
+4. Encrypted backup — password-protected backup file, plus an
+   auto-backup reminder (default every 7 days)
+5. Forecast — projected balance / spending outlook
+6. GST & tax — GST rate per entry, tax documents with ITC, and a
+   CA/accountant CSV export for the financial year
+7. Envelopes — assign money to envelopes per month, with rollover
+8. Saved views — save search/tag/category filters for one-tap reuse
+9. Subcategories — finer categories under each main category
+10. Reconciliation — mark entries cleared against the bank
+    statement and record real-vs-app balance checks
+11. Travel books — trip ledger in another currency with exchange
+    rate and budget
+12. Debts — track loans/cards with APR and minimum payment
+13. Month lock — lock a finished month so entries cannot be
+    added or edited in it
+14. Lakh format (₹1.25 L) and large-text display options
+15. Widget & shortcuts — home widget now shows today + safe-to-
+    spend with Add / Voice buttons (masked when balances are
+    hidden or the app is PIN-locked), Quick Settings tile,
+    voice / all-features app shortcuts, kharchabook:// deep links
+    and share-text into quick-add
+- Edit history is recorded for edited/trashed entries; per-person
+  (udhaar) statement PDF export
+- Database schema v8 and backup format v8 (older backups still
+  restore; new tables are included in backup)
+
 ## [2.12.0] - 2026-12-26
 ### Added
 - The voice mic button on Home is now draggable: slide it smoothly

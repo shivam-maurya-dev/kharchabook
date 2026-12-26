@@ -1,7 +1,7 @@
 name: kharchabook
 description: KharchaBook - offline-first expense tracker for Indian users. Track income, expenses, budgets and reports. No server, data stays on your phone.
 publish_to: 'none'
-version: 2.12.0+23
+version: 2.13.0+24
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -20,6 +20,8 @@ dependencies:
   shared_preferences: ^2.3.2
   path_provider: ^2.1.4
   crypto: ^3.0.3
+  archive: ^3.6.1
+  xml: ^6.5.0
   flutter_local_notifications: ^17.2.2
   timezone: ^0.9.4
   file_picker: ^10.3.3
