@@ -128,7 +128,9 @@ class WalletsScreen extends StatelessWidget {
   final AppState state;
   const WalletsScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Wallets & Accounts')),
       floatingActionButton: FloatingActionButton(
@@ -156,82 +158,83 @@ class WalletsScreen extends StatelessWidget {
               padding: EdgeInsets.only(bottom: bottomClearance(context) + 64),
               children: state.wallets.map((w) {
                 final bal = state.walletBalance(w);
-                return Card(
-                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: ListTile(
-                    leading: Icon(
-                      w.type == 'Bank'
-                          ? Icons.account_balance
-                          : w.type == 'UPI'
-                              ? Icons.phone_android
-                              : Icons.payments,
-                      size: 32,
-                    ),
-                    title: Text(w.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                        '${w.type} • Opening ${state.money(w.openingBalance)}'),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(state.money(bal),
+                Future<void> edit() async {
+                  final edited = await _walletDialog(context, existing: w);
+                  if (edited == null) return;
+                  if (edited.name != w.name &&
+                      state.wallets.any((x) => x.name == edited.name)) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content:
+                              Text('A wallet with this name already exists')));
+                    }
+                    return;
+                  }
+                  try {
+                    await state.updateWallet(edited, w.name);
+                  } catch (e) {
+                    if (context.mounted) showErrorSnackBar(context, e);
+                  }
+                }
+
+                Future<void> delete() async {
+                  if (state.wallets.length <= 1) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('At least one wallet is required')));
+                    return;
+                  }
+                  if (state.walletInUse(w.name)) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content:
+                            Text('Wallet has transactions, cannot delete')));
+                    return;
+                  }
+                  if (await confirmDialog(context, 'Delete wallet?',
+                      'Delete "${w.name}"? You can undo for a few seconds.')) {
+                    await state.deleteWallet(w.id!);
+                    if (context.mounted) {
+                      showUndoSnackBar(
+                          context, 'Wallet deleted', () => state.addWallet(w));
+                    }
+                  }
+                }
+
+                void view() => showDetailSheet(
+                      context,
+                      title: w.name,
+                      subtitle: w.type,
+                      rows: [
+                        ('Type', w.type),
+                        ('Opening balance', state.money(w.openingBalance)),
+                        ('Current balance', state.money(bal)),
+                      ],
+                      onEdit: edit,
+                      onDelete: delete,
+                    );
+                return SwipeActionRow(
+                  key: ValueKey('wallet-${w.id ?? w.name}'),
+                  actions: viewEditDeleteActions(context,
+                      onView: view, onEdit: edit, onDelete: delete),
+                  child: Card(
+                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: ListTile(
+                      leading: Icon(
+                        w.type == 'Bank'
+                            ? Icons.account_balance
+                            : w.type == 'UPI'
+                                ? Icons.phone_android
+                                : Icons.payments,
+                        size: 32,
+                      ),
+                      title: Text(w.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                          '${w.type} • Opening ${state.money(w.openingBalance)}'),
+                      trailing: Text(state.money(bal),
                           style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: bal < 0 ? Colors.red : Colors.green)),
-                      IconButton(
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: 'Edit wallet',
-                        onPressed: () async {
-                          final edited =
-                              await _walletDialog(context, existing: w);
-                          if (edited == null) return;
-                          if (edited.name != w.name &&
-                              state.wallets
-                                  .any((x) => x.name == edited.name)) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text(
-                                          'A wallet with this name already exists')));
-                            }
-                            return;
-                          }
-                          try {
-                            await state.updateWallet(edited, w.name);
-                          } catch (e) {
-                            if (context.mounted) {
-                              showErrorSnackBar(context, e);
-                            }
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Delete wallet',
-                        onPressed: () async {
-                          if (state.wallets.length <= 1) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        'At least one wallet is required')));
-                            return;
-                          }
-                          if (state.walletInUse(w.name)) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        'Wallet has transactions, cannot delete')));
-                            return;
-                          }
-                          if (await confirmDialog(context, 'Delete wallet?',
-                              'Delete "${w.name}"? You can undo for a few seconds.')) {
-                            await state.deleteWallet(w.id!);
-                            if (context.mounted) {
-                              showUndoSnackBar(context, 'Wallet deleted',
-                                  () => state.addWallet(w));
-                            }
-                          }
-                        },
-                      ),
-                    ]),
+                    ),
                   ),
                 );
               }).toList(),
@@ -245,7 +248,9 @@ class BudgetsScreen extends StatelessWidget {
   final AppState state;
   const BudgetsScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     final current = state.budgets
         .where((b) => b.month == state.now.month && b.year == state.now.year)
         .toList();
@@ -267,53 +272,96 @@ class BudgetsScreen extends StatelessWidget {
                 final usage = Calculations.budgetUsage(spent, b.limit);
                 final over = Calculations.isOverBudget(spent, b.limit);
                 final near = Calculations.isNearBudget(spent, b.limit);
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Expanded(
-                                child: Text(b.category,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold))),
-                            if (over)
-                              Chip(
-                                  label: const Text('Over budget'),
-                                  backgroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .errorContainer)
-                            else if (near)
-                              const Chip(label: Text('Near limit')),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () async {
-                                if (await confirmDialog(
-                                    context,
-                                    'Delete budget?',
-                                    'Delete ${b.category} budget?')) {
-                                  await state.deleteBudget(b.id!);
-                                  if (context.mounted) {
-                                    showUndoSnackBar(context, 'Budget deleted',
-                                        () => state.saveBudget(b));
-                                  }
-                                }
-                              },
+                Future<void> edit() async {
+                  final amount = await _textDialog(
+                      context, '${b.category} budget', 'Monthly limit',
+                      number: true, initial: b.limit.toString());
+                  if (amount != null) {
+                    await state.saveBudget(Budget(
+                      id: b.id,
+                      category: b.category,
+                      limit: double.parse(amount),
+                      month: b.month,
+                      year: b.year,
+                    ));
+                  }
+                }
+
+                Future<void> delete() async {
+                  if (await confirmDialog(context, 'Delete budget?',
+                      'Delete ${b.category} budget?')) {
+                    await state.deleteBudget(b.id!);
+                    if (context.mounted) {
+                      showUndoSnackBar(context, 'Budget deleted',
+                          () => state.saveBudget(b));
+                    }
+                  }
+                }
+
+                void view() => showDetailSheet(
+                      context,
+                      title: '${b.category} budget',
+                      subtitle: DateFormat('MMMM yyyy')
+                          .format(DateTime(b.year, b.month)),
+                      rows: [
+                        ('Category', b.category),
+                        ('Monthly limit', state.money(b.limit)),
+                        ('Spent', state.money(spent)),
+                        (
+                          'Remaining',
+                          state.money(
+                              (b.limit - spent).clamp(0, double.infinity).toDouble())
+                        ),
+                        ('Usage', '${(usage * 100).toStringAsFixed(0)}%'),
+                        (
+                          'Status',
+                          over
+                              ? 'Over budget'
+                              : near
+                                  ? 'Near limit'
+                                  : 'On track'
+                        ),
+                      ],
+                      onEdit: edit,
+                      onDelete: delete,
+                    );
+                return SwipeActionRow(
+                  key: ValueKey('budget-${b.id ?? b.category}'),
+                  actions: viewEditDeleteActions(context,
+                      onView: view, onEdit: edit, onDelete: delete),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Expanded(
+                                  child: Text(b.category,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold))),
+                              if (over)
+                                Chip(
+                                    label: const Text('Over budget'),
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .errorContainer)
+                              else if (near)
+                                const Chip(label: Text('Near limit')),
+                            ]),
+                            LinearProgressIndicator(
+                              value: usage.clamp(0, 1).toDouble(),
+                              color: over
+                                  ? Theme.of(context).colorScheme.error
+                                  : near
+                                      ? Colors.orange
+                                      : Theme.of(context).colorScheme.primary,
                             ),
+                            const SizedBox(height: 8),
+                            Text(
+                                '${state.money(spent)} of ${state.money(b.limit)}'),
                           ]),
-                          LinearProgressIndicator(
-                            value: usage.clamp(0, 1).toDouble(),
-                            color: over
-                                ? Theme.of(context).colorScheme.error
-                                : near
-                                    ? Colors.orange
-                                    : Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                              '${state.money(spent)} of ${state.money(b.limit)}'),
-                        ]),
+                    ),
                   ),
                 );
               }).toList(),
@@ -360,7 +408,9 @@ class GoalsScreen extends StatelessWidget {
   final AppState state;
   const GoalsScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Savings Goals')),
       floatingActionButton: FloatingActionButton(
@@ -381,60 +431,100 @@ class GoalsScreen extends StatelessWidget {
           : ListView(
               padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64),
               children: state.goals.map((g) {
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Expanded(
-                                child: Text(g.name,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold))),
-                            Text('${(g.progress * 100).toStringAsFixed(0)}%'),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () async {
-                                if (await confirmDialog(context, 'Delete goal?',
-                                    'Delete "${g.name}"?')) {
-                                  await state.deleteGoal(g.id!);
-                                  if (context.mounted) {
-                                    showUndoSnackBar(
-                                        context,
-                                        'Goal deleted',
-                                        () => state.saveGoal(SavingsGoal(
-                                              name: g.name,
-                                              target: g.target,
-                                              saved: g.saved,
-                                              deadline: g.deadline,
-                                            )));
+                Future<void> edit() async {
+                  final name = await _textDialog(
+                      context, 'Edit goal', 'Goal name',
+                      initial: g.name);
+                  if (name == null || name.isEmpty || !context.mounted) return;
+                  final target = await _textDialog(
+                      context, 'Edit goal', 'Target amount',
+                      number: true, initial: g.target.toString());
+                  if (target == null) return;
+                  await state.saveGoal(SavingsGoal(
+                    id: g.id,
+                    name: name,
+                    target: double.parse(target),
+                    saved: g.saved,
+                    deadline: g.deadline,
+                  ));
+                }
+
+                Future<void> delete() async {
+                  if (await confirmDialog(
+                      context, 'Delete goal?', 'Delete "${g.name}"?')) {
+                    await state.deleteGoal(g.id!);
+                    if (context.mounted) {
+                      showUndoSnackBar(
+                          context,
+                          'Goal deleted',
+                          () => state.saveGoal(SavingsGoal(
+                                name: g.name,
+                                target: g.target,
+                                saved: g.saved,
+                                deadline: g.deadline,
+                              )));
+                    }
+                  }
+                }
+
+                void view() => showDetailSheet(
+                      context,
+                      title: g.name,
+                      subtitle: '${(g.progress * 100).toStringAsFixed(0)}% saved',
+                      rows: [
+                        ('Target', state.money(g.target)),
+                        ('Saved', state.money(g.saved)),
+                        ('Remaining', state.money(g.remaining)),
+                        ('Progress', '${(g.progress * 100).toStringAsFixed(0)}%'),
+                        (
+                          'Deadline',
+                          g.deadline == null
+                              ? 'No deadline'
+                              : DateFormat('dd MMM yyyy').format(g.deadline!)
+                        ),
+                      ],
+                      onEdit: edit,
+                      onDelete: delete,
+                    );
+                return SwipeActionRow(
+                  key: ValueKey('goal-${g.id ?? g.name}'),
+                  actions: viewEditDeleteActions(context,
+                      onView: view, onEdit: edit, onDelete: delete),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Expanded(
+                                  child: Text(g.name,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold))),
+                              Text('${(g.progress * 100).toStringAsFixed(0)}%'),
+                            ]),
+                            LinearProgressIndicator(value: g.progress),
+                            const SizedBox(height: 8),
+                            Text(
+                                '${state.money(g.saved)} saved of ${state.money(g.target)} • ${state.money(g.remaining)} left'),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add savings'),
+                                onPressed: () async {
+                                  final amt = await _textDialog(
+                                      context, 'Add to ${g.name}', 'Amount',
+                                      number: true);
+                                  if (amt != null) {
+                                    await state.saveGoal(g.copyWith(
+                                        saved: g.saved + double.parse(amt)));
                                   }
-                                }
-                              },
+                                },
+                              ),
                             ),
                           ]),
-                          LinearProgressIndicator(value: g.progress),
-                          const SizedBox(height: 8),
-                          Text(
-                              '${state.money(g.saved)} saved of ${state.money(g.target)} • ${state.money(g.remaining)} left'),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              icon: const Icon(Icons.add),
-                              label: const Text('Add savings'),
-                              onPressed: () async {
-                                final amt = await _textDialog(
-                                    context, 'Add to ${g.name}', 'Amount',
-                                    number: true);
-                                if (amt != null) {
-                                  await state.saveGoal(g.copyWith(
-                                      saved: g.saved + double.parse(amt)));
-                                }
-                              },
-                            ),
-                          ),
-                        ]),
+                    ),
                   ),
                 );
               }).toList(),
@@ -448,7 +538,9 @@ class RemindersScreen extends StatelessWidget {
   final AppState state;
   const RemindersScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Bill Reminders')),
       floatingActionButton: FloatingActionButton(
@@ -482,63 +574,111 @@ class RemindersScreen extends StatelessWidget {
           : ListView(
               padding: EdgeInsets.only(bottom: bottomClearance(context) + 64),
               children: state.reminders.map((r) {
-                return ListTile(
-                  leading: Icon(
-                    r.isPaid ? Icons.check_circle : Icons.notifications_active,
-                    color: r.isPaid
-                        ? Colors.green
-                        : r.isOverdue
-                            ? Colors.red
-                            : Colors.orange,
+                Future<void> edit() async {
+                  final title = await _textDialog(
+                      context, 'Edit bill', 'Bill name',
+                      initial: r.title);
+                  if (title == null || title.isEmpty || !context.mounted) {
+                    return;
+                  }
+                  final amount = await _textDialog(
+                      context, 'Edit bill', 'Amount',
+                      number: true, initial: r.amount.toString());
+                  if (amount == null || !context.mounted) return;
+                  final due = await showDatePicker(
+                    context: context,
+                    initialDate: r.dueDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (due == null) return;
+                  await state.saveReminder(BillReminder(
+                    id: r.id,
+                    title: title,
+                    amount: double.parse(amount),
+                    dueDate: due,
+                    isPaid: r.isPaid,
+                    recurrence: r.recurrence,
+                  ));
+                }
+
+                Future<void> delete() async {
+                  if (await confirmDialog(context, 'Delete reminder?',
+                      'Delete "${r.title}"?')) {
+                    await state.deleteReminder(r);
+                    if (context.mounted) {
+                      showUndoSnackBar(
+                          context,
+                          'Reminder deleted',
+                          () => state.saveReminder(BillReminder(
+                                title: r.title,
+                                amount: r.amount,
+                                dueDate: r.dueDate,
+                                isPaid: r.isPaid,
+                                recurrence: r.recurrence,
+                              )));
+                    }
+                  }
+                }
+
+                void view() => showDetailSheet(
+                      context,
+                      title: r.title,
+                      subtitle: r.isPaid
+                          ? 'Paid'
+                          : r.isOverdue
+                              ? 'Overdue'
+                              : 'Upcoming',
+                      rows: [
+                        ('Amount', state.money(r.amount)),
+                        ('Due date', DateFormat('dd MMM yyyy').format(r.dueDate)),
+                        ('Status', r.isPaid ? 'Paid' : 'Unpaid'),
+                        ('Recurrence', r.recurrence),
+                      ],
+                      onEdit: edit,
+                      onDelete: delete,
+                    );
+                return SwipeActionRow(
+                  key: ValueKey('reminder-${r.id ?? r.title}'),
+                  actions: viewEditDeleteActions(context,
+                      onView: view, onEdit: edit, onDelete: delete),
+                  child: ListTile(
+                    leading: Icon(
+                      r.isPaid ? Icons.check_circle : Icons.notifications_active,
+                      color: r.isPaid
+                          ? Colors.green
+                          : r.isOverdue
+                              ? Colors.red
+                              : Colors.orange,
+                    ),
+                    title: Text(r.title,
+                        style: TextStyle(
+                            decoration:
+                                r.isPaid ? TextDecoration.lineThrough : null)),
+                    subtitle: Text(
+                        '${DateFormat('dd MMM yyyy').format(r.dueDate)} • ${r.recurrence}'
+                        '${r.isOverdue ? ' • OVERDUE' : ''}'),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(state.money(r.amount),
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Checkbox(
+                        value: r.isPaid,
+                        onChanged: (v) async {
+                          try {
+                            await state.setReminderPaid(r, v ?? false);
+                            if ((v ?? false) && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(r.recurrence == 'none'
+                                      ? 'Bill paid, expense recorded'
+                                      : 'Bill paid, expense recorded, next bill scheduled')));
+                            }
+                          } catch (e) {
+                            if (context.mounted) showErrorSnackBar(context, e);
+                          }
+                        },
+                      ),
+                    ]),
                   ),
-                  title: Text(r.title,
-                      style: TextStyle(
-                          decoration:
-                              r.isPaid ? TextDecoration.lineThrough : null)),
-                  subtitle: Text(
-                      '${DateFormat('dd MMM yyyy').format(r.dueDate)} • ${r.recurrence}'
-                      '${r.isOverdue ? ' • OVERDUE' : ''}'),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(state.money(r.amount),
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Checkbox(
-                      value: r.isPaid,
-                      onChanged: (v) async {
-                        try {
-                          await state.setReminderPaid(r, v ?? false);
-                          if ((v ?? false) && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                content: Text(r.recurrence == 'none'
-                                    ? 'Bill paid, expense recorded'
-                                    : 'Bill paid, expense recorded, next bill scheduled')));
-                          }
-                        } catch (e) {
-                          if (context.mounted) showErrorSnackBar(context, e);
-                        }
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () async {
-                        if (await confirmDialog(context, 'Delete reminder?',
-                            'Delete "${r.title}"?')) {
-                          await state.deleteReminder(r);
-                          if (context.mounted) {
-                            showUndoSnackBar(
-                                context,
-                                'Reminder deleted',
-                                () => state.saveReminder(BillReminder(
-                                      title: r.title,
-                                      amount: r.amount,
-                                      dueDate: r.dueDate,
-                                      isPaid: r.isPaid,
-                                      recurrence: r.recurrence,
-                                    )));
-                          }
-                        }
-                      },
-                    ),
-                  ]),
                 );
               }).toList(),
             ),
@@ -551,7 +691,84 @@ class CategoriesScreen extends StatelessWidget {
   final AppState state;
   const CategoriesScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
+    void cannotChange() {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Built-in category cannot be changed')));
+    }
+
+    Widget builtIn(CategoryInfo c, String kind) {
+      void view() => showDetailSheet(
+            context,
+            title: c.name,
+            subtitle: '$kind category',
+            rows: [
+              ('Name', c.name),
+              ('Type', kind),
+              ('Source', 'Built-in'),
+            ],
+            onEdit: cannotChange,
+            onDelete: cannotChange,
+          );
+      return SwipeActionRow(
+        key: ValueKey('category-$kind-${c.name}'),
+        actions: viewEditDeleteActions(context,
+            onView: view, onEdit: cannotChange, onDelete: cannotChange),
+        child: ListTile(
+          leading: Icon(c.icon, color: c.color),
+          title: Text(c.name),
+        ),
+      );
+    }
+
+    Widget custom(String c) {
+      Future<void> edit() async {
+        final name = await _textDialog(context, 'Rename category', 'Name',
+            initial: c);
+        if (name == null || name.isEmpty || name == c) return;
+        try {
+          await state.renameCustomCategory(c, name);
+        } catch (e) {
+          if (context.mounted) showErrorSnackBar(context, e);
+        }
+      }
+
+      Future<void> delete() async {
+        if (await confirmDialog(
+            context, 'Delete category?', 'Delete "$c"?')) {
+          await state.deleteCustomCategory(c);
+          if (context.mounted) {
+            showUndoSnackBar(
+                context, 'Category deleted', () => state.addCustomCategory(c));
+          }
+        }
+      }
+
+      void view() => showDetailSheet(
+            context,
+            title: c,
+            subtitle: 'Custom category',
+            rows: [
+              ('Name', c),
+              ('Type', 'Custom'),
+              ('Source', 'Custom'),
+            ],
+            onEdit: edit,
+            onDelete: delete,
+          );
+      return SwipeActionRow(
+        key: ValueKey('category-custom-$c'),
+        actions: viewEditDeleteActions(context,
+            onView: view, onEdit: edit, onDelete: delete),
+        child: ListTile(
+          leading: const Icon(Icons.label),
+          title: Text(c),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Categories')),
       floatingActionButton: FloatingActionButton(
@@ -565,21 +782,12 @@ class CategoriesScreen extends StatelessWidget {
       ),
       body: ListView(padding: EdgeInsets.only(bottom: bottomClearance(context) + 64), children: [
         const ListTile(title: Text('Expense', style: TextStyle(fontWeight: FontWeight.bold))),
-        ...expenseCategories.map((c) => ListTile(
-              leading: Icon(c.icon, color: c.color),
-              title: Text(c.name),
-            )),
+        ...expenseCategories.map((c) => builtIn(c, 'Expense')),
         const ListTile(title: Text('Income', style: TextStyle(fontWeight: FontWeight.bold))),
-        ...incomeCategories.map((c) => ListTile(
-              leading: Icon(c.icon, color: c.color),
-              title: Text(c.name),
-            )),
+        ...incomeCategories.map((c) => builtIn(c, 'Income')),
         if (state.customCategories.isNotEmpty) ...[
           const ListTile(title: Text('Custom', style: TextStyle(fontWeight: FontWeight.bold))),
-          ...state.customCategories.map((c) => ListTile(
-                leading: const Icon(Icons.label),
-                title: Text(c),
-              )),
+          ...state.customCategories.map(custom),
         ],
       ]),
     );

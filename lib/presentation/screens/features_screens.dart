@@ -8,6 +8,7 @@ import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/swipe_actions.dart';
+import 'add_transaction_screen.dart';
 
 double _num(Object? v) => (v as num?)?.toDouble() ?? 0;
 String _str(Object? v) => (v ?? '').toString();
@@ -55,12 +56,58 @@ Future<Map<String, String>?> _form(
   return result;
 }
 
+String _fmtNum(Object? v) {
+  final n = _num(v);
+  return n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+}
+
+String _fmtDate(Object? v) {
+  final d = DateTime.tryParse(_str(v));
+  return d == null ? _str(v) : DateFormat('dd MMM yyyy').format(d);
+}
+
+/// Edit a feature row via [_form] pre-filled from [r]; [convert] maps the
+/// form values to column updates. id/date/other columns are preserved.
+Future<void> _editRow(
+  BuildContext context,
+  AppState state,
+  String table,
+  String title,
+  List<(String, String, bool)> fields,
+  Map<String, Object?> r,
+  Map<String, Object?> Function(Map<String, String>) convert, [
+  Map<String, String> initialOverride = const {},
+]) async {
+  final initial = <String, String>{
+    for (final f in fields) f.$1: f.$3 ? _fmtNum(r[f.$1]) : _str(r[f.$1]),
+    ...initialOverride,
+  };
+  final f = await _form(context, title, fields, initial);
+  if (f == null) return;
+  await state.updateFeatureRow(table, {...r, ...convert(f)});
+}
+
+/// Confirm, delete a feature row, and offer Undo (re-adds it without id).
+Future<void> _deleteRow(BuildContext context, AppState state, String table,
+    Map<String, Object?> r, String label) async {
+  final ok = await confirmDialog(context, 'Delete $label?',
+      'This will be removed. You can undo for a few seconds.');
+  if (!ok || !context.mounted) return;
+  await state.deleteFeatureRow(table, r['id'] as int);
+  if (context.mounted) {
+    showUndoSnackBar(context, '$label deleted',
+        () async => state.addFeatureRow(table, {...r}..remove('id')));
+  }
+}
+
 /// 4) Udhaar ledger
 class UdhaarScreen extends StatelessWidget {
   final AppState state;
   const UdhaarScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     final rows = state.features['udhaar'] ?? [];
     final people = <String, List<Map<String, Object?>>>{};
     for (final r in rows) {
@@ -105,8 +152,87 @@ class UdhaarScreen extends StatelessWidget {
                             repaid: _num(r['repaid'])
                           ))
                       .toList());
-                  return ListTile(
-                    leading: CircleAvatar(child: Text(entry.key[0].toUpperCase())),
+                  Future<void> editPerson() async {
+                    final f = await _form(context, 'Edit person',
+                        [('person', 'Person name', false)],
+                        {'person': entry.key});
+                    final name = f?['person'] ?? '';
+                    if (name.isEmpty || name == entry.key) return;
+                    for (final r in entry.value) {
+                      await state.updateFeatureRow(
+                          'udhaar', {...r, 'person': name});
+                    }
+                    for (final p in state.features['people'] ?? []) {
+                      if (_str(p['name']) == entry.key) {
+                        await state.updateFeatureRow(
+                            'people', {...p, 'name': name});
+                      }
+                    }
+                  }
+
+                  Future<void> deletePerson() async {
+                    final ok = await confirmDialog(
+                        context,
+                        'Delete ${entry.key}?',
+                        'All ${entry.value.length} udhaar entries for ${entry.key} will be removed. You can undo for a few seconds.');
+                    if (!ok || !context.mounted) return;
+                    final snapshot = [for (final r in entry.value) {...r}];
+                    for (final r in snapshot) {
+                      await state.deleteFeatureRow(
+                          'udhaar', r['id'] as int);
+                    }
+                    if (context.mounted) {
+                      showUndoSnackBar(
+                          context, '${entry.key} deleted', () async {
+                        for (final r in snapshot) {
+                          await state.addFeatureRow(
+                              'udhaar', {...r}..remove('id'));
+                        }
+                      });
+                    }
+                  }
+
+                  void viewPerson() {
+                    final gave = entry.value
+                        .where((r) => r['lent'] == 1)
+                        .fold(0.0, (s, r) => s + _num(r['amount']));
+                    final took = entry.value
+                        .where((r) => r['lent'] != 1)
+                        .fold(0.0, (s, r) => s + _num(r['amount']));
+                    final repaid = entry.value
+                        .fold(0.0, (s, r) => s + _num(r['repaid']));
+                    showDetailSheet(context,
+                        title: entry.key,
+                        subtitle: bal >= 0
+                            ? 'Will give you ${state.money(bal)}'
+                            : 'You will give ${state.money(-bal)}',
+                        rows: [
+                          ('Balance', state.money(bal.abs())),
+                          ('Total gave', state.money(gave)),
+                          ('Total took', state.money(took)),
+                          ('Total repaid', state.money(repaid)),
+                          ('Entries', '${entry.value.length}'),
+                          for (final r in entry.value)
+                            (
+                              '${r['lent'] == 1 ? 'Gave' : 'Took'} • ${_fmtDate(r['date'])}',
+                              '${state.money(_num(r['amount']))} (repaid ${state.money(_num(r['repaid']))})'
+                            ),
+                        ],
+                        onEdit: editPerson,
+                        onDelete: deletePerson);
+                  }
+
+                  return SwipeActionRow(
+                    key: ValueKey('udhaar-person-${entry.key}'),
+                    actions: viewEditDeleteActions(context,
+                        onView: viewPerson,
+                        onEdit: editPerson,
+                        onDelete: deletePerson),
+                    child: ListTile(
+                    leading: CircleAvatar(
+                        child: Text(entry.key.isEmpty
+                            ? '?'
+                            : entry.key[0].toUpperCase())),
                     title: Text(entry.key),
                     subtitle: Text(bal >= 0
                         ? 'Will give you ${state.money(bal)}'
@@ -153,21 +279,68 @@ class UdhaarScreen extends StatelessWidget {
                         PopupMenuItem(value: 'upi', child: Text('UPI settle link')),
                       ],
                     ),
+                    ),
                   );
                 }),
                 for (final r in entry.value)
-                  ListTile(
-                    dense: true,
-                    title: Text(
-                        '${r['lent'] == 1 ? 'Gave' : 'Took'} ${state.money(_num(r['amount']))}'),
-                    subtitle: Text(
-                        'Repaid ${state.money(_num(r['repaid']))} • ${_str(r['note'])}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () =>
-                          state.deleteFeatureRow('udhaar', r['id'] as int),
-                    ),
-                  ),
+                  Builder(builder: (context) {
+                    void edit() => _editRow(
+                        context,
+                        state,
+                        'udhaar',
+                        'Edit udhaar entry',
+                        [
+                          ('person', 'Person name', false),
+                          ('amount', 'Amount', true),
+                          ('lent', 'Lent? (yes = I gave, no = I took)', false),
+                          ('note', 'Note', false),
+                        ],
+                        r,
+                        (f) => {
+                              'person': f['person'],
+                              'lent': f['lent']!
+                                      .toLowerCase()
+                                      .startsWith('n')
+                                  ? 0
+                                  : 1,
+                              'amount': double.tryParse(f['amount']!) ?? 0,
+                              'note': f['note'],
+                            },
+                        {'lent': r['lent'] == 1 ? 'yes' : 'no'});
+                    void del() =>
+                        _deleteRow(context, state, 'udhaar', r, 'Udhaar entry');
+                    void view() => showDetailSheet(context,
+                        title:
+                            '${r['lent'] == 1 ? 'Gave' : 'Took'} ${state.money(_num(r['amount']))}',
+                        subtitle: _str(r['person']),
+                        rows: [
+                          ('Person', _str(r['person'])),
+                          ('Type', r['lent'] == 1 ? 'I gave' : 'I took'),
+                          ('Amount', state.money(_num(r['amount']))),
+                          ('Repaid', state.money(_num(r['repaid']))),
+                          (
+                            'Remaining',
+                            state.money(_num(r['amount']) - _num(r['repaid']))
+                          ),
+                          ('Date', _fmtDate(r['date'])),
+                          if (_str(r['note']).isNotEmpty)
+                            ('Note', _str(r['note'])),
+                        ],
+                        onEdit: edit,
+                        onDelete: del);
+                    return SwipeActionRow(
+                      key: ValueKey('udhaar-${r['id']}'),
+                      actions: viewEditDeleteActions(context,
+                          onView: view, onEdit: edit, onDelete: del),
+                      child: ListTile(
+                        dense: true,
+                        title: Text(
+                            '${r['lent'] == 1 ? 'Gave' : 'Took'} ${state.money(_num(r['amount']))}'),
+                        subtitle: Text(
+                            'Repaid ${state.money(_num(r['repaid']))} • ${_str(r['note'])}'),
+                      ),
+                    );
+                  }),
               ],
               const SizedBox(height: 80),
             ]),
@@ -180,7 +353,9 @@ class SplitScreen extends StatelessWidget {
   final AppState state;
   const SplitScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     final groups = state.features['split_groups'] ?? [];
     final expenses = state.features['split_expenses'] ?? [];
     final balances = FeatureLogic.splitBalances(expenses
@@ -221,10 +396,45 @@ class SplitScreen extends StatelessWidget {
         },
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64), children: [
-        if (groups.isNotEmpty)
-          Wrap(spacing: 8, children: [
-            for (final g in groups) Chip(label: Text(_str(g['name']))),
-          ]),
+        if (groups.isNotEmpty) ...[
+          Text('Groups', style: Theme.of(context).textTheme.titleMedium),
+          for (final g in groups)
+            Builder(builder: (context) {
+              void edit() => _editRow(
+                  context,
+                  state,
+                  'split_groups',
+                  'Edit group',
+                  [
+                    ('name', 'Group name', false),
+                    ('members', 'Members (comma separated)', false),
+                  ],
+                  g,
+                  (f) => {'name': f['name'], 'members': f['members']});
+              void del() =>
+                  _deleteRow(context, state, 'split_groups', g, 'Group');
+              void view() => showDetailSheet(context,
+                  title: _str(g['name']),
+                  subtitle: 'Split group',
+                  rows: [
+                    ('Name', _str(g['name'])),
+                    ('Members', _str(g['members'])),
+                    ('Member count', '${_csv(g['members']).length}'),
+                  ],
+                  onEdit: edit,
+                  onDelete: del);
+              return SwipeActionRow(
+                key: ValueKey('split-group-${g['id']}'),
+                actions: viewEditDeleteActions(context,
+                    onView: view, onEdit: edit, onDelete: del),
+                child: ListTile(
+                  leading: const Icon(Icons.group_outlined),
+                  title: Text(_str(g['name'])),
+                  subtitle: Text(_str(g['members'])),
+                ),
+              );
+            }),
+        ],
         const SizedBox(height: 8),
         Text('Who owes whom', style: Theme.of(context).textTheme.titleMedium),
         if (transfers.isEmpty)
@@ -249,16 +459,67 @@ class SplitScreen extends StatelessWidget {
         const Divider(),
         Text('Expenses', style: Theme.of(context).textTheme.titleMedium),
         for (final r in expenses)
-          ListTile(
-            title: Text('${_str(r['title'])} • ${state.money(_num(r['amount']))}'),
-            subtitle: Text(
-                'Paid by ${_str(r['paidBy'])} • ${_str(r['participants'])}'),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () =>
-                  state.deleteFeatureRow('split_expenses', r['id'] as int),
-            ),
-          ),
+          Builder(builder: (context) {
+            void edit() => _editRow(
+                context,
+                state,
+                'split_expenses',
+                'Edit split expense',
+                [
+                  ('title', 'What (e.g. Dinner)', false),
+                  ('amount', 'Total amount', true),
+                  ('paidBy', 'Who paid', false),
+                  ('participants',
+                      'People (comma separated, include payer)', false),
+                ],
+                r,
+                (f) => {
+                      'title': f['title'],
+                      'amount': double.tryParse(f['amount']!) ?? 0,
+                      'paidBy': f['paidBy'],
+                      'participants': f['participants'],
+                    });
+            void del() => _deleteRow(
+                context, state, 'split_expenses', r, 'Split expense');
+            void view() {
+              final people = _csv(r['participants']);
+              showDetailSheet(context,
+                  title: _str(r['title']),
+                  subtitle: state.money(_num(r['amount'])),
+                  rows: [
+                    ('Title', _str(r['title'])),
+                    ('Total amount', state.money(_num(r['amount']))),
+                    ('Paid by', _str(r['paidBy'])),
+                    ('Participants', _str(r['participants'])),
+                    if (people.isNotEmpty)
+                      (
+                        'Per person',
+                        state.money(_num(r['amount']) / people.length)
+                      ),
+                    (
+                      'Settled',
+                      _str(r['settled']).isEmpty
+                          ? 'Nobody yet'
+                          : _str(r['settled'])
+                    ),
+                    ('Date', _fmtDate(r['date'])),
+                  ],
+                  onEdit: edit,
+                  onDelete: del);
+            }
+
+            return SwipeActionRow(
+              key: ValueKey('split-expense-${r['id']}'),
+              actions: viewEditDeleteActions(context,
+                  onView: view, onEdit: edit, onDelete: del),
+              child: ListTile(
+                title:
+                    Text('${_str(r['title'])} • ${state.money(_num(r['amount']))}'),
+                subtitle: Text(
+                    'Paid by ${_str(r['paidBy'])} • ${_str(r['participants'])}'),
+              ),
+            );
+          }),
         const SizedBox(height: 80),
       ]),
     );
@@ -270,7 +531,9 @@ class CardsScreen extends StatelessWidget {
   final AppState state;
   const CardsScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     final cards = state.features['cards'] ?? [];
     final emis = state.features['emis'] ?? [];
     final subs = state.features['subscriptions'] ?? [];
@@ -339,14 +602,66 @@ class CardsScreen extends StatelessWidget {
           });
         }, [
           for (final r in cards)
-            ListTile(
-              title: Text(_str(r['name'])),
-              subtitle: Text(
-                  'Due ${state.money(_num(r['dueAmount']))} of ${state.money(_num(r['limitAmount']))} • statement ${r['statementDay']}, due day ${r['dueDay']}'),
-              trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => state.deleteFeatureRow('cards', r['id'] as int)),
-            ),
+            Builder(builder: (context) {
+              void edit() => _editRow(
+                  context,
+                  state,
+                  'cards',
+                  'Edit credit card',
+                  [
+                    ('name', 'Card name', false),
+                    ('limitAmount', 'Limit', true),
+                    ('dueAmount', 'Due amount', true),
+                    ('statementDay', 'Statement day (1-28)', true),
+                    ('dueDay', 'Due day (1-28)', true),
+                  ],
+                  r,
+                  (f) => {
+                        'name': f['name'],
+                        'limitAmount':
+                            double.tryParse(f['limitAmount']!) ?? 0,
+                        'dueAmount': double.tryParse(f['dueAmount']!) ?? 0,
+                        'statementDay':
+                            int.tryParse(f['statementDay']!) ?? 1,
+                        'dueDay': int.tryParse(f['dueDay']!) ?? 1,
+                      });
+              void del() =>
+                  _deleteRow(context, state, 'cards', r, 'Credit card');
+              void view() => showDetailSheet(context,
+                  title: _str(r['name']),
+                  subtitle: 'Due ${state.money(_num(r['dueAmount']))}',
+                  rows: [
+                    ('Name', _str(r['name'])),
+                    ('Limit', state.money(_num(r['limitAmount']))),
+                    ('Due amount', state.money(_num(r['dueAmount']))),
+                    (
+                      'Available',
+                      state.money(
+                          _num(r['limitAmount']) - _num(r['dueAmount']))
+                    ),
+                    if (_num(r['limitAmount']) > 0)
+                      (
+                        'Used',
+                        '${(_num(r['dueAmount']) / _num(r['limitAmount']) * 100).toStringAsFixed(0)}%'
+                      ),
+                    ('Statement day', '${r['statementDay']}'),
+                    ('Due day', '${r['dueDay']}'),
+                  ],
+                  onEdit: edit,
+                  onDelete: del);
+              return SwipeActionRow(
+                key: ValueKey('card-${r['id']}'),
+                actions: viewEditDeleteActions(context,
+                    onView: view, onEdit: edit, onDelete: del),
+                child: ListTile(
+                  title: Text(_str(r['name'])),
+                  subtitle: Text(
+                      'Due ${state.money(_num(r['dueAmount']))} of ${state.money(_num(r['limitAmount']))} • statement ${r['statementDay']}, due day ${r['dueDay']}'),
+                  trailing: Text(state.money(_num(r['dueAmount'])),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              );
+            }),
         ]),
         section('EMI tracker', Icons.payments, () async {
           final f = await _form(context, 'EMI', [
@@ -366,14 +681,60 @@ class CardsScreen extends StatelessWidget {
           });
         }, [
           for (final r in emis)
-            ListTile(
-              title: Text(_str(r['name'])),
-              subtitle: Text(
-                  '${state.money(_num(r['monthly']))}/month • ${r['paidMonths']}/${r['totalMonths']} paid • left ${state.money(FeatureLogic.emiLeft(_num(r['monthly']), (r['totalMonths'] as num?)?.toInt() ?? 0, (r['paidMonths'] as num?)?.toInt() ?? 0))}'),
-              trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => state.deleteFeatureRow('emis', r['id'] as int)),
-            ),
+            Builder(builder: (context) {
+              final total = (r['totalMonths'] as num?)?.toInt() ?? 0;
+              final paid = (r['paidMonths'] as num?)?.toInt() ?? 0;
+              final left =
+                  FeatureLogic.emiLeft(_num(r['monthly']), total, paid);
+              void edit() => _editRow(
+                  context,
+                  state,
+                  'emis',
+                  'Edit EMI',
+                  [
+                    ('name', 'Name (e.g. Phone EMI)', false),
+                    ('monthly', 'Monthly EMI', true),
+                    ('totalMonths', 'Total months', true),
+                    ('paidMonths', 'Paid months', true),
+                    ('dueDay', 'Due day', true),
+                  ],
+                  r,
+                  (f) => {
+                        'name': f['name'],
+                        'monthly': double.tryParse(f['monthly']!) ?? 0,
+                        'totalMonths': int.tryParse(f['totalMonths']!) ?? 0,
+                        'paidMonths': int.tryParse(f['paidMonths']!) ?? 0,
+                        'dueDay': int.tryParse(f['dueDay']!) ?? 1,
+                      });
+              void del() => _deleteRow(context, state, 'emis', r, 'EMI');
+              void view() => showDetailSheet(context,
+                  title: _str(r['name']),
+                  subtitle:
+                      '${state.money(_num(r['monthly']))}/month • left ${state.money(left)}',
+                  rows: [
+                    ('Name', _str(r['name'])),
+                    ('Monthly EMI', state.money(_num(r['monthly']))),
+                    ('Total months', '$total'),
+                    ('Paid months', '$paid'),
+                    ('Months left', '${total - paid < 0 ? 0 : total - paid}'),
+                    ('Amount left', state.money(left)),
+                    ('Due day', '${r['dueDay']}'),
+                  ],
+                  onEdit: edit,
+                  onDelete: del);
+              return SwipeActionRow(
+                key: ValueKey('emi-${r['id']}'),
+                actions: viewEditDeleteActions(context,
+                    onView: view, onEdit: edit, onDelete: del),
+                child: ListTile(
+                  title: Text(_str(r['name'])),
+                  subtitle: Text(
+                      '${state.money(_num(r['monthly']))}/month • $paid/$total paid • left ${state.money(left)}'),
+                  trailing: Text(state.money(left),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              );
+            }),
         ]),
         section('Subscriptions', Icons.subscriptions, () async {
           final f = await _form(context, 'Subscription', [
@@ -390,15 +751,50 @@ class CardsScreen extends StatelessWidget {
           });
         }, [
           for (final r in subs)
-            ListTile(
-              title: Text(_str(r['name'])),
-              subtitle:
-                  Text('${state.money(_num(r['amount']))} • ${_str(r['cycle'])}'),
-              trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () =>
-                      state.deleteFeatureRow('subscriptions', r['id'] as int)),
-            ),
+            Builder(builder: (context) {
+              void edit() => _editRow(
+                  context,
+                  state,
+                  'subscriptions',
+                  'Edit subscription',
+                  [
+                    ('name', 'Name (e.g. Netflix)', false),
+                    ('amount', 'Amount', true),
+                    ('cycle', 'Cycle (monthly/yearly)', false),
+                  ],
+                  r,
+                  (f) => {
+                        'name': f['name'],
+                        'amount': double.tryParse(f['amount']!) ?? 0,
+                        'cycle': f['cycle'],
+                      });
+              void del() => _deleteRow(
+                  context, state, 'subscriptions', r, 'Subscription');
+              void view() => showDetailSheet(context,
+                  title: _str(r['name']),
+                  subtitle:
+                      '${state.money(_num(r['amount']))} • ${_str(r['cycle'])}',
+                  rows: [
+                    ('Name', _str(r['name'])),
+                    ('Amount', state.money(_num(r['amount']))),
+                    ('Cycle', _str(r['cycle'])),
+                    ('Next date', _fmtDate(r['nextDate'])),
+                  ],
+                  onEdit: edit,
+                  onDelete: del);
+              return SwipeActionRow(
+                key: ValueKey('subscription-${r['id']}'),
+                actions: viewEditDeleteActions(context,
+                    onView: view, onEdit: edit, onDelete: del),
+                child: ListTile(
+                  title: Text(_str(r['name'])),
+                  subtitle: Text(
+                      '${state.money(_num(r['amount']))} • ${_str(r['cycle'])}'),
+                  trailing: Text(state.money(_num(r['amount'])),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              );
+            }),
         ]),
       ]),
     );
@@ -417,7 +813,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   DateTime? _selected;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: widget.state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     final state = widget.state;
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     final firstWeekday = DateTime(_month.year, _month.month, 1).weekday % 7;
@@ -484,7 +882,77 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         const SizedBox(height: 12),
         for (final t in selectedTxns)
-          TxnTile(txn: t, money: state.money, onTap: () {}),
+          Builder(builder: (context) {
+            void edit() => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          AddTransactionScreen(state: state, existing: t)),
+                );
+            Future<void> del() async {
+              if (t.id == null) return;
+              final ok = await confirmDialog(
+                  context,
+                  'Delete transaction?',
+                  '${t.category} • ${state.money(t.amount)}\nYou can undo for a few seconds.');
+              if (!ok || !context.mounted) return;
+              await state.deleteTxn(t.id!);
+              if (context.mounted) {
+                showUndoSnackBar(
+                    context,
+                    'Transaction deleted',
+                    () => state.saveTxn(Txn(
+                          amount: t.amount,
+                          category: t.category,
+                          type: t.type,
+                          date: t.date,
+                          note: t.note,
+                          paymentMode: t.paymentMode,
+                          wallet: t.wallet,
+                          toWallet: t.toWallet,
+                          isRecurring: t.isRecurring,
+                          recurrence: t.recurrence,
+                          attachmentPath: t.attachmentPath,
+                          recurringParentId: t.recurringParentId,
+                          payee: t.payee,
+                          tags: t.tags,
+                          utr: t.utr,
+                          vpa: t.vpa,
+                          gstin: t.gstin,
+                          source: t.source,
+                          imageHash: t.imageHash,
+                        )));
+              }
+            }
+
+            void view() => showDetailSheet(context,
+                title: t.type == TxnType.transfer
+                    ? '${t.wallet} → ${t.toWallet}'
+                    : t.category,
+                subtitle:
+                    '${t.type.name} • ${state.money(t.amount)}',
+                rows: [
+                  ('Amount', state.money(t.amount)),
+                  ('Type', t.type.name),
+                  ('Category', t.category),
+                  ('Date', DateFormat('dd MMM yyyy').format(t.date)),
+                  ('Paid from', t.wallet),
+                  if (t.type == TxnType.transfer)
+                    ('Received in', t.toWallet),
+                  if (t.payee.isNotEmpty) ('Payee', t.payee),
+                  if (t.note.isNotEmpty) ('Note', t.note),
+                  if (t.tags.isNotEmpty) ('Tags', t.tags),
+                  if (t.isRecurring) ('Recurring', t.recurrence),
+                ],
+                onEdit: edit,
+                onDelete: del);
+            return SwipeActionRow(
+              key: ValueKey('calendar-txn-${t.id}'),
+              actions: viewEditDeleteActions(context,
+                  onView: view, onEdit: edit, onDelete: del),
+              child: TxnTile(txn: t, money: state.money, onTap: view),
+            );
+          }),
       ]),
     );
   }
@@ -495,7 +963,9 @@ class TemplatesScreen extends StatelessWidget {
   final AppState state;
   const TemplatesScreen({super.key, required this.state});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: state, builder: (context, _) => _build(context));
+  Widget _build(BuildContext context) {
     final rows = state.features['templates'] ?? [];
     return Scaffold(
       appBar: AppBar(title: Text(state.t('templates'))),
@@ -530,15 +1000,58 @@ class TemplatesScreen extends StatelessWidget {
               subtitle: 'Save frequent expenses for 1-tap entry.')
           : ListView(padding: EdgeInsets.only(bottom: bottomClearance(context) + 64), children: [
               for (final r in rows)
-                ListTile(
+                Builder(builder: (context) {
+                  void edit() => _editRow(
+                      context,
+                      state,
+                      'templates',
+                      'Edit template',
+                      [
+                        ('name', 'Name (e.g. Chai)', false),
+                        ('amount', 'Amount', true),
+                        ('category', 'Category', false),
+                        ('payee', 'Payee', false),
+                        ('tags', 'Tags (comma separated)', false),
+                      ],
+                      r,
+                      (f) => {
+                            'name': f['name'],
+                            'amount': double.tryParse(f['amount']!) ?? 0,
+                            'category': f['category']!.isEmpty
+                                ? 'Other'
+                                : f['category'],
+                            'note': f['name'],
+                            'payee': f['payee'],
+                            'tags': f['tags'],
+                          });
+                  void del() =>
+                      _deleteRow(context, state, 'templates', r, 'Template');
+                  void view() => showDetailSheet(context,
+                      title: _str(r['name']),
+                      subtitle: state.money(_num(r['amount'])),
+                      rows: [
+                        ('Name', _str(r['name'])),
+                        ('Amount', state.money(_num(r['amount']))),
+                        ('Category', _str(r['category'])),
+                        ('Type', _str(r['type'])),
+                        if (_str(r['payee']).isNotEmpty)
+                          ('Payee', _str(r['payee'])),
+                        if (_str(r['tags']).isNotEmpty)
+                          ('Tags', _str(r['tags'])),
+                        ('Wallet', _str(r['wallet'])),
+                      ],
+                      onEdit: edit,
+                      onDelete: del);
+                  return SwipeActionRow(
+                    key: ValueKey('template-${r['id']}'),
+                    actions: viewEditDeleteActions(context,
+                        onView: view, onEdit: edit, onDelete: del),
+                    child: ListTile(
                   leading: const Icon(Icons.bolt),
                   title: Text('${_str(r['name'])} • ${state.money(_num(r['amount']))}'),
                   subtitle: Text('${_str(r['category'])} • ${_str(r['payee'])}'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () =>
-                        state.deleteFeatureRow('templates', r['id'] as int),
-                  ),
+                  trailing: Text(state.money(_num(r['amount'])),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   onTap: () async {
                     await state.saveTxn(Txn(
                       amount: _num(r['amount']),
@@ -555,7 +1068,9 @@ class TemplatesScreen extends StatelessWidget {
                           SnackBar(content: Text('${_str(r['name'])} added')));
                     }
                   },
-                ),
+                    ),
+                  );
+                }),
             ]),
     );
   }
