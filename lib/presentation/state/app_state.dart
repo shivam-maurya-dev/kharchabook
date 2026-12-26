@@ -487,4 +487,14 @@ class AppState extends ChangeNotifier {
     await _db.addCustomCategory(name);
     await refresh();
   }
+
+  Future<void> deleteCustomCategory(String name) async {
+    await _db.deleteCustomCategory(name);
+    await refresh();
+  }
+
+  Future<void> renameCustomCategory(String oldName, String newName) async {
+    await _db.renameCustomCategory(oldName, newName);
+    await refresh();
+  }
 }
