@@ -39,8 +39,14 @@ class SettingsService {
       (await _p).getString('voiceLocale') ?? 'en-IN';
   static Future<void> setVoiceLocale(String v) async =>
       (await _p).setString('voiceLocale', v);
+  /// Prefer on-device recognition. Default OFF: most phones have no
+  /// offline pack for en-IN/hi-IN/gu-IN, and forcing on-device made
+  /// the recognizer fail with a misleading network error even with
+  /// internet ON. Online recognition works out of the box; if the
+  /// user turns this on and on-device fails, the sheet auto-retries
+  /// online once.
   static Future<bool> voiceOfflineOnly() async =>
-      (await _p).getBool('voiceOfflineOnly') ?? true;
+      (await _p).getBool('voiceOfflineOnly') ?? false;
   static Future<void> setVoiceOfflineOnly(bool v) async =>
       (await _p).setBool('voiceOfflineOnly', v);
   static Future<bool> voiceDisclosureSeen() async =>

@@ -8,10 +8,16 @@ import '../../data/settings_service.dart';
 import '../../domain/category.dart';
 import '../state/app_state.dart';
 
-/// Voice entry: mic -> listening sheet (live transcript, language chips,
-/// offline-preferred) -> preview cards (Edit / Delete / type change) ->
-/// Save All. Nothing is ever auto-saved. Typed quick-add uses the same
-/// parser as fallback.
+/// Voice entry: mic -> listening sheet (live transcript, language chips)
+/// -> preview cards (Edit / Delete / type change) -> Save All. Nothing
+/// is ever auto-saved. Typed quick-add uses the same parser as fallback.
+///
+/// Recognition defaults to ONLINE (system recognizer): most phones have
+/// no offline pack for en-IN/hi-IN/gu-IN, and forcing on-device made
+/// the recognizer report a network error even with internet ON
+/// (v2.11.0 bug). The user can prefer offline; if on-device then
+/// fails, we auto-retry online once instead of showing a wrong
+/// "no internet" message.
 Future<void> showVoiceEntrySheet(BuildContext context, AppState state) =>
     showModalBottomSheet<void>(
       context: context,
@@ -48,10 +54,13 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
   final _text = TextEditingController();
   bool _ready = false;
   bool _listening = false;
-  bool _offlineOnly = true;
+  bool _offlineOnly = false;
   String _locale = 'en-IN';
   String _transcript = '';
   String? _error;
+  String? _notice;
+  bool _usedOnDevice = false;
+  bool _retriedOnline = false;
   double _level = 0;
   List<VoiceDraft>? _drafts;
   final _amountCtrls = <int, TextEditingController>{};
@@ -93,10 +102,11 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
         icon: const Icon(Icons.mic),
         title: const Text('Voice entry'),
         content: const Text(
-            'Bol ke entry karne ke liye mic use hoga. Offline mode me '
-            'awaaz phone se bahar nahi jaati. Agar phone me us language '
-            'ka offline pack nahi hai to online recognition lag sakta '
-            'hai — aap Offline only band karke allow kar sakte hain. '
+            'Bol ke entry karne ke liye mic use hoga. Awaaz phone ke '
+            'voice recognition service se text banti hai — internet '
+            'on ho to online recognition chalta hai. "Offline pehle '
+            'try karo" on karne par pehle phone ke andar try hoga, '
+            'offline pack na ho to online automatically try hoga. '
             'Koi audio save nahi hota, entry hamesha preview ke baad '
             'hi save hogi.'),
         actions: [
@@ -120,7 +130,10 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       return;
     }
     if (!await _disclosure()) return;
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _notice = null;
+    });
     if (!_ready) {
       _ready = await _speech.initialize(
         onError: _onError,
@@ -146,7 +159,13 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     setState(() {
       _transcript = '';
       _drafts = null;
+      _retriedOnline = false;
     });
+    await _startListening(onDevice: _offlineOnly);
+  }
+
+  Future<void> _startListening({required bool onDevice}) async {
+    _usedOnDevice = onDevice;
     await _speech.listen(
       onResult: _onResult,
       listenFor: const Duration(seconds: 25),
@@ -156,7 +175,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
         if (mounted) setState(() => _level = level);
       },
       listenOptions: SpeechListenOptions(
-        onDevice: _offlineOnly,
+        onDevice: onDevice,
         partialResults: true,
         cancelOnError: true,
         listenMode: ListenMode.confirmation,
@@ -165,34 +184,89 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     if (mounted) setState(() => _listening = true);
   }
 
+  /// On-device recognition failed (usually: no offline pack for the
+  /// language — the recognizer often reports this as a network error
+  /// even with internet ON). Retry once online instead of showing a
+  /// wrong "no internet" message.
+  Future<void> _retryOnline() async {
+    _retriedOnline = true;
+    if (!mounted) return;
+    setState(() {
+      _notice = 'Offline voice pack nahi mila — online try kar raha '
+          'hoon, phir se bolo…';
+      _error = null;
+      _listening = false;
+      _level = 0;
+    });
+    await _speech.cancel();
+    // Give the recognizer a moment to release, else the new session
+    // can fail with error_recognizer_busy.
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    await _startListening(onDevice: false);
+  }
+
   void _onResult(SpeechRecognitionResult result) {
     if (!mounted) return;
     setState(() {
       _transcript = result.recognizedWords;
       _text.text = _transcript;
-      if (result.finalResult) _listening = false;
+      _error = null;
+      if (result.finalResult) {
+        _listening = false;
+        _notice = null;
+      }
     });
   }
 
   void _onError(SpeechRecognitionError error) {
     if (!mounted) return;
+    // Auto-fallback: on-device attempt failed before hearing anything
+    // -> retry online once. (No-match/timeout/permission are not
+    // pack problems, so they don't retry.)
+    const fallbackErrors = {
+      'error_language_unavailable',
+      'error_language_not_supported',
+      'error_network',
+      'error_network_timeout',
+      'error_server',
+      'error_server_disconnected',
+      'error_client',
+    };
+    if (_usedOnDevice &&
+        !_retriedOnline &&
+        _transcript.isEmpty &&
+        fallbackErrors.contains(error.errorMsg)) {
+      _retryOnline();
+      return;
+    }
     final msg = switch (error.errorMsg) {
       'error_no_match' || 'error_speech_timeout' =>
         'Sunai nahi diya, phir try karein ya type karein.',
       'error_language_unavailable' || 'error_language_not_supported' =>
-        'Is language ka offline voice pack phone me nahi hai. '
-            'Offline only band karke try karein, ya system Settings me '
-            'offline speech pack download karein.',
+        'Is language me voice recognition available nahi hai. '
+            'Dusri language chunein ya type karke entry karein.',
+      // Only reached on the online attempt, so this really is a
+      // network problem — never shown for a missing offline pack.
       'error_network' || 'error_network_timeout' =>
-        'Network problem hai. Offline only on karke ya type karke try karein.',
+        'Internet connection problem lag rahi hai. Internet check '
+            'karke phir try karein, ya type karke entry karein.',
+      'error_server' ||
+      'error_server_disconnected' ||
+      'error_too_many_requests' =>
+        'Voice service abhi jawab nahi de rahi. Thodi der me phir '
+            'try karein ya type karke entry karein.',
       'error_permission' || 'error_insufficient_permissions' =>
         'Mic permission nahi mili. Settings me permission dekar ya '
             'type karke entry karein.',
+      'error_recognizer_busy' =>
+        'Voice recognition busy hai, ek pal ruk kar phir try karein.',
       _ => 'Voice recognition me problem aayi (${error.errorMsg}). '
           'Type karke entry kar sakte hain.',
     };
     setState(() {
       _error = msg;
+      _notice = null;
       _listening = false;
       _level = 0;
     });
@@ -302,9 +376,11 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Offline only'),
+                title: const Text('Offline pehle try karo'),
                 subtitle: const Text(
-                    'Awaaz phone se bahar nahi jayegi (pack ho to)'),
+                    'Phone me offline pack ho to awaaz bahar nahi '
+                    'jayegi; pack na ho to online automatically '
+                    'try hoga'),
                 value: _offlineOnly,
                 onChanged: _listening
                     ? null
@@ -369,6 +445,11 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                 ),
                 onChanged: (_) => setState(() => _drafts = null),
               ),
+              if (_notice != null) ...[
+                const SizedBox(height: 10),
+                Text(_notice!,
+                    style: TextStyle(color: theme.colorScheme.primary)),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!,
