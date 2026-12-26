@@ -497,7 +497,23 @@ print("v2.13 mega patch done (minify stays OFF, no notification listener)")
 # generated android/ folder is present. Reflection is used in the KTS
 # variant because AGP extension classes are not on the root script
 # classpath. Idempotent via marker.
-_MARKER = "KHARCHA_FORCE_COMPILE_SDK_37"
+#
+# Do NOT use a bare subprojects { afterEvaluate { ... } }: the
+# flutter-generated root script contains
+#   subprojects { evaluationDependsOn(":app") }
+# so :app is ALREADY evaluated by the time this appended block runs,
+# and afterEvaluate on it throws "Cannot run Project.afterEvaluate
+# when the project is already evaluated". Instead:
+#   * plugins.withId fires immediately if the Android plugin is
+#     already applied (the already-evaluated :app) and otherwise when
+#     the plugin is applied;
+#   * afterEvaluate is registered ONLY when state.executed is false
+#     (plugin projects not evaluated yet), so it runs after their own
+#     android { compileSdk = 31 } block and 37 sticks;
+#   * gradle.projectsEvaluated re-asserts 37 on every subproject as a
+#     final safety net before task execution.
+_MARKER = "KHARCHA_FORCE_COMPILE_SDK_37_V2"
+_OLD_MARKER = "KHARCHA_FORCE_COMPILE_SDK_37"
 for _name in ("build.gradle.kts", "build.gradle"):
     _root_gradle = root / "android" / _name
     if not _root_gradle.exists():
@@ -506,43 +522,87 @@ for _name in ("build.gradle.kts", "build.gradle"):
     if _MARKER in _g:
         print("compileSdk 37 subprojects override already present")
         break
+    # Strip the old broken bare-afterEvaluate block if a previous run
+    # appended it (its closing brace is at column 0, inner ones are
+    # indented), then append the fixed block below.
+    if _OLD_MARKER in _g:
+        _g = re.sub(r"\n// " + _OLD_MARKER + r"\nsubprojects \{.*?\n\}\n",
+                    "\n", _g, count=1, flags=re.S)
+        print("removed old afterEvaluate compileSdk block from android/" + _name)
     if _name.endswith(".kts"):
-        _g += '''
-// KHARCHA_FORCE_COMPILE_SDK_37
-subprojects {
-    afterEvaluate {
-        val androidExt = extensions.findByName("android")
-        if (androidExt != null) {
-            val setter = androidExt.javaClass.methods.firstOrNull {
-                it.name == "setCompileSdk" && it.parameterTypes.size == 1
-            }
-            if (setter != null) {
-                setter.invoke(androidExt, 37)
-            } else {
-                val versionSetter = androidExt.javaClass.methods.firstOrNull {
-                    it.name == "setCompileSdkVersion" &&
-                        it.parameterTypes.size == 1 &&
-                        it.parameterTypes[0] == String::class.java
-                }
-                versionSetter?.invoke(androidExt, "android-37")
-            }
+        _g += """
+// KHARCHA_FORCE_COMPILE_SDK_37_V2
+fun kharchaForceCompileSdk37(project: Project) {
+    val androidExt = project.extensions.findByName("android") ?: return
+    val setter = androidExt.javaClass.methods.firstOrNull {
+        it.name == "setCompileSdk" && it.parameterTypes.size == 1
+    }
+    if (setter != null) {
+        setter.invoke(androidExt, 37)
+    } else {
+        val versionSetter = androidExt.javaClass.methods.firstOrNull {
+            it.name == "setCompileSdkVersion" &&
+                it.parameterTypes.size == 1 &&
+                it.parameterTypes[0] == String::class.java
         }
+        versionSetter?.invoke(androidExt, "android-37")
     }
 }
-'''
+subprojects {
+    val kharchaProject = this
+    plugins.withId("com.android.application") {
+        if (kharchaProject.state.executed) {
+            kharchaForceCompileSdk37(kharchaProject)
+        }
+    }
+    plugins.withId("com.android.library") {
+        if (kharchaProject.state.executed) {
+            kharchaForceCompileSdk37(kharchaProject)
+        }
+    }
+    if (state.executed) {
+        kharchaForceCompileSdk37(kharchaProject)
+    } else {
+        afterEvaluate { kharchaForceCompileSdk37(kharchaProject) }
+    }
+}
+gradle.projectsEvaluated {
+    gradle.rootProject.subprojects { kharchaForceCompileSdk37(this) }
+}
+"""
     else:
-        _g += '''
-// KHARCHA_FORCE_COMPILE_SDK_37
-subprojects {
-    afterEvaluate { project ->
-        if (project.hasProperty('android')) {
-            project.android {
-                compileSdk 37
-            }
+        _g += """
+// KHARCHA_FORCE_COMPILE_SDK_37_V2
+def kharchaForceCompileSdk37 = { project ->
+    if (project.hasProperty('android')) {
+        project.android {
+            compileSdk 37
         }
     }
 }
-'''
+subprojects { project ->
+    project.plugins.withId('com.android.application') {
+        if (project.state.executed) {
+            kharchaForceCompileSdk37(project)
+        }
+    }
+    project.plugins.withId('com.android.library') {
+        if (project.state.executed) {
+            kharchaForceCompileSdk37(project)
+        }
+    }
+    if (project.state.executed) {
+        kharchaForceCompileSdk37(project)
+    } else {
+        project.afterEvaluate { kharchaForceCompileSdk37(project) }
+    }
+}
+gradle.projectsEvaluated {
+    gradle.rootProject.subprojects { project ->
+        kharchaForceCompileSdk37(project)
+    }
+}
+"""
     _root_gradle.write_text(_g)
     print("compileSdk 37 forced for app + plugin subprojects in android/" + _name)
     break
