@@ -171,7 +171,7 @@ class SettingsScreen extends StatelessWidget {
           onTap: () async {
             try {
               await ExportService.shareBackupJson(
-                txns: state.txns,
+                txns: state.backupTxns,
                 wallets: state.wallets,
                 budgets: state.budgets,
                 goals: state.goals,
@@ -217,7 +217,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.12.0'),
+          title: Text('KharchaBook v2.13.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),
