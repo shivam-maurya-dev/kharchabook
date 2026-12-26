@@ -126,14 +126,27 @@ Future<Wallet?> _walletDialog(BuildContext context, {Wallet? existing}) {
 // ---------------- Wallets ----------------
 class WalletsScreen extends StatelessWidget {
   final AppState state;
-  const WalletsScreen({super.key, required this.state});
+
+  /// v2.10.0: when shown as a bottom tab, show the hamburger and keep
+  /// the add-wallet button / list clear of the Liquid Glass bar.
+  final VoidCallback? onMenu;
+  final bool embedded;
+  const WalletsScreen(
+      {super.key, required this.state, this.onMenu, this.embedded = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: state, builder: (context, _) => _build(context));
   Widget _build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Wallets & Accounts')),
-      floatingActionButton: FloatingActionButton(
+      appBar: AppBar(
+          leading: embedded
+              ? IconButton(icon: const Icon(Icons.menu), tooltip: 'Menu', onPressed: onMenu)
+              : null,
+          title: const Text('Wallets & Accounts')),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+            bottom: embedded ? bottomClearance(context, tabBar: true) - 32 : 0),
+        child: FloatingActionButton(
         onPressed: () async {
           final w = await _walletDialog(context);
           if (w == null) return;
@@ -151,11 +164,13 @@ class WalletsScreen extends StatelessWidget {
           }
         },
         child: const Icon(Icons.add),
+        ),
       ),
       body: state.wallets.isEmpty
           ? const EmptyState(title: 'No wallets', subtitle: 'Add Cash, Bank or UPI.')
           : ListView(
-              padding: EdgeInsets.only(bottom: bottomClearance(context) + 64),
+              padding: EdgeInsets.only(
+                  bottom: bottomClearance(context, tabBar: embedded) + 64),
               children: state.wallets.map((w) {
                 final bal = state.walletBalance(w);
                 Future<void> edit() async {

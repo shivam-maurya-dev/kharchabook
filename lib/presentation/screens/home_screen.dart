@@ -27,38 +27,13 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
           leading: MenuButton(onPressed: onMenu),
           title: const Text('KharchaBook')),
-      // Lifted clear of the floating Liquid Glass tab bar.
-      floatingActionButton: Padding(
-        // Just above the glass bar (small gap) — not floating high.
-        padding: EdgeInsets.only(bottom: bottomClearance(context, tabBar: true) - 96),
-        child: SpeedDialFab(
-        label: state.t('add'),
-        actions: [
-          SpeedDialAction(
-            icon: Icons.arrow_upward,
-            label: 'Expense',
-            onTap: () => _openAdd(context, TxnType.expense),
-          ),
-          SpeedDialAction(
-            icon: Icons.arrow_downward,
-            label: 'Income',
-            onTap: () => _openAdd(context, TxnType.income),
-          ),
-          SpeedDialAction(
-            icon: Icons.swap_horiz,
-            label: 'Transfer',
-            onTap: () => _openAdd(context, TxnType.transfer),
-          ),
-        ],
-        ),
-      ),
       body: state.loading
           ? const HomeSkeleton()
           : RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
             padding: EdgeInsets.fromLTRB(16, 16, 16,
-                bottomClearance(context, tabBar: true) + 72),
+                bottomClearance(context, tabBar: true) + 16),
             children: [
           Card(
             color: Theme.of(context).colorScheme.primaryContainer,
@@ -143,7 +118,7 @@ class HomeScreen extends StatelessWidget {
                             AddTransactionScreen(state: state, existing: t)),
                   ),
                 )),
-          const SizedBox(height: 80),
+          const SizedBox(height: 8),
         ]),
             ),
     );
