@@ -11,11 +11,15 @@ import '../domain/wallet.dart';
 /// v4 feature tables + payee/tags; v5 attach-bill upgrade (merchant_rules,
 /// scan_drafts, utr/vpa/gstin/source/imageHash on transactions);
 /// v6 merchant_rules.preferredAmountLabel (learned amount label);
-/// v7 voice_rules (learned voice keyword -> category).
+/// v7 voice_rules (learned voice keyword -> category);
+/// v8 mega: book/subcategory/cleared/deletedAt/splitGroup/refundOf/
+/// gstRate on transactions + envelopes/saved_views/subcategories/
+/// import_batches/reconciliations/books/travel_books/tax_docs/debts/
+/// mega_records/month_locks tables.
 class DbHelper {
   DbHelper._();
   static final DbHelper instance = DbHelper._();
-  static const schemaVersion = 7;
+  static const schemaVersion = 8;
   Database? _db;
   Future<Database> get db async => _db ??= await _open();
 
@@ -32,7 +36,11 @@ class DbHelper {
         'note TEXT, paymentMode TEXT, wallet TEXT, toWallet TEXT, '
         'isRecurring INTEGER, recurrence TEXT, attachmentPath TEXT, '
         'recurringParentId INTEGER, payee TEXT, tags TEXT, utr TEXT, vpa TEXT, '
-        'gstin TEXT, source TEXT, imageHash TEXT)');
+        'gstin TEXT, source TEXT, imageHash TEXT, '
+        "book TEXT DEFAULT 'Personal', subcategory TEXT DEFAULT '', "
+        'cleared INTEGER DEFAULT 0, deletedAt TEXT DEFAULT \'\', '
+        "splitGroup TEXT DEFAULT '', refundOf INTEGER, "
+        'gstRate REAL DEFAULT 0)');
     await d.execute(
         'CREATE TABLE IF NOT EXISTS custom_categories(name TEXT PRIMARY KEY)');
     await d.execute('CREATE TABLE IF NOT EXISTS wallets('
@@ -65,11 +73,39 @@ class DbHelper {
       'CREATE TABLE IF NOT EXISTS scan_drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, imagePath TEXT, kind TEXT, amount REAL, merchant TEXT, date TEXT, source TEXT, raw TEXT, parsedJson TEXT, dedupeKey TEXT UNIQUE, createdAt TEXT)',
       // v7 voice entry: learned keyword -> category corrections
       'CREATE TABLE IF NOT EXISTS voice_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, keyword TEXT UNIQUE NOT NULL, category TEXT NOT NULL, hitCount INTEGER)',
+      // v8 mega tables (generic rows, see mega_screens)
+      'CREATE TABLE IF NOT EXISTS envelopes(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, assigned REAL, monthKey TEXT, rollover REAL)',
+      'CREATE TABLE IF NOT EXISTS saved_views(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, query TEXT, tag TEXT, category TEXT)',
+      'CREATE TABLE IF NOT EXISTS subcategories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, parent TEXT)',
+      'CREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, count INTEGER, createdAt TEXT, txnIds TEXT)',
+      'CREATE TABLE IF NOT EXISTS reconciliations(id INTEGER PRIMARY KEY AUTOINCREMENT, wallet TEXT, realBalance REAL, appBalance REAL, date TEXT)',
+      'CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, kind TEXT)',
+      'CREATE TABLE IF NOT EXISTS travel_books(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, currency TEXT, rate REAL, budget REAL, startDate TEXT, endDate TEXT)',
+      'CREATE TABLE IF NOT EXISTS tax_docs(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, path TEXT, date TEXT, amount REAL, gstin TEXT, itc REAL)',
+      'CREATE TABLE IF NOT EXISTS debts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, balance REAL, apr REAL, minPayment REAL)',
+      'CREATE TABLE IF NOT EXISTS mega_records(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, amount REAL, date TEXT, json TEXT)',
+      'CREATE TABLE IF NOT EXISTS month_locks(id INTEGER PRIMARY KEY AUTOINCREMENT, monthKey TEXT UNIQUE, locked INTEGER)',
     ]) { await d.execute(sql); }
+  }
+
+  /// Default books, seeded on create and on upgrade/restore when the
+  /// books table is empty (never overwrites user books).
+  static Future<void> _seedBooks(DatabaseExecutor d) async {
+    final rows = await d.query('books', limit: 1);
+    if (rows.isNotEmpty) return;
+    for (final b in const [
+      {'name': 'Personal', 'kind': 'personal'},
+      {'name': 'Home', 'kind': 'home'},
+      {'name': 'Shop', 'kind': 'business'},
+      {'name': 'Freelance', 'kind': 'freelance'},
+    ]) {
+      await d.insert('books', b, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
   }
 
   static Future<void> _create(Database d, int v) async {
     await _createTables(d);
+    await _seedBooks(d);
     for (final w in const [
       Wallet(name: 'Cash', type: 'Cash'),
       Wallet(name: 'Bank', type: 'Bank'),
@@ -120,6 +156,22 @@ class DbHelper {
             "ALTER TABLE merchant_rules ADD COLUMN preferredAmountLabel TEXT DEFAULT ''");
       }
     }
+    // v8 mega columns on transactions (add-if-missing, idempotent).
+    for (final col in const {
+      'book': "TEXT DEFAULT 'Personal'",
+      'subcategory': "TEXT DEFAULT ''",
+      'cleared': 'INTEGER DEFAULT 0',
+      'deletedAt': "TEXT DEFAULT ''",
+      'splitGroup': "TEXT DEFAULT ''",
+      'refundOf': 'INTEGER',
+      'gstRate': 'REAL DEFAULT 0',
+    }.entries) {
+      if (!await _hasColumn(d, 'transactions', col.key)) {
+        await d.execute(
+            'ALTER TABLE transactions ADD COLUMN ${col.key} ${col.value}');
+      }
+    }
+    await _seedBooks(d);
   }
 
   Future<int> insertTxn(Txn t) async =>
@@ -137,6 +189,13 @@ class DbHelper {
       .update('transactions', t.toMap(), where: 'id=?', whereArgs: [t.id]);
   Future<int> deleteTxn(int id) async =>
       (await db).delete('transactions', where: 'id=?', whereArgs: [id]);
+  /// Partial column update (trash/restore/cleared) without rewriting
+  /// the whole row from a possibly stale in-memory copy.
+  Future<int> updateTxnFields(int id, Map<String, Object?> fields) async =>
+      (await db).update('transactions', fields, where: 'id=?', whereArgs: [id]);
+
+  /// ALL transactions including trashed (deletedAt set). Callers
+  /// (AppState) split trashed out; calculations must not see them.
   Future<List<Txn>> allTxns() async {
     final rows =
         await (await db).query('transactions', orderBy: 'date DESC, id DESC');
@@ -213,6 +272,10 @@ class DbHelper {
   static const featureTables = [
     'people','udhaar','split_groups','split_expenses','cards','emis',
     'subscriptions','drafts','templates','merchant_rules','scan_drafts','voice_rules',
+    // v8 mega tables (included in backup/restore via featureRows)
+    'envelopes','saved_views','subcategories','import_batches',
+    'reconciliations','books','travel_books','tax_docs','debts',
+    'mega_records','month_locks',
   ];
   Future<List<Map<String, Object?>>> rows(String table) async =>
       (await db).query(table, orderBy: 'id DESC');
@@ -290,6 +353,8 @@ class DbHelper {
               conflictAlgorithm: ConflictAlgorithm.ignore);
         }
       }
+      // Old backups have no books rows: restore the default books.
+      await _seedBooks(txn);
     });
   }
 }

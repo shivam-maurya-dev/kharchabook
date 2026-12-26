@@ -70,6 +70,30 @@ class SettingsService {
     await p.setDouble('voiceMicY', y.clamp(0, 1).toDouble());
   }
 
+  // ---- v2.13 mega settings ----
+  static Future<String> activeBook() async =>
+      (await _p).getString('activeBook') ?? 'Personal';
+  static Future<void> setActiveBook(String v) async =>
+      (await _p).setString('activeBook', v.isEmpty ? 'Personal' : v);
+  static Future<bool> lakhFormat() async =>
+      (await _p).getBool('lakhFormat') ?? false;
+  static Future<void> setLakhFormat(bool v) async =>
+      (await _p).setBool('lakhFormat', v);
+  static Future<bool> largeText() async =>
+      (await _p).getBool('largeText') ?? false;
+  static Future<void> setLargeText(bool v) async =>
+      (await _p).setBool('largeText', v);
+  /// Auto-backup reminder interval in days (0 = off). Default 7.
+  static Future<int> autoBackupDays() async =>
+      (await _p).getInt('autoBackupDays') ?? 7;
+  static Future<void> setAutoBackupDays(int v) async =>
+      (await _p).setInt('autoBackupDays', v.clamp(0, 365));
+  /// ISO timestamp of the last successful backup, '' = never.
+  static Future<String> lastBackupAt() async =>
+      (await _p).getString('lastBackupAt') ?? '';
+  static Future<void> setLastBackupAt(String v) async =>
+      (await _p).setString('lastBackupAt', v);
+
   static Future<String> upiId() async => (await _p).getString('upiId') ?? '';
   static Future<void> setUpiId(String v) async => (await _p).setString('upiId', v);
   static const maxPinAttempts = 5;

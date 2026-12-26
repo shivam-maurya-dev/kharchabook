@@ -105,10 +105,23 @@ class PlatformServices {
     }
   }
 
-  static Future<void> updateWidget(String balance, String monthExpense) async {
+  /// Home-screen widget data. When [hidden] is true (hide-balances
+  /// on, or app PIN-locked) every amount is masked here as well as in
+  /// the widget provider, so real figures never reach the widget.
+  static Future<void> updateWidget(String balance, String monthExpense,
+      {String today = '', String safe = '', bool hidden = false}) async {
     try {
-      await HomeWidget.saveWidgetData<String>('balance', balance);
-      await HomeWidget.saveWidgetData<String>('month_expense', monthExpense);
+      const mask = '₹ ••••';
+      await HomeWidget.saveWidgetData<String>(
+          'balance', hidden ? mask : balance);
+      await HomeWidget.saveWidgetData<String>(
+          'month_expense', hidden ? mask : monthExpense);
+      await HomeWidget.saveWidgetData<String>(
+          'today_expense', hidden ? mask : today);
+      await HomeWidget.saveWidgetData<String>(
+          'safe_to_spend', hidden ? mask : safe);
+      await HomeWidget.saveWidgetData<String>(
+          'hidden', hidden ? 'true' : 'false');
       await HomeWidget.updateWidget(
           name: 'KharchaWidgetProvider', androidName: 'KharchaWidgetProvider');
     } catch (e) {
@@ -122,6 +135,8 @@ class PlatformServices {
       const QuickActions().setShortcutItems(const [
         ShortcutItem(type: 'add_expense', localizedTitle: 'Add expense'),
         ShortcutItem(type: 'add_income', localizedTitle: 'Add income'),
+        ShortcutItem(type: 'voice_entry', localizedTitle: 'Voice entry'),
+        ShortcutItem(type: 'mega_hub', localizedTitle: 'All features'),
         ShortcutItem(type: 'udhaar', localizedTitle: 'Udhaar'),
       ]);
     } catch (e) {

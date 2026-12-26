@@ -7,11 +7,14 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../core/calculations.dart';
+import '../core/mega_logic.dart';
 import '../domain/budget.dart';
 import '../domain/goal.dart';
 import '../domain/reminder.dart';
 import '../domain/transaction.dart';
 import '../domain/wallet.dart';
+import '../presentation/state/app_state.dart';
+import 'db_helper.dart';
 
 typedef BackupData = ({
   List<Txn> txns,
@@ -135,6 +138,34 @@ class ExportService {
     return rows;
   }
 
+  /// Backup JSON (version 8), param style like [shareBackupJson]:
+  /// callers pass state.backupTxns (live + trashed) so
+  /// trashed entries are backed up too, and state.features as
+  /// [featureRows] (includes all v8 mega tables).
+  static String buildBackupJson({
+    required List<Txn> txns,
+    required List<Wallet> wallets,
+    required List<Budget> budgets,
+    required List<SavingsGoal> goals,
+    required List<BillReminder> reminders,
+    List<String> customCategories = const [],
+    Map<String, dynamic> settings = const {},
+    Map<String, List<Map<String, Object?>>> featureRows = const {},
+  }) =>
+      jsonEncode({
+        'app': 'KharchaBook',
+        'version': 8,
+        'exportedAt': DateTime.now().toIso8601String(),
+        'transactions': txns.map((t) => t.toJson()).toList(),
+        'wallets': wallets.map((w) => w.toJson()).toList(),
+        'budgets': budgets.map((b) => b.toJson()).toList(),
+        'goals': goals.map((g) => g.toJson()).toList(),
+        'reminders': reminders.map((r) => r.toJson()).toList(),
+        'customCategories': customCategories,
+        'settings': settings,
+        'featureRows': featureRows,
+      });
+
   static Future<void> shareBackupJson({
     required List<Txn> txns,
     required List<Wallet> wallets,
@@ -145,26 +176,120 @@ class ExportService {
     Map<String, dynamic> settings = const {},
     Map<String, List<Map<String, Object?>>> featureRows = const {},
   }) async {
-    final json = jsonEncode({
-      'app': 'KharchaBook',
-      'version': 7,
-      'exportedAt': DateTime.now().toIso8601String(),
-      'transactions': txns.map((t) => t.toJson()).toList(),
-      'wallets': wallets.map((w) => w.toJson()).toList(),
-      'budgets': budgets.map((b) => b.toJson()).toList(),
-      'goals': goals.map((g) => g.toJson()).toList(),
-      'reminders': reminders.map((r) => r.toJson()).toList(),
-      'customCategories': customCategories,
-      'settings': settings,
-      'featureRows': featureRows,
-    });
+    final json = buildBackupJson(
+      txns: txns,
+      wallets: wallets,
+      budgets: budgets,
+      goals: goals,
+      reminders: reminders,
+      customCategories: customCategories,
+      settings: settings,
+      featureRows: featureRows,
+    );
     final f = await _tempFile('kharchabook-backup.json', json);
     await Share.shareXFiles([XFile(f.path)], text: 'KharchaBook backup');
+  }
+
+  /// Password-encrypted backup (same params as [shareBackupJson]).
+  /// Restore flow: [decryptBackup] with the password, then
+  /// [parseBackup] on the result.
+  static Future<void> shareEncryptedBackup({
+    required List<Txn> txns,
+    required List<Wallet> wallets,
+    required List<Budget> budgets,
+    required List<SavingsGoal> goals,
+    required List<BillReminder> reminders,
+    List<String> customCategories = const [],
+    Map<String, dynamic> settings = const {},
+    Map<String, List<Map<String, Object?>>> featureRows = const {},
+    required String password,
+  }) async {
+    final plain = buildBackupJson(
+      txns: txns,
+      wallets: wallets,
+      budgets: budgets,
+      goals: goals,
+      reminders: reminders,
+      customCategories: customCategories,
+      settings: settings,
+      featureRows: featureRows,
+    );
+    final encrypted = EncryptedBackup.encrypt(plain, password);
+    final f = await _tempFile('kharchabook-backup-encrypted.json', encrypted);
+    await Share.shareXFiles([XFile(f.path)],
+        text: 'KharchaBook encrypted backup');
+  }
+
+  /// Destructive restore used by the mega hub: decrypts when the
+  /// file is encrypted, validates via [parseBackup] BEFORE touching
+  /// data, replaces everything, reapplies known settings, refreshes.
+  /// (No import cycle: AppState does not import this service.)
+  static Future<void> restoreBackup(
+      AppState state, String content, String password) async {
+    final plain = decryptBackup(content, password);
+    final data = parseBackup(plain.trim());
+    await DbHelper.instance.replaceAll(
+      txns: data.txns,
+      wallets: data.wallets,
+      budgets: data.budgets,
+      goals: data.goals,
+      reminders: data.reminders,
+      customCategories: data.customCategories,
+      featureRows: data.featureRows,
+    );
+    final st = data.settings;
+    if (st['dark'] is bool) await state.setDarkMode(st['dark'] as bool);
+    if (st['currency'] is String) {
+      await state.setCurrency(st['currency'] as String);
+    }
+    if (st['language'] is String) {
+      await state.setLanguage(st['language'] as String);
+    }
+    if (st['themePreset'] is String) {
+      await state.setThemePreset(st['themePreset'] as String);
+    }
+    if (st['fontId'] is String) await state.setFont(st['fontId'] as String);
+    if (st['hideBalances'] is bool) {
+      await state.setHideBalances(st['hideBalances'] as bool);
+    }
+    if (st['salaryDay'] is num) {
+      await state.setSalaryDay((st['salaryDay'] as num).toInt());
+    }
+    if (st['activeBook'] is String) {
+      await state.setActiveBook(st['activeBook'] as String);
+    }
+    if (st['lakhFormat'] is bool) {
+      await state.setLakhFormat(st['lakhFormat'] as bool);
+    }
+    if (st['largeText'] is bool) {
+      await state.setLargeText(st['largeText'] as bool);
+    }
+    if (st['autoBackupDays'] is num) {
+      await state.setAutoBackupDays((st['autoBackupDays'] as num).toInt());
+    }
+    await state.refresh();
+  }
+
+  static bool isEncryptedBackup(String content) =>
+      EncryptedBackup.isEncrypted(content.trim());
+
+  /// Decrypt an encrypted backup to plain backup JSON. Plain (not
+  /// encrypted) content is returned unchanged, so restore can call
+  /// this unconditionally when a password was entered. Throws on a
+  /// wrong password / damaged file (from EncryptedBackup.decrypt).
+  static String decryptBackup(String content, String password) {
+    final trimmed = content.trim();
+    if (!EncryptedBackup.isEncrypted(trimmed)) return content;
+    return EncryptedBackup.decrypt(trimmed, password);
   }
 
   /// Validates that [content] really is a KharchaBook backup BEFORE any
   /// data is touched. Throws FormatException with a readable reason.
   static BackupData parseBackup(String content) {
+    if (EncryptedBackup.isEncrypted(content.trim())) {
+      throw const FormatException(
+          'Backup is password-encrypted. Enter the password to decrypt it first.');
+    }
     final Object? decoded;
     try {
       decoded = jsonDecode(content);
@@ -180,7 +305,7 @@ class ExportService {
           'Not a KharchaBook backup (missing app marker)');
     }
     final version = data['version'];
-    if (version is! num || version < 1 || version > 7) {
+    if (version is! num || version < 1 || version > 8) {
       throw FormatException('Unsupported backup version: $version');
     }
     for (final key in ['transactions', 'wallets', 'budgets', 'goals', 'reminders']) {
@@ -231,6 +356,61 @@ class ExportService {
             ],
       },
     );
+  }
+
+  /// CA / accountant export: full-detail CSV for a financial year
+  /// (book, subcategory, GSTIN, GST rate, cleared, tags included).
+  /// Caller filters [txns] to the FY; totals go in the share text so
+  /// the CSV itself stays clean and re-importable.
+  static Future<void> shareCaExport(List<Txn> txns, String fyLabel) async {
+    final sorted = [...txns]..sort((a, b) => a.date.compareTo(b.date));
+    final b = StringBuffer('Date,Type,Category,Subcategory,Book,Amount,'
+        'Wallet,ToWallet,Payment Mode,Payee,Note,GSTIN,GST Rate %,UTR,'
+        'Tags,Cleared,Source\n');
+    for (final t in sorted) {
+      b.writeln('${DateFormat('yyyy-MM-dd').format(t.date)},${t.type.name},'
+          '${_csvCell(t.category)},${_csvCell(t.subcategory)},'
+          '${_csvCell(t.book)},${t.amount.toStringAsFixed(2)},'
+          '${_csvCell(t.wallet)},${_csvCell(t.toWallet)},${t.paymentMode},'
+          '${_csvCell(t.payee)},${_csvCell(t.note)},${t.gstin},'
+          '${t.gstRate},${t.utr},${_csvCell(t.tags)},'
+          '${t.cleared ? 'yes' : 'no'},${t.source}');
+    }
+    final safeFy = fyLabel.replaceAll(RegExp(r'[^A-Za-z0-9-]+'), '-');
+    final f = await _tempFile('kharchabook-ca-$safeFy.csv', b.toString());
+    await Share.shareXFiles([XFile(f.path)],
+        text: 'KharchaBook CA export $fyLabel: '
+            'income ${Calculations.totalIncome(sorted).toStringAsFixed(2)}, '
+            'expense ${Calculations.totalExpense(sorted).toStringAsFixed(2)}');
+  }
+
+  /// Per-person (udhaar) statement PDF. [summaryText] is the caller's
+  /// plain-text statement (one entry per line); kept param-style so
+  /// this service stays independent of AppState/udhaar row shapes.
+  static Future<void> sharePersonPdf(String person, String summaryText) async {
+    final doc = pw.Document();
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      build: (c) => [
+        pw.Text('KharchaBook - $person',
+            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 4),
+        pw.Text(DateFormat('dd MMM yyyy').format(DateTime.now()),
+            style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey)),
+        pw.SizedBox(height: 12),
+        for (final line in summaryText.split('\n'))
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 4),
+            child: pw.Text(line, style: const pw.TextStyle(fontSize: 12)),
+          ),
+        pw.SizedBox(height: 16),
+        pw.Text('Generated by KharchaBook',
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey)),
+      ],
+    ));
+    final safeName = person.replaceAll(RegExp(r'[^A-Za-z0-9-]+'), '-');
+    await Printing.sharePdf(
+        bytes: await doc.save(), filename: 'kharchabook-$safeName.pdf');
   }
 
   static Future<void> sharePdf(List<Txn> list, String title, String symbol) async {
