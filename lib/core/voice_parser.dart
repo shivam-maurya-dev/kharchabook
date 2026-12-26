@@ -231,7 +231,11 @@ class VoiceParser {
     s = s.replaceAllMapped(
         RegExp(r'(\d),(\d)'), (m) => '${m[1]}${m[2]}');
     s = s.replaceAll('/-', ' ');
+    // Protect decimal points (2.5k, 1.5 hazar) from punctuation removal.
+    s = s.replaceAllMapped(
+        RegExp(r'(\d)\.(\d)'), (m) => '${m[1]}\u0001${m[2]}');
     s = s.replaceAll(RegExp(r'[.!?;:"()\[\]]'), ' ');
+    s = s.replaceAll('\u0001', '.');
     s = s.replaceAll(',', ' , ');
     return s.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
@@ -565,28 +569,71 @@ class VoiceParser {
       final seg = t.where((w) => w != ',').toList();
       return [_draftFor(seg, null, wallets, learned, at)];
     }
-    // Build segments around amount spans.
-    final amountFirst = spans.first.start == 0;
+    // Build segments around amount spans. Words AFTER an amount belong
+    // to that entry ("salary 10000 mili bank me", "rahul ko 500 udhaar
+    // diye", "khana 300 gpay se"), so a segment extends past its amount
+    // until the next entry begins: at a conjunction ("chai 40 aur auto
+    // 120"), or at the first descriptor word of the next entry when
+    // there is no conjunction ("chai 40 auto 120"). Trailing modifier
+    // words (wallet / type / date markers) always stay with the
+    // current entry.
+    const conjunctions = {'aur', 'ane', 'and', 'phir', ','};
+    const trailing = {
+      'se', 'me', 'mein', 'ko', 'ne', 'ke', 'ka', 'ki', 'par',
+      'udhaar', 'udhar', 'diye', 'diya', 'di', 'liye', 'liya', 'li',
+      'wapas', 'mili', 'mila', 'mile', 'aaya', 'aayi', 'transfer',
+      'dala', 'daala', 'kiya', 'kiye', 'hua', 'hai', 'kharcha',
+      'cash', 'upi', 'card', 'bank', 'gpay', 'phonepe', 'paytm',
+      'bhim', 'nakad', 'rokda', 'rokad', 'wallet', 'aaj', 'kal',
+      'parso', 'rupaye', 'rupaya', 'rupees', 'rs',
+    };
+    final walletWords = {for (final w in wallets) w.toLowerCase()};
+    bool isTrailing(String w) =>
+        trailing.contains(w) || walletWords.contains(w) || _stop.contains(w);
+    // Segment bounds [start, end) in token indices for each span.
+    final starts = List<int>.filled(spans.length, 0);
+    final ends = List<int>.filled(spans.length, t.length);
+    for (var s = 0; s + 1 < spans.length; s++) {
+      final gapStart = spans[s].end;
+      final gapEnd = spans[s + 1].start;
+      // Does the current entry already have a descriptor before its
+      // amount? ("chai 40 ..." yes, "500 petrol ..." no)
+      final hasDescriptor = [
+        for (var i = starts[s]; i < spans[s].start; i++) t[i]
+      ].any((w) => !isTrailing(w) && !conjunctions.contains(w));
+      var split = gapEnd;
+      var nextStart = gapEnd;
+      var descriptorTaken = hasDescriptor;
+      for (var i = gapStart; i < gapEnd; i++) {
+        final w = t[i];
+        if (conjunctions.contains(w)) {
+          split = i;
+          nextStart = i + 1;
+          break;
+        }
+        if (isTrailing(w)) continue;
+        if (!descriptorTaken) {
+          // Amount-first entry: first descriptor after the amount is
+          // this entry's ("500 petrol 200 khana").
+          descriptorTaken = true;
+          continue;
+        }
+        split = i;
+        nextStart = i;
+        break;
+      }
+      ends[s] = split;
+      starts[s + 1] = nextStart;
+    }
     final segments = <(List<String>, _AmountSpan)>[];
     for (var s = 0; s < spans.length; s++) {
       final span = spans[s];
-      final List<String> segTokens;
-      if (amountFirst) {
-        final from = span.start;
-        final to = s + 1 < spans.length ? spans[s + 1].start : t.length;
-        segTokens = [
-          for (var i = from; i < to; i++)
-            if (i < span.start || i >= span.end) t[i],
-        ];
-      } else {
-        final from = s == 0 ? 0 : spans[s - 1].end;
-        segTokens = [
-          for (var i = from; i < span.end; i++)
-            if (i < span.start || i >= span.end) t[i],
-        ];
-      }
+      final segTokens = [
+        for (var i = starts[s]; i < ends[s]; i++)
+          if (i < span.start || i >= span.end) t[i],
+      ];
       segments.add((
-        segTokens.where((w) => w != ',' && w != 'aur' && w != 'ane' && w != 'and' && w != 'phir').toList(),
+        segTokens.where((w) => !conjunctions.contains(w)).toList(),
         span,
       ));
     }
