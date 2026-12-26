@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.11.0] - 2026-12-26
+### Added
+- Voice entry: mic button on Home, speak in Hinglish / Hindi /
+  Gujarati / English ("chai 40 aur auto 120", "salary mili 10000",
+  "Rahul ko 500 udhaar diye") and entries are parsed on-device —
+  amounts in digits or words (dhai sau = 250), category, type
+  (expense / income / transfer / udhaar diya-liya-wapas), date and
+  wallet. Preview cards with Edit / Delete / type change before
+  Save All; nothing auto-saves. Typed quick-add uses the same parser.
+- Offline-only toggle (default on), language chips, first-use mic
+  disclosure; category corrections are learned in SQLite (schema v7)
+
 ## [2.10.1] - 2026-12-26
 ### Changed
 - Removed the centre round Add circle from the bottom bar; the

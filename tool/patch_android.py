@@ -279,3 +279,22 @@ for name in ("build.gradle.kts", "build.gradle"):
             gradle.write_text(g)
         break
 print("v2.1 attach-bill patch done (minify stays OFF, no notification listener)")
+
+# ---- v2.11 voice entry: mic permission + recognition service query ----
+s = manifest.read_text()
+if "RECORD_AUDIO" not in s:
+    s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1) +
+        '    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n'
+        '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+        '    <uses-feature android:name="android.hardware.microphone" android:required="false"/>\n',
+        s, count=1)
+if "android.speech.RecognitionService" not in s:
+    queries = """    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+"""
+    s = s.replace("    <application", queries + "    <application", 1)
+manifest.write_text(s)
+print("v2.11 voice-entry patch done")

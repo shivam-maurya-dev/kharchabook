@@ -35,6 +35,18 @@ class SettingsService {
   static Future<void> setSalaryDay(int v) async => (await _p).setInt('salaryDay', v.clamp(1,28));
   static Future<bool> budgetRollover() async => (await _p).getBool('budgetRollover') ?? false;
   static Future<void> setBudgetRollover(bool v) async => (await _p).setBool('budgetRollover', v);
+  static Future<String> voiceLocale() async =>
+      (await _p).getString('voiceLocale') ?? 'en-IN';
+  static Future<void> setVoiceLocale(String v) async =>
+      (await _p).setString('voiceLocale', v);
+  static Future<bool> voiceOfflineOnly() async =>
+      (await _p).getBool('voiceOfflineOnly') ?? true;
+  static Future<void> setVoiceOfflineOnly(bool v) async =>
+      (await _p).setBool('voiceOfflineOnly', v);
+  static Future<bool> voiceDisclosureSeen() async =>
+      (await _p).getBool('voiceDisclosureSeen') ?? false;
+  static Future<void> setVoiceDisclosureSeen() async =>
+      (await _p).setBool('voiceDisclosureSeen', true);
   static Future<String> upiId() async => (await _p).getString('upiId') ?? '';
   static Future<void> setUpiId(String v) async => (await _p).setString('upiId', v);
   static const maxPinAttempts = 5;
