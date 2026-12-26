@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
 import '../../core/app_fonts.dart';
@@ -6,6 +8,7 @@ import '../../core/calculations.dart';
 import '../../core/currency.dart';
 import '../../core/bill_parser.dart';
 import '../../core/feature_logic.dart';
+import '../../core/mega_logic.dart';
 import '../../core/voice_parser.dart';
 import '../../data/db_helper.dart';
 import '../../data/notification_service.dart';
@@ -27,7 +30,44 @@ class AppState extends ChangeNotifier {
   FontChoice get font => AppFonts.byId(fontId);
   AppCurrency currency = currencies.first;
   String language = 'en';
+  /// Non-trashed transactions, all books. Every existing screen and
+  /// calculation reads this, so trashed entries never affect totals.
   List<Txn> txns = [];
+
+  /// Trashed transactions (deletedAt set), kept for restore/permanent
+  /// delete and so backups can include them.
+  List<Txn> trashedTxns = [];
+
+  // ---- v2.13 mega settings (persisted via SettingsService) ----
+  String activeBook = 'Personal';
+  bool lakhFormat = false;
+  bool largeText = false;
+  int autoBackupDays = 7;
+  String lastBackupAt = '';
+
+  /// Transactions in the active book. Legacy rows with an empty book
+  /// count as Personal.
+  List<Txn> get activeTxns => txns
+      .where((t) =>
+          t.book == activeBook ||
+          (activeBook == 'Personal' && t.book.isEmpty))
+      .toList();
+
+  /// What book-aware screens should show (active book, not trashed).
+  List<Txn> get visibleTxns => activeTxns;
+
+  /// Everything, for backup: live + trashed.
+  List<Txn> get backupTxns => [...txns, ...trashedTxns];
+
+  double get todayExpense {
+    final today = DateTime(now.year, now.month, now.day);
+    return txns
+        .where((t) =>
+            t.type == TxnType.expense &&
+            !t.date.isBefore(today) &&
+            t.date.isBefore(today.add(const Duration(days: 1))))
+        .fold(0.0, (s, t) => s + t.amount);
+  }
   List<Wallet> wallets = [];
   /// Payment mode is derived from the chosen wallet's type (Cash/Bank/
   /// UPI/Card) — one 'Paid from' field, no separate payment-mode field.
@@ -57,9 +97,13 @@ class AppState extends ChangeNotifier {
 
   AppStrings get strings => AppStrings(language);
   String t(String key) => strings.t(key);
-  String money(double v) =>
-      hideBalances ? '₹ ••••' : formatMoney(v, currency);
-  String moneyRaw(double v) => formatMoney(v, currency);
+  String money(double v) => hideBalances ? '₹ ••••' : moneyRaw(v);
+
+  /// Money without the hide-balances mask. Uses Indian lakh/crore
+  /// short format (₹1.25 L) when the lakh-format setting is on.
+  String moneyRaw(double v) => lakhFormat
+      ? MegaLogic.lakhFormat(v, symbol: currency.symbol)
+      : formatMoney(v, currency);
   DateTime get now => DateTime.now();
   ({DateTime start, DateTime end}) get period =>
       FeatureLogic.period(now, salaryDay);
@@ -107,6 +151,11 @@ class AppState extends ChangeNotifier {
       biometric = await SettingsService.biometric();
       salaryDay = await SettingsService.salaryDay();
       budgetRollover = await SettingsService.budgetRollover();
+      activeBook = await SettingsService.activeBook();
+      lakhFormat = await SettingsService.lakhFormat();
+      largeText = await SettingsService.largeText();
+      autoBackupDays = await SettingsService.autoBackupDays();
+      lastBackupAt = await SettingsService.lastBackupAt();
       await _reload();
       await _autoPostRecurring();
       // Non-blocking: notification permission/init must never delay or break startup.
@@ -119,8 +168,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _partitionTxns(List<Txn> all) {
+    txns = all.where((t) => t.deletedAt.isEmpty).toList();
+    trashedTxns = all.where((t) => t.deletedAt.isNotEmpty).toList();
+  }
+
   Future<void> _reload() async {
-    txns = await _db.allTxns();
+    _partitionTxns(await _db.allTxns());
     wallets = await _db.allWallets();
     budgets = await _db.allBudgets();
     goals = await _db.allGoals();
@@ -137,7 +191,9 @@ class AppState extends ChangeNotifier {
   Future<int> _autoPostRecurring() async {
     final today = DateTime(now.year, now.month, now.day);
     final existing = <String>{
-      for (final t in txns)
+      // Trashed auto-posted copies still count, so trashing one does
+      // not make it re-post on next start.
+      for (final t in [...txns, ...trashedTxns])
         if (t.recurringParentId != null)
           '${t.recurringParentId}@${t.date.year}-${t.date.month}-${t.date.day}',
     };
@@ -180,11 +236,14 @@ class AppState extends ChangeNotifier {
               payee: t.payee,
               tags: t.tags,
               source: t.source,
+              book: t.book,
+              subcategory: t.subcategory,
+              gstRate: t.gstRate,
             ))
         .toList();
     if (toInsert.isNotEmpty) {
       await _db.insertTxns(toInsert);
-      txns = await _db.allTxns();
+      _partitionTxns(await _db.allTxns());
     }
     return toInsert.length;
   }
@@ -230,11 +289,22 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> saveTxn(Txn t) async {
+    // Month lock: no adding/editing in a locked month (also cannot
+    // move an entry out of one). Only fires when a lock row exists,
+    // so unlocked use and existing tests are unaffected.
+    if (isDateLocked(t.date)) throw StateError('Month locked');
+    if (t.id != null) {
+      final old = [...txns, ...trashedTxns].where((x) => x.id == t.id);
+      if (old.isNotEmpty && isDateLocked(old.first.date)) {
+        throw StateError('Month locked');
+      }
+    }
     final before = monthExpense;
     if (t.id == null) {
       await _db.insertTxn(t);
     } else {
       await _db.updateTxn(t);
+      await _recordHistory('Edited', t);
     }
     await refresh();
     if (t.type == TxnType.expense &&
@@ -263,6 +333,42 @@ class AppState extends ChangeNotifier {
     budgetRollover = v;
     await SettingsService.setBudgetRollover(v);
     notifyListeners();
+  }
+  Future<void> setActiveBook(String v) async {
+    activeBook = v.isEmpty ? 'Personal' : v;
+    await SettingsService.setActiveBook(activeBook);
+    notifyListeners();
+  }
+  Future<void> setLakhFormat(bool v) async {
+    lakhFormat = v;
+    await SettingsService.setLakhFormat(v);
+    notifyListeners();
+  }
+  Future<void> setLargeText(bool v) async {
+    largeText = v;
+    await SettingsService.setLargeText(v);
+    notifyListeners();
+  }
+  Future<void> setAutoBackupDays(int v) async {
+    autoBackupDays = v.clamp(0, 365);
+    await SettingsService.setAutoBackupDays(autoBackupDays);
+    notifyListeners();
+  }
+
+  /// Stamp a successful backup (drives the auto-backup reminder).
+  Future<void> markBackupDone() async {
+    lastBackupAt = DateTime.now().toIso8601String();
+    await SettingsService.setLastBackupAt(lastBackupAt);
+    notifyListeners();
+  }
+
+  /// True when a backup is due: auto-backup on and never backed up,
+  /// or the last backup is at least [autoBackupDays] old.
+  bool get backupDue {
+    if (autoBackupDays <= 0) return false;
+    final last = DateTime.tryParse(lastBackupAt);
+    if (last == null) return true;
+    return DateTime.now().difference(last).inDays >= autoBackupDays;
   }
   /// Returns false when the row was ignored as a duplicate
   /// (unique-key conflict), so callers can tell the user.
@@ -380,6 +486,7 @@ class AppState extends ChangeNotifier {
       note: r.title,
       paymentMode: 'Cash',
       wallet: wallets.isEmpty ? 'Cash' : wallets.first.name,
+      book: activeBook,
     ));
     if (r.recurrence == 'monthly' || r.recurrence == 'yearly') {
       var next = r.recurrence == 'monthly'
@@ -573,6 +680,7 @@ class AppState extends ChangeNotifier {
                 : '',
             payee: d.person,
             source: 'voice',
+            book: activeBook,
           ));
           txnIds.add(id);
       }
@@ -596,6 +704,229 @@ class AppState extends ChangeNotifier {
     }
     for (final id in saved.udhaarIds) {
       await _db.deleteRow('udhaar', id);
+    }
+    await refresh();
+  }
+
+  // ---- v2.13 mega: trash / cleared / month lock / history ----
+  Txn? _txnById(int id) {
+    for (final t in [...txns, ...trashedTxns]) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  /// Best-effort edit history in mega_records (kind 'history').
+  /// Never blocks or fails the actual save/trash.
+  Future<void> _recordHistory(String action, Txn t) async {
+    try {
+      await _db.insertRow('mega_records', {
+        'kind': 'history',
+        'title': '$action ${t.category} ${t.amount.toStringAsFixed(2)}',
+        'amount': t.amount,
+        'date': DateTime.now().toIso8601String(),
+        'json': jsonEncode({
+          'action': action,
+          'txnId': t.id,
+          'category': t.category,
+          'amount': t.amount,
+          'type': t.type.name,
+          'date': t.date.toIso8601String(),
+          'note': t.note,
+          'payee': t.payee,
+          'wallet': t.wallet,
+          'book': t.book,
+        }),
+      });
+    } catch (e) {
+      debugPrint('history record failed: $e');
+    }
+  }
+
+  /// Move to trash (soft delete). Totals exclude trashed entries;
+  /// restore with [restoreTxn] or remove with [permanentDeleteTxn].
+  Future<void> trashTxn(Txn t) async {
+    if (t.id == null) return;
+    await _db.updateTxnFields(
+        t.id!, {'deletedAt': DateTime.now().toIso8601String()});
+    await _recordHistory('Trashed', t);
+    await refresh();
+  }
+
+  Future<void> trashTxnById(int id) async {
+    final t = _txnById(id);
+    if (t != null) await trashTxn(t);
+  }
+
+  Future<void> restoreTxn(Txn t) async {
+    if (t.id == null) return;
+    await _db.updateTxnFields(t.id!, {'deletedAt': ''});
+    await refresh();
+  }
+
+  Future<void> restoreTxnById(int id) async {
+    await _db.updateTxnFields(id, {'deletedAt': ''});
+    await refresh();
+  }
+
+  Future<void> permanentDeleteTxn(int id) async {
+    await _db.deleteTxn(id);
+    await refresh();
+  }
+
+  /// Toggle reconciled/cleared flag (bank-statement matching).
+  Future<void> toggleCleared(Txn t) async {
+    if (t.id == null) return;
+    await _db.updateTxnFields(t.id!, {'cleared': t.cleared ? 0 : 1});
+    await refresh();
+  }
+
+  static String monthKeyFor(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  bool isMonthLocked(String monthKey) => (features['month_locks'] ?? [])
+      .any((r) =>
+          r['monthKey'] == monthKey &&
+          (r['locked'] == 1 || r['locked'] == true));
+
+  bool isDateLocked(DateTime d) => isMonthLocked(monthKeyFor(d));
+
+  Future<void> setMonthLock(String monthKey, bool locked) async {
+    final rows = (features['month_locks'] ?? [])
+        .where((r) => r['monthKey'] == monthKey)
+        .toList();
+    if (rows.isEmpty) {
+      await _db.insertRow(
+          'month_locks', {'monthKey': monthKey, 'locked': locked ? 1 : 0});
+    } else {
+      await _db.updateRow('month_locks',
+          {'id': rows.first['id'], 'monthKey': monthKey, 'locked': locked ? 1 : 0});
+    }
+    await refresh();
+  }
+
+  // ---- v2.13 mega: bank-statement import ----
+  static String _guessCategory(String text, bool isDebit) {
+    final s = text.toLowerCase();
+    bool has(List<String> keys) => keys.any(s.contains);
+    if (!isDebit) {
+      if (has(['salary', 'payroll'])) return 'Salary';
+      if (has(['interest', 'dividend'])) return 'Other Income';
+      if (has(['freelance', 'consulting'])) return 'Freelance';
+      if (has(['refund', 'reversal', 'cashback'])) return 'Other Income';
+      return 'Other Income';
+    }
+    if (has(['swiggy', 'zomato', 'restaurant', 'cafe', 'food', 'dhaba'])) {
+      return 'Food';
+    }
+    if (has(['bigbasket', 'blinkit', 'zepto', 'grocery', 'kirana', 'dmart'])) {
+      return 'Food';
+    }
+    if (has(['uber', 'ola', 'rapido', 'petrol', 'fuel', 'irctc', 'railway',
+        'metro', 'bus', 'fastag', 'toll'])) {
+      return 'Travel';
+    }
+    if (has(['amazon', 'flipkart', 'myntra', 'meesho', 'ajio', 'shopping'])) {
+      return 'Shopping';
+    }
+    if (has(['electricity', 'bill', 'recharge', 'jio', 'airtel', 'vi ',
+        'broadband', 'dth', 'gas'])) {
+      return 'Bills';
+    }
+    if (has(['rent'])) return 'Rent';
+    if (has(['pharmacy', 'medical', 'hospital', 'clinic', 'apollo'])) {
+      return 'Health';
+    }
+    if (has(['school', 'college', 'course', 'udemy', 'fees'])) {
+      return 'Education';
+    }
+    if (has(['netflix', 'hotstar', 'prime video', 'spotify', 'movie',
+        'bookmyshow'])) {
+      return 'Entertainment';
+    }
+    if (has(['atm', 'cash withdrawal', 'cash wdl'])) return 'Other';
+    return 'Other';
+  }
+
+  /// Import parsed bank-statement rows into [wallet] / active book.
+  /// Skips duplicates (MegaLogic.isDuplicateTxn against live + trashed
+  /// + rows imported earlier in this batch), non-positive amounts and
+  /// rows in locked months. Records an import_batches row so the
+  /// import can be undone. Returns the new transaction ids.
+  Future<List<int>> importStatementRows(
+      List<StatementRow> rows, String wallet) async {
+    final ids = <int>[];
+    final working = [...txns, ...trashedTxns];
+    for (final row in rows) {
+      if (row.amount <= 0) continue;
+      if (isDateLocked(row.date)) continue;
+      final merchant = MegaLogic.cleanMerchant(row.description);
+      final guessed = MegaLogic.merchantCategory(
+              merchant.isEmpty ? row.description : merchant, const {}) ??
+          _guessCategory(
+              merchant.isEmpty ? row.description : merchant, row.isDebit);
+      final txn = Txn(
+        amount: row.amount,
+        // Normalise to this app's canonical category names.
+        category: switch (guessed) {
+          'Groceries' => 'Food',
+          'Transport' => 'Travel',
+          _ => guessed,
+        },
+        type: row.isDebit ? TxnType.expense : TxnType.income,
+        date: row.date,
+        note: row.description,
+        paymentMode: paymentModeForWallet(wallet),
+        wallet: wallet,
+        payee: merchant,
+        utr: row.ref,
+        source: 'statement',
+        book: activeBook,
+        cleared: true,
+      );
+      if (MegaLogic.isDuplicateTxn(txn, working)) continue;
+      final id = await _db.insertTxn(txn);
+      ids.add(id);
+      working.add(txn.copyWith(id: id));
+    }
+    if (ids.isNotEmpty) {
+      await _db.insertRow('import_batches', {
+        'name': 'Statement $wallet',
+        'count': ids.length,
+        'createdAt': DateTime.now().toIso8601String(),
+        // CSV ids (mega_screens past-imports undo parses CSV;
+        // undoImportBatch below accepts CSV or JSON).
+        'txnIds': ids.join(','),
+      });
+    }
+    await refresh();
+    return ids;
+  }
+
+  /// Undo a statement import: permanently deletes those transactions
+  /// and any import_batches row that references them.
+  Future<void> undoImportBatch(List<int> ids) async {
+    final idSet = ids.toSet();
+    for (final id in ids) {
+      await _db.deleteTxn(id);
+    }
+    for (final batch in features['import_batches'] ?? []) {
+      final raw = (batch['txnIds'] ?? '').toString();
+      List<int> batchIds;
+      try {
+        batchIds = (jsonDecode(raw) as List)
+            .map((e) => (e as num).toInt())
+            .toList();
+      } catch (_) {
+        batchIds = raw
+            .split(',')
+            .map((e) => int.tryParse(e.trim()))
+            .whereType<int>()
+            .toList();
+      }
+      if (batchIds.any(idSet.contains) && batch['id'] is int) {
+        await _db.deleteRow('import_batches', batch['id'] as int);
+      }
     }
     await refresh();
   }
