@@ -7,7 +7,11 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'data/ocr_service.dart';
 import 'data/platform_services.dart';
 import 'data/settings_service.dart';
+import 'domain/transaction.dart';
+import 'presentation/screens/add_transaction_screen.dart';
+import 'presentation/screens/features_screens.dart' show UdhaarScreen;
 import 'presentation/screens/history_screen.dart';
+import 'presentation/screens/mega_screens.dart';
 import 'presentation/screens/home_screen.dart';
 import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/screens/pin_screen.dart';
@@ -18,6 +22,7 @@ import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
 import 'presentation/widgets/app_drawer.dart';
 import 'presentation/widgets/liquid_glass_tab_bar.dart';
+import 'presentation/widgets/voice_entry_sheet.dart';
 import 'presentation/widgets/ui_patterns.dart';
 
 void main() {
@@ -44,6 +49,9 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   final _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<List<SharedMediaFile>>? _shareSub;
   bool _handlingShare = false;
+  // kharchabook://add|voice deep link (widget / QS tile) that arrived
+  // before onboarding/PIN/load finished; run once the app is usable.
+  String? _pendingDeepLink;
 
   @override
   void initState() {
@@ -53,12 +61,17 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       if (mounted) setState(() {});
       if (!_state.loading) {
         PlatformServices.updateWidget(
-            _state.moneyRaw(_state.totalBalance), _state.moneyRaw(_state.monthExpense));
+          _state.money(_state.totalBalance),
+          _state.money(_state.monthExpense),
+          today: _state.money(_state.todayExpense),
+          safe: _state.money(_state.safeToSpend),
+          hidden: _state.hideBalances || (_pinRequired && !_unlocked),
+        );
       }
     });
     // Defer optional platform features until after first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      PlatformServices.initShortcuts((action) => debugPrint('Shortcut: $action'));
+      PlatformServices.initShortcuts(_handleShortcut);
       _initShareImport();
     });
     _init();
@@ -81,6 +94,54 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       (!_pinRequired || _unlocked) &&
       !_state.loading;
 
+  /// App shortcuts (long-press icon). Ignored while onboarding is
+  /// unfinished or the app is PIN-locked.
+  void _handleShortcut(String action) {
+    if (!_canShowReview) {
+      debugPrint('Shortcut ignored (locked/loading): $action');
+      return;
+    }
+    final ctx = _navigatorKey.currentContext;
+    final nav = _navigatorKey.currentState;
+    if (ctx == null || nav == null) return;
+    switch (action) {
+      case 'add_expense':
+        nav.push(MaterialPageRoute(
+            builder: (_) => AddTransactionScreen(
+                state: _state, initialType: TxnType.expense)));
+      case 'add_income':
+        nav.push(MaterialPageRoute(
+            builder: (_) => AddTransactionScreen(
+                state: _state, initialType: TxnType.income)));
+      case 'voice_entry':
+        showVoiceEntrySheet(ctx, _state);
+      case 'mega_hub':
+        nav.push(MaterialPageRoute(
+            builder: (_) => MegaHubScreen(state: _state)));
+      case 'udhaar':
+        nav.push(MaterialPageRoute(
+            builder: (_) => UdhaarScreen(state: _state)));
+      default:
+        debugPrint('Unknown shortcut: $action');
+    }
+  }
+
+  /// kharchabook://add and kharchabook://voice (widget buttons, QS
+  /// tile). Cold start arrives via onGenerateRoute before load/PIN
+  /// finish, so it is queued and run by [_maybeRunDeepLink].
+  void _queueDeepLink(String action) {
+    _pendingDeepLink = action;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _maybeRunDeepLink());
+  }
+
+  void _maybeRunDeepLink() {
+    final action = _pendingDeepLink;
+    if (action == null || !_canShowReview || !mounted) return;
+    _pendingDeepLink = null;
+    _handleShortcut(action == 'voice' ? 'voice_entry' : 'add_expense');
+  }
+
   void _initShareImport() {
     try {
       _shareSub = ReceiveSharingIntent.instance
@@ -96,10 +157,34 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   }
 
   Future<void> _handleShared(List<SharedMediaFile> files) async {
+    // Shared text (SEND text/plain): receive_sharing_intent delivers
+    // it as a media file of type text with the text in path. There is
+    // no prefill API on the voice sheet, so show the text and open
+    // typed quick-add; nothing is auto-saved.
+    final texts = files
+        .where((f) => f.type == SharedMediaType.text && f.path.isNotEmpty)
+        .toList();
+    if (texts.isNotEmpty && _canShowReview) {
+      final ctx = _navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        final shared = texts.first.path.trim();
+        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+            content: Text('Shared text: '
+                '${shared.length > 80 ? '${shared.substring(0, 80)}…' : shared}')));
+        showVoiceEntrySheet(ctx, _state);
+      }
+    }
     final images = files
         .where((f) => f.type == SharedMediaType.image && f.path.isNotEmpty)
         .toList();
-    if (images.isEmpty || _handlingShare) return;
+    if (images.isEmpty || _handlingShare) {
+      if (texts.isNotEmpty) {
+        try {
+          await ReceiveSharingIntent.instance.reset();
+        } catch (_) {}
+      }
+      return;
+    }
     _handlingShare = true;
     try {
       for (final f in images) {
@@ -189,8 +274,10 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     } catch (e) { debugPrint('load timeout/error: $e'); }
     if (mounted) {
       setState(() {});
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _promptPendingScanDrafts());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _promptPendingScanDrafts();
+        _maybeRunDeepLink();
+      });
     }
   }
 
@@ -203,6 +290,28 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       theme: AppTheme.light(_state.themePreset, _state.font),
       darkTheme: AppTheme.dark(_state.themePreset, _state.font),
       themeMode: _state.darkMode ? ThemeMode.dark : ThemeMode.light,
+      // Large-text setting: scale text 1.25x on top of the system
+      // text scaler; untouched when off.
+      builder: (context, child) {
+        if (child == null || !_state.largeText) return child ?? const SizedBox();
+        final mq = MediaQuery.of(context);
+        final base = mq.textScaler.scale(10) / 10;
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(base * 1.25)),
+          child: child,
+        );
+      },
+      // kharchabook://add|voice deep links (widget / QS tile) arrive
+      // as the initial route name; queue the action, show home.
+      onGenerateRoute: (settings) {
+        final name = settings.name ?? '';
+        if (name.contains('kharchabook://')) {
+          _queueDeepLink(name.contains('voice') ? 'voice' : 'add');
+          return MaterialPageRoute(
+              settings: settings, builder: (_) => _home());
+        }
+        return null;
+      },
       home: _home(),
     );
   }
@@ -234,8 +343,10 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     if (!_onboardingDone!) {
       return OnboardingScreen(onDone: () {
         setState(() => _onboardingDone = true);
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => _promptPendingScanDrafts());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _promptPendingScanDrafts();
+          _maybeRunDeepLink();
+        });
       });
     }
     if (_pinRequired && !_unlocked) {
@@ -243,8 +354,10 @@ class _KharchaBookAppState extends State<KharchaBookApp>
         _pinRequired = await SettingsService.hasPin();
         if (mounted) {
           setState(() => _unlocked = true);
-          WidgetsBinding.instance
-              .addPostFrameCallback((_) => _promptPendingScanDrafts());
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _promptPendingScanDrafts();
+            _maybeRunDeepLink();
+          });
         }
       });
     }
