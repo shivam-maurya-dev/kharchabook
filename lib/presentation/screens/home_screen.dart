@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/calculations.dart';
+import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
@@ -23,6 +24,28 @@ class HomeScreen extends StatelessWidget {
         b.month == state.now.month &&
         b.year == state.now.year);
     return Scaffold(
+      // Side Add button (speed dial), just above the glass tab bar.
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+            bottom: bottomClearance(context, tabBar: true) - 96),
+        child: SpeedDialFab(
+          label: state.t('add'),
+          actions: [
+            SpeedDialAction(
+                icon: Icons.arrow_upward,
+                label: state.t('expense'),
+                onTap: () => _openAdd(context, TxnType.expense)),
+            SpeedDialAction(
+                icon: Icons.arrow_downward,
+                label: state.t('income'),
+                onTap: () => _openAdd(context, TxnType.income)),
+            SpeedDialAction(
+                icon: Icons.swap_horiz,
+                label: state.t('transfer'),
+                onTap: () => _openAdd(context, TxnType.transfer)),
+          ],
+        ),
+      ),
       appBar: AppBar(
           leading: MenuButton(onPressed: onMenu),
           title: const Text('KharchaBook')),
@@ -122,6 +145,13 @@ class HomeScreen extends StatelessWidget {
             ),
     );
   }
+
+  void _openAdd(BuildContext context, TxnType type) => Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                AddTransactionScreen(state: state, initialType: type)),
+      );
 
   Widget _mini(BuildContext c, String label, String value, Color color) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
