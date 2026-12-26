@@ -53,6 +53,23 @@ class SettingsService {
       (await _p).getBool('voiceDisclosureSeen') ?? false;
   static Future<void> setVoiceDisclosureSeen() async =>
       (await _p).setBool('voiceDisclosureSeen', true);
+  /// Draggable mic button position on Home, as 0..1 fractions of the
+  /// usable width/height so it survives rotation and screen sizes.
+  /// Null = never moved, use the default spot above the Add button.
+  static Future<(double, double)?> voiceMicPosition() async {
+    final p = await _p;
+    final x = p.getDouble('voiceMicX');
+    final y = p.getDouble('voiceMicY');
+    if (x == null || y == null) return null;
+    return (x.clamp(0, 1).toDouble(), y.clamp(0, 1).toDouble());
+  }
+
+  static Future<void> setVoiceMicPosition(double x, double y) async {
+    final p = await _p;
+    await p.setDouble('voiceMicX', x.clamp(0, 1).toDouble());
+    await p.setDouble('voiceMicY', y.clamp(0, 1).toDouble());
+  }
+
   static Future<String> upiId() async => (await _p).getString('upiId') ?? '';
   static Future<void> setUpiId(String v) async => (await _p).setString('upiId', v);
   static const maxPinAttempts = 5;
