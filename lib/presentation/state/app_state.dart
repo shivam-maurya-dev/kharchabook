@@ -6,6 +6,7 @@ import '../../core/calculations.dart';
 import '../../core/currency.dart';
 import '../../core/bill_parser.dart';
 import '../../core/feature_logic.dart';
+import '../../core/voice_parser.dart';
 import '../../data/db_helper.dart';
 import '../../data/notification_service.dart';
 import '../../data/settings_service.dart';
@@ -495,6 +496,107 @@ class AppState extends ChangeNotifier {
 
   Future<void> renameCustomCategory(String oldName, String newName) async {
     await _db.renameCustomCategory(oldName, newName);
+    await refresh();
+  }
+
+  // ---- voice entry: learned keyword -> category + save/undo ----
+  Map<String, String> get voiceLearned => {
+        for (final r in features['voice_rules'] ?? [])
+          if ((r['keyword'] ?? '').toString().isNotEmpty)
+            r['keyword'].toString(): (r['category'] ?? 'Other').toString(),
+      };
+
+  Future<void> learnVoiceKeyword(String keyword, String category) async {
+    final key = VoiceParser.normalize(keyword);
+    if (key.isEmpty || category.isEmpty) return;
+    final existing = (features['voice_rules'] ?? [])
+        .where((r) => r['keyword'] == key)
+        .toList();
+    final row = <String, Object?>{
+      'keyword': key,
+      'category': category,
+      'hitCount':
+          existing.isEmpty ? 1 : ((existing.first['hitCount'] as num?) ?? 0) + 1,
+    };
+    if (existing.isEmpty) {
+      await _db.insertRow('voice_rules', row);
+    } else {
+      await _db.updateRow('voice_rules', {...row, 'id': existing.first['id']});
+    }
+    await refresh();
+  }
+
+  /// Save previewed voice drafts. Returns ids for Undo:
+  /// (txnIds, udhaarIds). Never called without user preview confirm.
+  Future<({List<int> txnIds, List<int> udhaarIds})> saveVoiceEntries(
+      List<VoiceDraft> drafts) async {
+    final txnIds = <int>[];
+    final udhaarIds = <int>[];
+    final fallbackWallet = wallets.isEmpty ? 'Cash' : wallets.first.name;
+    for (final d in drafts) {
+      final amount = d.amount ?? 0;
+      if (amount <= 0) continue;
+      switch (d.type) {
+        case VoiceEntryType.udhaarDiya:
+        case VoiceEntryType.udhaarLiya:
+        case VoiceEntryType.udhaarWapas:
+          final person = d.person.trim().isEmpty ? 'Unknown' : d.person.trim();
+          await _db.insertRow('people', {'name': person});
+          // wapas: repaid amount on a lent entry reduces balance owed
+          final id = await _db.insertRow('udhaar', {
+            'person': person,
+            'lent': d.type == VoiceEntryType.udhaarLiya ? 0 : 1,
+            'amount': d.type == VoiceEntryType.udhaarWapas ? 0 : amount,
+            'repaid': d.type == VoiceEntryType.udhaarWapas ? amount : 0,
+            'date': d.date.toIso8601String(),
+            'note': d.note.isEmpty ? 'Voice entry' : d.note,
+          });
+          if (id > 0) udhaarIds.add(id);
+        case VoiceEntryType.expense:
+        case VoiceEntryType.income:
+        case VoiceEntryType.transfer:
+          final wallet = d.wallet.isEmpty ? fallbackWallet : d.wallet;
+          final id = await _db.insertTxn(Txn(
+            amount: amount,
+            category: d.category,
+            type: switch (d.type) {
+              VoiceEntryType.income => TxnType.income,
+              VoiceEntryType.transfer => TxnType.transfer,
+              _ => TxnType.expense,
+            },
+            date: d.date,
+            note: d.note,
+            paymentMode: paymentModeForWallet(wallet),
+            wallet: wallet,
+            toWallet: d.type == VoiceEntryType.transfer
+                ? (d.toWallet.isEmpty ? fallbackWallet : d.toWallet)
+                : '',
+            payee: d.person,
+            source: 'voice',
+          ));
+          txnIds.add(id);
+      }
+      // Learn from a category correction made in preview.
+      if (d.keyword.isNotEmpty &&
+          d.parsedCategory.isNotEmpty &&
+          d.category != d.parsedCategory &&
+          (d.type == VoiceEntryType.expense ||
+              d.type == VoiceEntryType.income)) {
+        await learnVoiceKeyword(d.keyword, d.category);
+      }
+    }
+    await refresh();
+    return (txnIds: txnIds, udhaarIds: udhaarIds);
+  }
+
+  Future<void> undoVoiceEntries(
+      ({List<int> txnIds, List<int> udhaarIds}) saved) async {
+    for (final id in saved.txnIds) {
+      await _db.deleteTxn(id);
+    }
+    for (final id in saved.udhaarIds) {
+      await _db.deleteRow('udhaar', id);
+    }
     await refresh();
   }
 }
