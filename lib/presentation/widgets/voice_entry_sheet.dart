@@ -489,7 +489,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
             if (isUdhaar) ...[
               const SizedBox(height: 10),
               TextFormField(
-                value: d.person,
+                initialValue: d.person,
                 decoration: const InputDecoration(
                     labelText: 'Person name', border: OutlineInputBorder()),
                 onChanged: (v) => d.person = v,
@@ -558,7 +558,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
             ]),
             const SizedBox(height: 10),
             TextFormField(
-              value: d.note,
+              initialValue: d.note,
               decoration: const InputDecoration(
                   labelText: 'Note', border: OutlineInputBorder()),
               onChanged: (v) => d.note = v,
