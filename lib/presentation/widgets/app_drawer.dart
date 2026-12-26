@@ -5,8 +5,9 @@ import '../state/app_state.dart';
 import 'swipe_actions.dart';
 
 /// Hamburger (3-line) side menu: every feature lives here, sliding in
-/// from the left. The bottom bar stays as it was (Home, History,
-/// Reports, Settings) and those four are in the drawer too. Settings
+/// from the left. The bottom bar is Home, History, centre Add,
+/// Reports, Wallets, Settings — the five tabs are in the drawer too
+/// (Wallets also stays under Money below). Settings
 /// itself now holds only settings — features moved here.
 class AppDrawer extends StatefulWidget {
   final AppState state;
@@ -16,7 +17,7 @@ class AppDrawer extends StatefulWidget {
   final double width;
 
   /// Currently selected bottom-tab index (0 Home, 1 History,
-  /// 2 Reports, 3 Settings), highlighted in the drawer.
+  /// 2 Reports, 3 Wallets, 4 Settings), highlighted in the drawer.
   final int selectedTab;
 
   /// Switch the bottom tab (drawer closes first).
@@ -149,6 +150,7 @@ class _AppDrawerState extends State<AppDrawer> {
             tabItem(0, Icons.home, state.t('home')),
             tabItem(1, Icons.list, state.t('history')),
             tabItem(2, Icons.pie_chart, state.t('reports')),
+            tabItem(3, Icons.account_balance_wallet, state.t('walletsTab')),
             const Divider(),
             section(state.t('moreFeatures')),
             feature(Icons.people, state.t('udhaar'), 'Lent / borrowed ledger',
@@ -179,7 +181,7 @@ class _AppDrawerState extends State<AppDrawer> {
             ),
           ),
           const Divider(height: 1),
-          tabItem(3, Icons.settings, state.t('settings')),
+          tabItem(4, Icons.settings, state.t('settings')),
           Padding(
             padding: EdgeInsets.fromLTRB(
                 16, 4, 16, MediaQuery.paddingOf(context).bottom + 12),
@@ -188,7 +190,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
               Flexible(
-                child: Text('KharchaBook v2.9.0',
+                child: Text('KharchaBook v2.10.0',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),

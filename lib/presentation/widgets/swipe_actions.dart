@@ -10,7 +10,7 @@ import 'package:intl/intl.dart';
 /// hidden behind the Android navigation bar (system inset) and, on the
 /// main tabs, the floating Liquid Glass tab bar.
 double bottomClearance(BuildContext context, {bool tabBar = false}) =>
-    MediaQuery.paddingOf(context).bottom + (tabBar ? 112 : 32);
+    MediaQuery.paddingOf(context).bottom + (tabBar ? 140 : 32);
 
 /// Staggered fade + rise + slight 3D tilt entrance.
 class Appear extends StatelessWidget {
