@@ -147,7 +147,7 @@ class ExportService {
   }) async {
     final json = jsonEncode({
       'app': 'KharchaBook',
-      'version': 6,
+      'version': 7,
       'exportedAt': DateTime.now().toIso8601String(),
       'transactions': txns.map((t) => t.toJson()).toList(),
       'wallets': wallets.map((w) => w.toJson()).toList(),
@@ -180,7 +180,7 @@ class ExportService {
           'Not a KharchaBook backup (missing app marker)');
     }
     final version = data['version'];
-    if (version is! num || version < 1 || version > 6) {
+    if (version is! num || version < 1 || version > 7) {
       throw FormatException('Unsupported backup version: $version');
     }
     for (final key in ['transactions', 'wallets', 'budgets', 'goals', 'reminders']) {

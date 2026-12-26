@@ -10,11 +10,12 @@ import '../domain/wallet.dart';
 /// Schema history: v1/v2 initial; v3 attachmentPath/recurringParentId;
 /// v4 feature tables + payee/tags; v5 attach-bill upgrade (merchant_rules,
 /// scan_drafts, utr/vpa/gstin/source/imageHash on transactions);
-/// v6 merchant_rules.preferredAmountLabel (learned amount label).
+/// v6 merchant_rules.preferredAmountLabel (learned amount label);
+/// v7 voice_rules (learned voice keyword -> category).
 class DbHelper {
   DbHelper._();
   static final DbHelper instance = DbHelper._();
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
   Database? _db;
   Future<Database> get db async => _db ??= await _open();
 
@@ -62,6 +63,8 @@ class DbHelper {
       // v5 attach-bill: learned merchant->category rules + scan inbox
       'CREATE TABLE IF NOT EXISTS merchant_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, keyType TEXT NOT NULL, key TEXT NOT NULL, displayName TEXT, category TEXT, paymentMode TEXT, preferredAmountLabel TEXT, hitCount INTEGER, UNIQUE(keyType, key))',
       'CREATE TABLE IF NOT EXISTS scan_drafts(id INTEGER PRIMARY KEY AUTOINCREMENT, imagePath TEXT, kind TEXT, amount REAL, merchant TEXT, date TEXT, source TEXT, raw TEXT, parsedJson TEXT, dedupeKey TEXT UNIQUE, createdAt TEXT)',
+      // v7 voice entry: learned keyword -> category corrections
+      'CREATE TABLE IF NOT EXISTS voice_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, keyword TEXT UNIQUE NOT NULL, category TEXT NOT NULL, hitCount INTEGER)',
     ]) { await d.execute(sql); }
   }
 
@@ -209,7 +212,7 @@ class DbHelper {
 
   static const featureTables = [
     'people','udhaar','split_groups','split_expenses','cards','emis',
-    'subscriptions','drafts','templates','merchant_rules','scan_drafts',
+    'subscriptions','drafts','templates','merchant_rules','scan_drafts','voice_rules',
   ];
   Future<List<Map<String, Object?>>> rows(String table) async =>
       (await db).query(table, orderBy: 'id DESC');
