@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../data/settings_service.dart';
 
@@ -43,12 +45,22 @@ class DraggableMicButton extends StatefulWidget {
 }
 
 class _DraggableMicButtonState extends State<DraggableMicButton>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   Offset? _offset; // null until first layout / saved position loads
   (double, double)? _savedFraction;
   bool _dragging = false;
   late final AnimationController _snap;
   Animation<Offset>? _snapAnim;
+
+  // Sparkle trail while dragging: capped particle count, throttled
+  // spawns, and the ticker stops as soon as the trail has faded.
+  static const int _maxSparkles = 24;
+  static const int _sparkleLifeMs = 550;
+  final List<MicSparkleParticle> _sparkles = [];
+  late final AnimationController _trail;
+  int _sparkleSeed = 0;
+  Offset? _lastSparkleAt;
+  int _lastSparkleMs = 0;
 
   @override
   void initState() {
@@ -58,14 +70,52 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
       ..addListener(() {
         if (_snapAnim != null) setState(() => _offset = _snapAnim!.value);
       });
+    _trail = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: _sparkleLifeMs))
+      ..addListener(_pruneSparkles);
     SettingsService.voiceMicPosition().then((pos) {
       if (mounted && pos != null) setState(() => _savedFraction = pos);
     });
   }
 
+  void _pruneSparkles() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _sparkles.removeWhere((p) => now - p.bornAtMs >= _sparkleLifeMs);
+    if (_sparkles.isEmpty) {
+      _trail.stop();
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Spawn one sparkle at the button centre, throttled by distance
+  /// and time, oldest dropped past the cap.
+  void _spawnSparkle(Offset buttonOffset) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final centre = buttonOffset +
+        const Offset(DraggableMicButton.size / 2, DraggableMicButton.size / 2);
+    final moved = _lastSparkleAt == null
+        ? double.infinity
+        : (centre - _lastSparkleAt!).distance;
+    if (moved < 12 && now - _lastSparkleMs < 32) return;
+    _lastSparkleAt = centre;
+    _lastSparkleMs = now;
+    _sparkleSeed++;
+    final jitter = Offset(
+      math.sin(_sparkleSeed * 2.4) * 14,
+      math.cos(_sparkleSeed * 1.9) * 14,
+    );
+    _sparkles.add(MicSparkleParticle(
+        centre: centre + jitter, bornAtMs: now, seed: _sparkleSeed));
+    while (_sparkles.length > _maxSparkles) {
+      _sparkles.removeAt(0);
+    }
+    if (!_trail.isAnimating) _trail.repeat();
+  }
+
   @override
   void dispose() {
     _snap.dispose();
+    _trail.dispose();
     super.dispose();
   }
 
@@ -116,7 +166,22 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
     return LayoutBuilder(builder: (context, constraints) {
       final area = Size(constraints.maxWidth, constraints.maxHeight);
       final offset = _resolve(area);
+      final disableAnimations = MediaQuery.disableAnimationsOf(context);
+      final scheme = Theme.of(context).colorScheme;
       return Stack(children: [
+        if (_sparkles.isNotEmpty && !disableAnimations)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: MicSparkleTrailPainter(
+                  particles: List.of(_sparkles),
+                  nowMs: DateTime.now().millisecondsSinceEpoch,
+                  lifeMs: _sparkleLifeMs,
+                  colors: [scheme.primary, scheme.secondary, scheme.tertiary],
+                ),
+              ),
+            ),
+          ),
         Positioned(
           left: offset.dx,
           top: offset.dy,
@@ -132,13 +197,14 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
             onPanUpdate: (d) => setState(() {
               _offset = DraggableMicButton.clampOffset(
                   (_offset ?? offset) + d.delta, area, widget.bottomReserve);
+              if (!disableAnimations) _spawnSparkle(_offset!);
             }),
             onPanEnd: (_) {
               final target = DraggableMicButton.snapOffset(
                   _offset ?? offset, area, widget.bottomReserve);
               _save(target, area);
               setState(() => _dragging = false);
-              if (MediaQuery.disableAnimationsOf(context)) {
+              if (disableAnimations) {
                 setState(() => _offset = target);
               } else {
                 _snapAnim = Tween<Offset>(begin: _offset ?? offset, end: target)
@@ -152,8 +218,10 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
               label: 'Voice entry',
               hint: 'Tap to speak an entry, drag to move this button',
               child: AnimatedScale(
-                scale: _dragging ? 1.12 : 1,
-                duration: const Duration(milliseconds: 150),
+                scale: _dragging && !disableAnimations ? 1.12 : 1,
+                duration: disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
                 child: Material(
                   color: Theme.of(context).colorScheme.primaryContainer,
                   shape: const CircleBorder(),
@@ -174,4 +242,68 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
       ]);
     });
   }
+}
+
+/// One sparkle left behind by the mic while it is dragged.
+class MicSparkleParticle {
+  final Offset centre;
+  final int bornAtMs;
+  final int seed;
+  const MicSparkleParticle({
+    required this.centre,
+    required this.bornAtMs,
+    required this.seed,
+  });
+}
+
+/// 7. Sparkle trail: four-point stars that shrink, drift up slightly
+/// and fade out over their lifetime. Colours come from the scheme.
+class MicSparkleTrailPainter extends CustomPainter {
+  final List<MicSparkleParticle> particles;
+  final int nowMs;
+  final int lifeMs;
+  final List<Color> colors;
+
+  const MicSparkleTrailPainter({
+    required this.particles,
+    required this.nowMs,
+    required this.lifeMs,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final p in particles) {
+      final age = ((nowMs - p.bornAtMs) / lifeMs).clamp(0.0, 1.0).toDouble();
+      if (age >= 1) continue;
+      final opacity = (1 - age) * 0.9;
+      final radius = 3 + (1 - age) * 7 + (p.seed % 3);
+      final centre = p.centre + Offset(0, -age * 12); // gentle rise
+      final paint = Paint()
+        ..color = colors[p.seed % colors.length]
+            .withValues(alpha: opacity.clamp(0.0, 1.0).toDouble());
+      // Four-point star (long points, pinched waist), slowly turning.
+      final turn = p.seed * 0.7 + age * 1.2;
+      final path = Path();
+      for (var i = 0; i < 8; i++) {
+        final r = i.isEven ? radius : radius * 0.32;
+        final theta = turn + i * math.pi / 4;
+        final point =
+            centre + Offset(math.cos(theta) * r, math.sin(theta) * r);
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      canvas.drawPath(path..close(), paint);
+      canvas.drawCircle(centre, radius * 0.22, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(MicSparkleTrailPainter old) =>
+      old.nowMs != nowMs ||
+      old.particles.length != particles.length ||
+      old.colors.toString() != colors.toString();
 }

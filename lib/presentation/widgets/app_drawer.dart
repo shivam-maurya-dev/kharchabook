@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/features_screens.dart';
+import '../screens/mega_screens.dart';
 import '../screens/more_screens.dart';
 import '../state/app_state.dart';
 import 'swipe_actions.dart';
@@ -153,6 +154,9 @@ class _AppDrawerState extends State<AppDrawer> {
             tabItem(3, Icons.account_balance_wallet, state.t('walletsTab')),
             const Divider(),
             section(state.t('moreFeatures')),
+            feature(Icons.auto_awesome, state.t('allFeatures'),
+                'Backup, import, forecast, GST & more',
+                MegaHubScreen(state: state)),
             feature(Icons.people, state.t('udhaar'), 'Lent / borrowed ledger',
                 UdhaarScreen(state: state)),
             feature(Icons.group, state.t('split'), 'Split with friends',
@@ -190,7 +194,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
               Flexible(
-                child: Text('KharchaBook v2.12.0',
+                child: Text('KharchaBook v2.13.0',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),

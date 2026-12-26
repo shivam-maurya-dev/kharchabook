@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -62,6 +64,8 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
   bool _usedOnDevice = false;
   bool _retriedOnline = false;
   double _level = 0;
+  bool _saving = false;
+  int? _savedCount; // non-null while the success tick/confetti shows
   List<VoiceDraft>? _drafts;
   final _amountCtrls = <int, TextEditingController>{};
 
@@ -172,7 +176,11 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       pauseFor: const Duration(seconds: 4),
       localeId: _locale,
       onSoundLevelChange: (level) {
-        if (mounted) setState(() => _level = level);
+        // Live level drives the wave bars / blob / mic scale; skip
+        // near-identical values so we don't rebuild for nothing.
+        if (mounted && (level - _level).abs() > 0.05) {
+          setState(() => _level = level);
+        }
       },
       listenOptions: SpeechListenOptions(
         onDevice: onDevice,
@@ -294,6 +302,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
   }
 
   Future<void> _saveAll() async {
+    if (_saving) return;
     final drafts = _drafts ?? [];
     // pull edited amounts from controllers
     for (var i = 0; i < drafts.length; i++) {
@@ -307,11 +316,23 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       setState(() => _error = 'Har entry ka amount sahi bharo.');
       return;
     }
+    // Capture before any await: the sheet pops below, but the
+    // messenger/navigator live above it and stay valid.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    setState(() => _saving = true);
     final saved = await state.saveVoiceEntries(drafts);
     final count = saved.txnIds.length + saved.udhaarIds.length;
     if (!mounted) return;
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    if (animate) {
+      // Success tick + confetti, briefly, before the sheet closes.
+      setState(() => _savedCount = count);
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (!mounted) return;
+    }
+    navigator.pop();
+    messenger.showSnackBar(SnackBar(
       content: Text('$count ${count == 1 ? 'entry' : 'entries'} added'),
       action: SnackBarAction(
         label: 'Undo',
@@ -336,6 +357,13 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final drafts = _drafts;
+    if (_savedCount != null) {
+      return Padding(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: VoiceSuccessView(count: _savedCount!),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -390,49 +418,33 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                       },
               ),
               const SizedBox(height: 4),
-              // sound level bars
-              SizedBox(
-                height: 36,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < 9; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 120),
-                        width: 5,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        height: _listening
-                            ? (6 + ((_level + 2) * (i.isEven ? 2.2 : 1.4)))
-                                .clamp(6, 34)
-                                .toDouble()
-                            : 6,
-                        decoration: BoxDecoration(
-                          color: _listening
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                  ],
-                ),
+              // Liquid blob + pulsing rings behind the mic, then the
+              // live sound-wave bars driven by onSoundLevelChange.
+              Center(
+                child: VoiceListeningOrb(
+                    listening: _listening, level: _level),
               ),
+              VoiceWaveBars(listening: _listening, level: _level),
+              const SizedBox(height: 4),
               FilledButton.icon(
                 onPressed: _toggleListen,
                 icon: Icon(_listening ? Icons.stop : Icons.mic),
                 label: Text(_listening ? 'Stop' : 'Bolo (Tap to speak)'),
               ),
               const SizedBox(height: 8),
-              Text(
-                _listening
-                    ? (_transcript.isEmpty
-                        ? 'Sun raha hoon… jaise "chai 40 aur auto 120"'
-                        : _transcript)
-                    : 'Example: "kal petrol 500 UPI se" • '
-                        '"salary mili 10000" • "Rahul ko 500 udhaar diye"',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
-              ),
+              if (_transcript.isNotEmpty)
+                // Partial transcript: each new word pops in.
+                LiveWordsPop(
+                    text: _transcript, style: theme.textTheme.bodyLarge)
+              else
+                Text(
+                  _listening
+                      ? 'Sun raha hoon… jaise "chai 40 aur auto 120"'
+                      : 'Example: "kal petrol 500 UPI se" • '
+                          '"salary mili 10000" • "Rahul ko 500 udhaar diye"',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
               const SizedBox(height: 12),
               TextField(
                 controller: _text,
@@ -467,10 +479,17 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                     style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 for (var i = 0; i < drafts.length; i++)
-                  _draftCard(context, drafts[i], i),
+                  VoicePreviewFlyIn(
+                    // Stable per draft so deleting one card does not
+                    // replay the fly-in of the others.
+                    key: ObjectKey(drafts[i]),
+                    index: i,
+                    child: _draftCard(context, drafts[i], i),
+                  ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: drafts.isEmpty ? null : _saveAll,
+                  onPressed:
+                      drafts.isEmpty || _saving ? null : _saveAll,
                   icon: const Icon(Icons.save),
                   label: Text('Save All (${drafts.length})'),
                 ),
@@ -539,6 +558,19 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                 }),
               ),
             ]),
+            if (d.amount != null) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: VoiceAmountCountUp(
+                  key: ValueKey(d.amount),
+                  amount: d.amount!,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             TextField(
               controller: amountCtrl,
@@ -649,4 +681,692 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Voice animations. All colours come from the theme colour scheme and
+// every widget honours MediaQuery.disableAnimations (static frame, no
+// confetti, final values shown immediately).
+// ---------------------------------------------------------------------------
+
+/// speech_to_text reports roughly -2 (quiet) .. 10 (loud).
+double normalizeVoiceLevel(double level) =>
+    ((level + 2) / 12).clamp(0.0, 1.0).toDouble();
+
+/// 1. Sound-wave bars driven by the live sound level.
+class VoiceWaveBars extends StatefulWidget {
+  final bool listening;
+  final double level;
+  const VoiceWaveBars(
+      {super.key, required this.listening, required this.level});
+
+  @override
+  State<VoiceWaveBars> createState() => _VoiceWaveBarsState();
+}
+
+class _VoiceWaveBarsState extends State<VoiceWaveBars>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _phase = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100));
+
+  void _sync() {
+    final animate =
+        widget.listening && !MediaQuery.disableAnimationsOf(context);
+    if (animate && !_phase.isAnimating) {
+      _phase.repeat();
+    } else if (!animate && _phase.isAnimating) {
+      _phase.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(VoiceWaveBars old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _phase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final disable = MediaQuery.disableAnimationsOf(context);
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 40,
+        child: AnimatedBuilder(
+          animation: _phase,
+          builder: (context, _) => CustomPaint(
+            size: const Size(double.infinity, 40),
+            painter: VoiceWavePainter(
+              level: widget.listening ? normalizeVoiceLevel(widget.level) : 0,
+              progress: disable || !widget.listening ? 0 : _phase.value,
+              active: widget.listening,
+              color: scheme.primary,
+              inactiveColor: scheme.outlineVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class VoiceWavePainter extends CustomPainter {
+  /// Normalised loudness 0..1.
+  final double level;
+
+  /// Wave phase 0..1 (0 = static frame).
+  final double progress;
+  final bool active;
+  final Color color;
+  final Color inactiveColor;
+  static const int barCount = 15;
+
+  const VoiceWavePainter({
+    required this.level,
+    required this.progress,
+    required this.active,
+    required this.color,
+    required this.inactiveColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const barWidth = 5.0;
+    const gap = 6.0;
+    final totalWidth = barCount * barWidth + (barCount - 1) * gap;
+    var x = (size.width - totalWidth) / 2;
+    final paint = Paint()..color = active ? color : inactiveColor;
+    for (var i = 0; i < barCount; i++) {
+      // Centre bars react most, like a real waveform.
+      final centreWeight = 1 - (i - (barCount - 1) / 2).abs() / barCount;
+      final wobble =
+          0.72 + 0.28 * math.sin(progress * 2 * math.pi * 2 + i * 1.35);
+      final height = active
+          ? (5 + level * (size.height - 8) * centreWeight * wobble)
+              .clamp(5.0, size.height - 2)
+              .toDouble()
+          : 5.0;
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, (size.height - height) / 2, barWidth, height),
+        const Radius.circular(3),
+      );
+      canvas.drawRRect(rect, paint);
+      x += barWidth + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(VoiceWavePainter old) =>
+      old.level != level ||
+      old.progress != progress ||
+      old.active != active ||
+      old.color != color ||
+      old.inactiveColor != inactiveColor;
+}
+
+/// 2 + 3. Pulsing rings expanding/fading around the mic while
+/// listening, over a liquid Siri-like morphing gradient blob.
+class VoiceListeningOrb extends StatefulWidget {
+  final bool listening;
+  final double level;
+  const VoiceListeningOrb(
+      {super.key, required this.listening, required this.level});
+
+  @override
+  State<VoiceListeningOrb> createState() => _VoiceListeningOrbState();
+}
+
+class _VoiceListeningOrbState extends State<VoiceListeningOrb>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _phase = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2400));
+
+  void _sync() {
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    if (animate && !_phase.isAnimating) {
+      _phase.repeat();
+    } else if (!animate && _phase.isAnimating) {
+      _phase.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _phase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final disable = MediaQuery.disableAnimationsOf(context);
+    final level = widget.listening ? normalizeVoiceLevel(widget.level) : 0.0;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 156,
+        height: 156,
+        child: AnimatedBuilder(
+          animation: _phase,
+          builder: (context, _) {
+            final progress = disable ? 0.0 : _phase.value;
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: const Size(156, 156),
+                  painter: LiquidBlobPainter(
+                    progress: progress,
+                    level: level,
+                    colors: [
+                      scheme.primary,
+                      scheme.secondary,
+                      scheme.tertiary,
+                    ],
+                  ),
+                ),
+                if (widget.listening)
+                  CustomPaint(
+                    size: const Size(156, 156),
+                    painter: PulseRingPainter(
+                        progress: progress, color: scheme.primary),
+                  ),
+                Transform.scale(
+                  scale: disable ? 1 : 1 + level * 0.1,
+                  child: Material(
+                    color: scheme.primaryContainer,
+                    shape: const CircleBorder(),
+                    elevation: widget.listening ? 6 : 2,
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: Icon(
+                        widget.listening ? Icons.graphic_eq : Icons.mic,
+                        size: 30,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Morphing blob: radius modulated by layered sines, filled with a
+/// scheme-colour radial gradient (two counter-rotating layers).
+class LiquidBlobPainter extends CustomPainter {
+  final double progress; // 0..1 phase
+  final double level; // normalised loudness 0..1
+  final List<Color> colors;
+
+  const LiquidBlobPainter({
+    required this.progress,
+    required this.level,
+    required this.colors,
+  });
+
+  Path _blobPath(Offset centre, double baseRadius, double phase, double amp) {
+    final path = Path();
+    const points = 72;
+    for (var i = 0; i <= points; i++) {
+      final theta = i / points * 2 * math.pi;
+      final r = baseRadius *
+          (1 +
+              amp * math.sin(3 * theta + phase) +
+              amp * 0.6 * math.sin(5 * theta - phase * 1.3) +
+              level * 0.1 * math.sin(2 * theta + phase));
+      final p = centre + Offset(math.cos(theta) * r, math.sin(theta) * r);
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final phase = progress * 2 * math.pi;
+    final rect = Offset.zero & size;
+    final outer = Paint()
+      ..shader = RadialGradient(colors: [
+        colors[0].withValues(alpha: 0.5),
+        colors[1].withValues(alpha: 0.32),
+        colors[2].withValues(alpha: 0.12),
+      ]).createShader(rect);
+    canvas.drawPath(
+        _blobPath(centre, size.width * 0.36, phase, 0.09), outer);
+    final inner = Paint()
+      ..shader = RadialGradient(colors: [
+        colors[1].withValues(alpha: 0.4),
+        colors[0].withValues(alpha: 0.18),
+      ]).createShader(rect);
+    canvas.drawPath(
+        _blobPath(centre, size.width * 0.27, -phase * 1.2, 0.11), inner);
+  }
+
+  @override
+  bool shouldRepaint(LiquidBlobPainter old) =>
+      old.progress != progress ||
+      old.level != level ||
+      old.colors.toString() != colors.toString();
+}
+
+/// Rings that expand and fade out around the mic.
+class PulseRingPainter extends CustomPainter {
+  final double progress; // 0..1 phase
+  final Color color;
+  static const int ringCount = 3;
+
+  const PulseRingPainter({required this.progress, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    for (var i = 0; i < ringCount; i++) {
+      final phase = (progress + i / ringCount) % 1.0;
+      final radius = 36 + phase * 40;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 - phase * 1.8
+        ..color = color.withValues(alpha: (1 - phase) * 0.45);
+      canvas.drawCircle(centre, radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(PulseRingPainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+/// 4. Live words pop: each newly recognised word scales/fades in,
+/// staggered within the batch it arrived in.
+class LiveWordsPop extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+  const LiveWordsPop({super.key, required this.text, this.style});
+
+  @override
+  State<LiveWordsPop> createState() => _LiveWordsPopState();
+}
+
+class _LiveWordsPopState extends State<LiveWordsPop> {
+  int _batchStart = 0;
+
+  List<String> _words(String text) =>
+      text.trim().isEmpty ? const [] : text.trim().split(RegExp(r'\s+'));
+
+  @override
+  void didUpdateWidget(LiveWordsPop old) {
+    super.didUpdateWidget(old);
+    final oldCount = _words(old.text).length;
+    final newCount = _words(widget.text).length;
+    // Words past the old count are new and stagger in; a correction
+    // (same/fewer words) does not replay the pop.
+    _batchStart = newCount > oldCount ? oldCount : newCount;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = _words(widget.text);
+    final disable = MediaQuery.disableAnimationsOf(context);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 5,
+      runSpacing: 4,
+      children: [
+        for (var i = 0; i < words.length; i++)
+          if (disable)
+            Text(words[i], key: ValueKey(i), style: widget.style)
+          else
+            _popWord(i, words[i]),
+      ],
+    );
+  }
+
+  Widget _popWord(int index, String word) {
+    final delayMs = index >= _batchStart
+        ? math.min((index - _batchStart) * 70, 350)
+        : 0;
+    const popMs = 380;
+    final totalMs = popMs + delayMs;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(index),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: totalMs),
+      curve: Interval(delayMs / totalMs, 1, curve: Curves.elasticOut),
+      builder: (context, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0).toDouble(),
+        child: Transform.translate(
+          offset: Offset(0, (1 - t.clamp(0.0, 1.0)) * 8),
+          child: Transform.scale(scale: 0.55 + 0.45 * t, child: child),
+        ),
+      ),
+      child: Text(word, style: widget.style),
+    );
+  }
+}
+
+/// 5a. Preview card fly-in: slide + scale + 3D tilt, staggered by
+/// card index.
+class VoicePreviewFlyIn extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const VoicePreviewFlyIn(
+      {super.key, required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final delayMs = math.min(index * 90, 450);
+    const flyMs = 480;
+    final totalMs = flyMs + delayMs;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: totalMs),
+      curve: Interval(delayMs / totalMs, 1, curve: Curves.easeOutCubic),
+      builder: (context, t, child) {
+        final clamped = t.clamp(0.0, 1.0).toDouble();
+        return Opacity(
+          opacity: clamped,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0012) // perspective
+              ..translateByDouble(0, (1 - clamped) * 44, 0, 1)
+              ..rotateX((1 - clamped) * -0.38)
+              ..scaleByDouble(
+                  0.92 + 0.08 * clamped, 0.92 + 0.08 * clamped, 1, 1),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// 5b. Amount count-up to the parsed value (Indian digit grouping).
+class VoiceAmountCountUp extends StatelessWidget {
+  final double amount;
+  final TextStyle? style;
+  const VoiceAmountCountUp({super.key, required this.amount, this.style});
+
+  String _format(double value) {
+    final decimals = amount % 1 == 0 ? 0 : 2;
+    final fmt = NumberFormat.decimalPattern('en_IN')
+      ..minimumFractionDigits = decimals
+      ..maximumFractionDigits = decimals;
+    return '₹${fmt.format(value)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Text(_format(amount), style: style);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: amount),
+      duration: const Duration(milliseconds: 750),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) => Text(_format(value), style: style),
+    );
+  }
+}
+
+/// 6. Success state: tick draws itself, confetti bursts, then the
+/// sheet closes (the caller waits ~900ms; with animations disabled
+/// this is a static tick and no confetti at all).
+class VoiceSuccessView extends StatefulWidget {
+  final int count;
+  const VoiceSuccessView({super.key, required this.count});
+
+  @override
+  State<VoiceSuccessView> createState() => _VoiceSuccessViewState();
+}
+
+class _VoiceSuccessViewState extends State<VoiceSuccessView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+  late final List<ConfettiParticle> _particles = _makeParticles();
+
+  static List<ConfettiParticle> _makeParticles() {
+    final random = math.Random(42); // deterministic burst
+    return [
+      for (var i = 0; i < 42; i++)
+        ConfettiParticle(
+          angle: random.nextDouble() * 2 * math.pi,
+          speed: 60 + random.nextDouble() * 130,
+          size: 4 + random.nextDouble() * 5,
+          spin: (random.nextDouble() - 0.5) * 10,
+          colorIndex: i % 4,
+          round: i.isEven,
+        ),
+    ];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) &&
+        !_controller.isAnimating &&
+        _controller.value == 0) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final disable = MediaQuery.disableAnimationsOf(context);
+    return SizedBox(
+      height: 300,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (!disable)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) => CustomPaint(
+                    painter: ConfettiPainter(
+                      progress: _controller.value,
+                      particles: _particles,
+                      colors: [
+                        scheme.primary,
+                        scheme.secondary,
+                        scheme.tertiary,
+                        scheme.error,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => CustomPaint(
+                  size: const Size(110, 110),
+                  painter: SuccessTickPainter(
+                    progress: disable ? 1 : _controller.value,
+                    circleColor: scheme.primary,
+                    tickColor: scheme.primary,
+                    fillColor: scheme.primaryContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '${widget.count} '
+                '${widget.count == 1 ? 'entry' : 'entries'} added',
+                style: theme.textTheme.titleLarge,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Circle sweeps in, then the tick stroke draws itself.
+class SuccessTickPainter extends CustomPainter {
+  final double progress; // 0..1 overall
+  final Color circleColor;
+  final Color tickColor;
+  final Color fillColor;
+
+  const SuccessTickPainter({
+    required this.progress,
+    required this.circleColor,
+    required this.tickColor,
+    required this.fillColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final radius = size.width * 0.42;
+    final circleT = (progress / 0.55).clamp(0.0, 1.0).toDouble();
+    final tickT = ((progress - 0.4) / 0.5).clamp(0.0, 1.0).toDouble();
+
+    canvas.drawCircle(
+        centre, radius, Paint()..color = fillColor.withValues(alpha: circleT));
+    canvas.drawArc(
+      Rect.fromCircle(center: centre, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * Curves.easeOutCubic.transform(circleT),
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..color = circleColor,
+    );
+
+    if (tickT <= 0) return;
+    final tick = Path()
+      ..moveTo(centre.dx - radius * 0.45, centre.dy + radius * 0.02)
+      ..lineTo(centre.dx - radius * 0.12, centre.dy + radius * 0.38)
+      ..lineTo(centre.dx + radius * 0.5, centre.dy - radius * 0.36);
+    final metric = tick.computeMetrics().first;
+    canvas.drawPath(
+      metric.extractPath(
+          0, metric.length * Curves.easeOutCubic.transform(tickT)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = tickColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(SuccessTickPainter old) =>
+      old.progress != progress ||
+      old.circleColor != circleColor ||
+      old.tickColor != tickColor ||
+      old.fillColor != fillColor;
+}
+
+class ConfettiParticle {
+  final double angle;
+  final double speed;
+  final double size;
+  final double spin;
+  final int colorIndex;
+  final bool round;
+  const ConfettiParticle({
+    required this.angle,
+    required this.speed,
+    required this.size,
+    required this.spin,
+    required this.colorIndex,
+    required this.round,
+  });
+}
+
+class ConfettiPainter extends CustomPainter {
+  final double progress; // 0..1
+  final List<ConfettiParticle> particles;
+  final List<Color> colors;
+
+  const ConfettiPainter({
+    required this.progress,
+    required this.particles,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+    final origin = Offset(size.width / 2, size.height / 2 - 30);
+    final fade = (1 - ((progress - 0.65) / 0.35).clamp(0.0, 1.0)).toDouble();
+    for (final p in particles) {
+      final pos = origin +
+          Offset(
+            math.cos(p.angle) * p.speed * progress,
+            math.sin(p.angle) * p.speed * progress +
+                150 * progress * progress, // gravity
+          );
+      final paint = Paint()
+        ..color = colors[p.colorIndex % colors.length]
+            .withValues(alpha: fade.clamp(0.0, 1.0).toDouble());
+      canvas.save();
+      canvas.translate(pos.dx, pos.dy);
+      canvas.rotate(p.spin * progress);
+      if (p.round) {
+        canvas.drawCircle(Offset.zero, p.size / 2, paint);
+      } else {
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: Offset.zero, width: p.size, height: p.size * 0.6),
+            paint);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(ConfettiPainter old) =>
+      old.progress != progress ||
+      old.particles != particles ||
+      old.colors.toString() != colors.toString();
 }
