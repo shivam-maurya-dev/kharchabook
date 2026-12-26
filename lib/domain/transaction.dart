@@ -21,6 +21,15 @@ class Txn {
   final String gstin; // shop GSTIN from bill OCR (learning key)
   final String source; // manual | upi_screenshot | receipt | paste
   final String imageHash; // sha256 of attached bill photo
+  // v2.13 mega fields (schema v8). All optional with safe defaults so
+  // old backups / old DB rows load unchanged.
+  final String book; // ledger/book name, e.g. Personal / Home / Shop
+  final String subcategory;
+  final bool cleared; // reconciled against bank statement
+  final String deletedAt; // ISO timestamp when trashed, '' = not trashed
+  final String splitGroup; // group id shared by split-entry parts
+  final int? refundOf; // id of the original txn this refunds
+  final double gstRate; // GST % on this txn (0 = none / unknown)
 
   const Txn({
     this.id,
@@ -43,7 +52,16 @@ class Txn {
     this.gstin = '',
     this.source = 'manual',
     this.imageHash = '',
+    this.book = 'Personal',
+    this.subcategory = '',
+    this.cleared = false,
+    this.deletedAt = '',
+    this.splitGroup = '',
+    this.refundOf,
+    this.gstRate = 0.0,
   });
+
+  bool get isTrashed => deletedAt.isNotEmpty;
 
   Map<String, Object?> toMap() => {
         'id': id,
@@ -66,6 +84,13 @@ class Txn {
         'gstin': gstin,
         'source': source,
         'imageHash': imageHash,
+        'book': book,
+        'subcategory': subcategory,
+        'cleared': cleared ? 1 : 0,
+        'deletedAt': deletedAt,
+        'splitGroup': splitGroup,
+        'refundOf': refundOf,
+        'gstRate': gstRate,
       };
 
   factory Txn.fromMap(Map<String, Object?> m) => Txn(
@@ -89,10 +114,27 @@ class Txn {
         gstin: (m['gstin'] ?? '') as String,
         source: (m['source'] ?? 'manual') as String,
         imageHash: (m['imageHash'] ?? '') as String,
+        // Safe defaults for pre-v8 rows/backups; tolerate num/String
+        // encodings a hand-edited or older backup might contain.
+        book: _str(m['book']).isEmpty ? 'Personal' : _str(m['book']),
+        subcategory: _str(m['subcategory']),
+        cleared: m['cleared'] == 1 || m['cleared'] == true || m['cleared'] == '1',
+        deletedAt: _str(m['deletedAt']),
+        splitGroup: _str(m['splitGroup']),
+        refundOf: _intOrNull(m['refundOf']),
+        gstRate: _double(m['gstRate']),
       );
+
+  static String _str(Object? v) => v == null ? '' : v.toString();
+  static int? _intOrNull(Object? v) =>
+      v is num ? v.toInt() : int.tryParse(_str(v));
+  static double _double(Object? v) =>
+      v is num ? v.toDouble() : (double.tryParse(_str(v)) ?? 0.0);
 
   Map<String, Object?> toJson() => toMap();
   factory Txn.fromJson(Map<String, dynamic> j) => Txn.fromMap(j);
+
+  static const _unset = Object();
 
   Txn copyWith({
     int? id,
@@ -115,6 +157,13 @@ class Txn {
     String? gstin,
     String? source,
     String? imageHash,
+    String? book,
+    String? subcategory,
+    bool? cleared,
+    String? deletedAt,
+    String? splitGroup,
+    Object? refundOf = _unset,
+    double? gstRate,
   }) =>
       Txn(
         id: id ?? this.id,
@@ -137,6 +186,14 @@ class Txn {
         gstin: gstin ?? this.gstin,
         source: source ?? this.source,
         imageHash: imageHash ?? this.imageHash,
+        book: book ?? this.book,
+        subcategory: subcategory ?? this.subcategory,
+        cleared: cleared ?? this.cleared,
+        deletedAt: deletedAt ?? this.deletedAt,
+        splitGroup: splitGroup ?? this.splitGroup,
+        refundOf:
+            identical(refundOf, _unset) ? this.refundOf : refundOf as int?,
+        gstRate: gstRate ?? this.gstRate,
       );
 
   /// Next occurrence strictly after [from] for this recurrence rule.
