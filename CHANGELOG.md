@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.0] - 2026-12-26
+### Added
+- The voice mic button on Home is now draggable: slide it smoothly
+  anywhere on the screen, it snaps to the nearest edge when you let
+  go, never hides behind the bottom tab bar, and its position is
+  saved for next time. Tap still opens voice entry
+
 ## [2.11.1] - 2026-12-26
 ### Fixed
 - Voice entry showed a network / "no internet" error even with
