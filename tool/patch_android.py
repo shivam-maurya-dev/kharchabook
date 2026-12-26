@@ -281,13 +281,19 @@ for name in ("build.gradle.kts", "build.gradle"):
 print("v2.1 attach-bill patch done (minify stays OFF, no notification listener)")
 
 # ---- v2.11 voice entry: mic permission + recognition service query ----
+# Each entry checked independently (v2.11.1): INTERNET must be added
+# even if RECORD_AUDIO is already present, otherwise online speech
+# recognition fails with a misleading network error.
 s = manifest.read_text()
-if "RECORD_AUDIO" not in s:
-    s = re.sub(r"(<manifest[\s\S]*?>\n)", lambda m: m.group(1) +
-        '    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n'
-        '    <uses-permission android:name="android.permission.INTERNET"/>\n'
-        '    <uses-feature android:name="android.hardware.microphone" android:required="false"/>\n',
-        s, count=1)
+for entry in (
+    '<uses-permission android:name="android.permission.RECORD_AUDIO"/>',
+    '<uses-permission android:name="android.permission.INTERNET"/>',
+    '<uses-feature android:name="android.hardware.microphone" android:required="false"/>',
+):
+    if entry not in s:
+        s = re.sub(r"(<manifest[\s\S]*?>\n)",
+                   lambda m, e=entry: m.group(1) + '    ' + e + '\n',
+                   s, count=1)
 if "android.speech.RecognitionService" not in s:
     queries = """    <queries>
         <intent>
