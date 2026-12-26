@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.10.0] - 2026-12-26
+### Added
+- Wallets & Accounts is now a bottom tab (Home, History, centre
+  Add, Reports, Wallets, Settings); it also stays in the sidebar
+- Centre round Add button half above / half inside the Liquid
+  Glass bar; tapping fans out Expense / Income / Transfer
+### Removed
+- Old side Add button on Home (replaced by the centre circle)
+
 ## [2.9.0] - 2026-12-26
 ### Fixed
 - Sidebar modules (Udhaar, Split, Cards/EMI, Calendar, Templates,
