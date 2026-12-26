@@ -13,6 +13,9 @@ import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/screens/pin_screen.dart';
 import 'presentation/screens/bill_review_screen.dart';
 import 'presentation/screens/reports_screen.dart';
+import 'presentation/screens/more_screens.dart' show WalletsScreen;
+import 'presentation/screens/add_transaction_screen.dart';
+import 'domain/transaction.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/state/app_state.dart';
 import 'presentation/widgets/app_drawer.dart';
@@ -261,6 +264,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   int _index = 0;
+  bool _addOpen = false;
   int _drawerEpoch = 0; // restarts item stagger on every open
   late final _drawerAnim = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 420));
@@ -293,6 +297,10 @@ class _MainShellState extends State<MainShell>
           onMenu: () => _setDrawer(true)),
       HistoryScreen(state: widget.state, onMenu: () => _setDrawer(true)),
       ReportsScreen(state: widget.state, onMenu: () => _setDrawer(true)),
+      WalletsScreen(
+          state: widget.state,
+          embedded: true,
+          onMenu: () => _setDrawer(true)),
       SettingsScreen(state: widget.state, onMenu: () => _setDrawer(true)),
     ];
     final drawerWidth = (MediaQuery.sizeOf(context).width * 0.82)
@@ -318,7 +326,13 @@ class _MainShellState extends State<MainShell>
                 body: IndexedStack(index: _index, children: pages),
                 bottomNavigationBar: LiquidGlassTabBar(
                   selectedIndex: _index,
-                  onSelected: (i) => setState(() => _index = i),
+                  onSelected: (i) => setState(() {
+                    _index = i;
+                    _addOpen = false;
+                  }),
+                  onCenterTap: () => setState(() => _addOpen = !_addOpen),
+                  centerOpen: _addOpen,
+                  centerLabel: widget.state.t('add'),
                   tabs: [
                     LiquidGlassTab(
                         icon: Icons.home, label: widget.state.t('home')),
@@ -328,6 +342,9 @@ class _MainShellState extends State<MainShell>
                         icon: Icons.pie_chart,
                         label: widget.state.t('reports')),
                     LiquidGlassTab(
+                        icon: Icons.account_balance_wallet,
+                        label: widget.state.t('walletsTab')),
+                    LiquidGlassTab(
                         icon: Icons.settings,
                         label: widget.state.t('settings')),
                   ],
@@ -335,6 +352,33 @@ class _MainShellState extends State<MainShell>
               ),
             ),
           ),
+          if (_addOpen) ...[
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => setState(() => _addOpen = false),
+                child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.25)),
+              ),
+            ),
+            Positioned(
+              // Above the centre Add circle (slot 2 of 6 in the bar).
+              left: 16 +
+                  (MediaQuery.sizeOf(context).width - 32) / 6 * 2.5 -
+                  90,
+              bottom: MediaQuery.paddingOf(context).bottom + 128,
+              width: 180,
+              child: _AddActions(
+                onPick: (type) {
+                  setState(() => _addOpen = false);
+                  Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => AddTransactionScreen(
+                              state: widget.state, initialType: type)));
+                },
+              ),
+            ),
+          ],
           if (_drawerAnim.value > 0)
             Positioned.fill(
               child: GestureDetector(
@@ -369,6 +413,70 @@ class _MainShellState extends State<MainShell>
           ),
         ]);
       },
+    );
+  }
+}
+
+/// Speed-dial choices fanning up from the centre Add circle:
+/// Expense / Income / Transfer, staggered fade + rise + scale.
+class _AddActions extends StatelessWidget {
+  final ValueChanged<TxnType> onPick;
+  const _AddActions({required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = <(IconData, String, TxnType, Color)>[
+      (Icons.arrow_upward, 'Expense', TxnType.expense, scheme.error),
+      (Icons.arrow_downward, 'Income', TxnType.income, Colors.green),
+      (Icons.swap_horiz, 'Transfer', TxnType.transfer, scheme.primary),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < items.length; i++)
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: Duration(milliseconds: 240 + i * 70),
+            curve: Curves.easeOutBack,
+            builder: (context, t, child) => Opacity(
+              opacity: t.clamp(0, 1),
+              child: Transform.translate(
+                offset: Offset(0, 18 * (1 - t)),
+                child: Transform.scale(scale: 0.8 + 0.2 * t, child: child),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: scheme.surfaceContainerHigh,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(28),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(28),
+                  onTap: () => onPick(items[i].$3),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      CircleAvatar(
+                        radius: 15,
+                        backgroundColor:
+                            items[i].$4.withValues(alpha: 0.15),
+                        child:
+                            Icon(items[i].$1, size: 17, color: items[i].$4),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(items[i].$2,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600, fontSize: 15)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
