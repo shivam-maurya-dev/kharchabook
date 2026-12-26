@@ -322,3 +322,132 @@ class DateRangeFilter extends StatelessWidget {
     ]);
   }
 }
+
+/// Standard View / Edit / Delete swipe actions (theme colours).
+List<SwipeAction> viewEditDeleteActions(
+  BuildContext context, {
+  required VoidCallback onView,
+  required VoidCallback onEdit,
+  required VoidCallback onDelete,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return [
+    SwipeAction(
+        icon: Icons.visibility_outlined,
+        label: 'View',
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+        onTap: onView),
+    SwipeAction(
+        icon: Icons.edit_outlined,
+        label: 'Edit',
+        background: scheme.primaryContainer,
+        foreground: scheme.onPrimaryContainer,
+        onTap: onEdit),
+    SwipeAction(
+        icon: Icons.delete_outline,
+        label: 'Delete',
+        background: scheme.errorContainer,
+        foreground: scheme.onErrorContainer,
+        onTap: onDelete),
+  ];
+}
+
+/// Animated detail bottom-sheet used by every module's View action.
+void showDetailSheet(
+  BuildContext context, {
+  required String title,
+  String subtitle = '',
+  required List<(String, String)> rows,
+  VoidCallback? onEdit,
+  VoidCallback? onDelete,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 4, 20, MediaQuery.paddingOf(c).bottom + 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Appear(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [scheme.primaryContainer, scheme.secondaryContainer],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                      color: scheme.primary.withValues(alpha: .35),
+                      blurRadius: 24,
+                      offset: const Offset(0, 12)),
+                ],
+              ),
+              child: Column(children: [
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(c)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(subtitle, textAlign: TextAlign.center),
+                ],
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final (i, row) in rows.indexed)
+            Appear(
+              index: i + 1,
+              child: ListTile(
+                dense: true,
+                title: Text(row.$1),
+                trailing: Text(row.$2,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          if (onEdit != null || onDelete != null) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              if (onEdit != null)
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit'),
+                    onPressed: () {
+                      Navigator.pop(c);
+                      onEdit();
+                    },
+                  ),
+                ),
+              if (onEdit != null && onDelete != null)
+                const SizedBox(width: 12),
+              if (onDelete != null)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: scheme.error),
+                    onPressed: () {
+                      Navigator.pop(c);
+                      onDelete();
+                    },
+                  ),
+                ),
+            ]),
+          ],
+        ]),
+      ),
+    ),
+  );
+}
