@@ -6,7 +6,6 @@ import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 import '../widgets/ui_patterns.dart';
 import '../widgets/swipe_actions.dart';
-import '../../domain/transaction.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatelessWidget {
