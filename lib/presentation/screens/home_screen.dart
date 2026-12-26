@@ -124,13 +124,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _openAdd(BuildContext context, TxnType type) => Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) =>
-                AddTransactionScreen(state: state, initialType: type)),
-      );
-
   Widget _mini(BuildContext c, String label, String value, Color color) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: Theme.of(c).textTheme.bodySmall),
