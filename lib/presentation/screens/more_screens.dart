@@ -145,7 +145,7 @@ class WalletsScreen extends StatelessWidget {
           title: const Text('Wallets & Accounts')),
       floatingActionButton: Padding(
         padding: EdgeInsets.only(
-            bottom: embedded ? bottomClearance(context, tabBar: true) - 32 : 0),
+            bottom: embedded ? bottomClearance(context, tabBar: true) - 96 : 0),
         child: FloatingActionButton(
         onPressed: () async {
           final w = await _walletDialog(context);
