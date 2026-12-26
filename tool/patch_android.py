@@ -304,3 +304,185 @@ if "android.speech.RecognitionService" not in s:
     s = s.replace("    <application", queries + "    <application", 1)
 manifest.write_text(s)
 print("v2.11 voice-entry patch done")
+
+
+# ---- v2.13 mega: widget today/safe + Add/Voice buttons, QS tile,
+# kharchabook:// deep links, share-text intent ----
+# Minify stays OFF and there is still NO notification listener.
+s = manifest.read_text()
+if 'android:scheme="kharchabook"' not in s:
+    deep_link = """            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kharchabook" />
+            </intent-filter>
+"""
+    s = s.replace("        </activity>", deep_link + "        </activity>", 1)
+    if 'android:scheme="kharchabook"' not in s:
+        s = s.replace("</activity>", deep_link + "</activity>", 1)
+if "text/plain" not in s:
+    share_text = """            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+"""
+    s = s.replace("        </activity>", share_text + "        </activity>", 1)
+    if "text/plain" not in s:
+        s = s.replace("</activity>", share_text + "</activity>", 1)
+if "KharchaTileService" not in s:
+    tile_service = """        <service android:name=".KharchaTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Add expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
+    </application>"""
+    s = s.replace("    </application>", tile_service, 1)
+manifest.write_text(s)
+
+# Widget provider (rewritten each run, like the v2 block above):
+# balance / month / today / safe-to-spend, masked when hidden=true,
+# plus Add / Voice buttons deep-linking into the app.
+acts = glob.glob(str(root / "android/app/src/main/kotlin/**/MainActivity.kt"),
+                 recursive=True)
+if acts:
+    act = pathlib.Path(acts[0])
+    pkg = re.search(r"package\s+([\w.]+)", act.read_text()).group(1)
+    folder = act.parent
+    provider = '''package __PKG__
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetProvider
+
+class KharchaWidgetProvider : HomeWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager,
+                          ids: IntArray, data: android.content.SharedPreferences) {
+        val hidden = data.getString("hidden", "false") == "true"
+        fun amount(key: String): String =
+            if (hidden) "₹ ••••" else (data.getString(key, "₹0") ?: "₹0")
+        for (id in ids) {
+            val views = RemoteViews(context.packageName, R.layout.kharcha_widget)
+            views.setTextViewText(R.id.widget_balance,
+                "Balance: " + amount("balance"))
+            views.setTextViewText(R.id.widget_expense,
+                "This month: " + amount("month_expense"))
+            views.setTextViewText(R.id.widget_today,
+                "Today: " + amount("today_expense"))
+            views.setTextViewText(R.id.widget_safe,
+                "Safe today: " + amount("safe_to_spend"))
+            views.setOnClickPendingIntent(R.id.widget_add,
+                deepLink(context, "kharchabook://add", 1))
+            views.setOnClickPendingIntent(R.id.widget_voice,
+                deepLink(context, "kharchabook://voice", 2))
+            manager.updateAppWidget(id, views)
+        }
+    }
+
+    private fun deepLink(context: Context, uri: String, code: Int): PendingIntent {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+            setPackage(context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        return PendingIntent.getActivity(context, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+}
+'''
+    (folder / "KharchaWidgetProvider.kt").write_text(
+        provider.replace("__PKG__", pkg))
+    # Quick Settings tile: tap opens Add expense via deep link.
+    tile = '''package __PKG__
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+
+class KharchaTileService : TileService() {
+    override fun onStartListening() {
+        super.onStartListening()
+        qsTile?.let {
+            it.state = Tile.STATE_INACTIVE
+            it.label = "Add expense"
+            it.updateTile()
+        }
+    }
+
+    override fun onClick() {
+        super.onClick()
+        val intent = Intent(Intent.ACTION_VIEW,
+            Uri.parse("kharchabook://add")).apply {
+            setPackage(packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        if (isLocked) unlockAndRun { launch(intent) } else launch(intent)
+    }
+
+    private fun launch(intent: Intent) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val pending = PendingIntent.getActivity(this, 3, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE)
+            startActivityAndCollapse(pending)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+}
+'''
+    (folder / "KharchaTileService.kt").write_text(tile.replace("__PKG__", pkg))
+
+# Widget layout with today/safe lines and Add / Voice buttons.
+res = root / "android/app/src/main/res"
+(res / "layout").mkdir(parents=True, exist_ok=True)
+(res / "layout/kharcha_widget.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp"
+    android:background="#0F766E">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="KharchaBook" android:textColor="#FFFFFF"
+        android:textStyle="bold" android:textSize="16sp"/>
+    <TextView android:id="@+id/widget_balance"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Balance: ₹0" android:textColor="#FFFFFF" android:textSize="18sp"/>
+    <TextView android:id="@+id/widget_expense"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="This month: ₹0" android:textColor="#E0F2F1" android:textSize="14sp"/>
+    <TextView android:id="@+id/widget_today"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Today: ₹0" android:textColor="#E0F2F1" android:textSize="14sp"/>
+    <TextView android:id="@+id/widget_safe"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Safe today: ₹0" android:textColor="#E0F2F1" android:textSize="14sp"/>
+    <LinearLayout android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+        <Button android:id="@+id/widget_add"
+            android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:text="+ Add"
+            android:textColor="#0F766E" android:background="#FFFFFF"/>
+        <Button android:id="@+id/widget_voice"
+            android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginStart="8dp"
+            android:text="Voice"
+            android:textColor="#0F766E" android:background="#FFFFFF"/>
+    </LinearLayout>
+</LinearLayout>
+''')
+print("v2.13 mega patch done (minify stays OFF, no notification listener)")
