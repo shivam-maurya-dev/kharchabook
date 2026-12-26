@@ -7,6 +7,7 @@ class AppStrings {
   String t(String key) => _maps[code]?[key] ?? _maps['en']![key] ?? key;
   static const _maps = <String, Map<String, String>>{
     'en': {
+      'allFeatures': 'All Features', 'books': 'Books', 'trash': 'Trash', 'forecast': 'Forecast', 'statementImport': 'Statement Import', 'encryptedBackup': 'Encrypted Backup', 'monthLock': 'Month Lock', 'envelopes': 'Envelopes', 'savedViews': 'Saved Views', 'subcategories': 'Subcategories', 'reconcile': 'Reconcile', 'travelBook': 'Travel Book', 'taxDocs': 'Tax Documents', 'debts': 'Debts', 'gst': 'GST', 'caExport': 'CA Export', 'lakhFormat': 'Lakh Format', 'largeText': 'Large Text', 'autoBackup': 'Auto Backup', 'historyLog': 'Edit History',
       'moreFeatures': 'More Features', 'udhaar': 'Udhaar Ledger', 'split': 'Split with Friends', 'cardsEmi': 'Cards, EMI & Net Worth', 'calendar': 'Calendar', 'templates': 'Templates', 'safeToSpend': 'Safe to spend today',
       'home': 'Home', 'history': 'History', 'reports': 'Reports',
       'settings': 'Settings', 'add': 'Add', 'income': 'Income',
@@ -27,6 +28,7 @@ class AppStrings {
       'budgetAlmostFull': 'Budget almost full',
     },
     'hi': {
+      'allFeatures': 'सभी सुविधाएँ', 'books': 'खाता बही', 'trash': 'कचरा', 'forecast': 'अनुमान', 'statementImport': 'स्टेटमेंट आयात', 'encryptedBackup': 'एन्क्रिप्टेड बैकअप', 'monthLock': 'महीना लॉक', 'envelopes': 'लिफ़ाफ़े बजट', 'savedViews': 'सेव किए दृश्य', 'subcategories': 'उप-श्रेणियाँ', 'reconcile': 'मिलान करें', 'travelBook': 'यात्रा खाता', 'taxDocs': 'कर दस्तावेज़', 'debts': 'कर्ज़', 'gst': 'GST', 'caExport': 'CA निर्यात', 'lakhFormat': 'लाख प्रारूप', 'largeText': 'बड़ा अक्षर', 'autoBackup': 'ऑटो बैकअप', 'historyLog': 'बदलाव इतिहास',
       'moreFeatures': 'और सुविधाएँ', 'udhaar': 'उधार खाता', 'split': 'दोस्तों के साथ बाँटें', 'cardsEmi': 'कार्ड, EMI और कुल संपत्ति', 'calendar': 'कैलेंडर', 'templates': 'टेम्पलेट', 'safeToSpend': 'आज सुरक्षित खर्च',
       'home': 'होम', 'history': 'इतिहास', 'reports': 'रिपोर्ट',
       'settings': 'सेटिंग्स', 'add': 'जोड़ें', 'income': 'आय',
@@ -47,6 +49,7 @@ class AppStrings {
       'budgetAlmostFull': 'बजट लगभग पूरा',
     },
     'gu': {
+      'allFeatures': 'બધી સુવિધાઓ', 'books': 'ખાતાવહી', 'trash': 'કચરો', 'forecast': 'અંદાજ', 'statementImport': 'સ્ટેટમેન્ટ આયાત', 'encryptedBackup': 'એન્ક્રિપ્ટેડ બેકઅપ', 'monthLock': 'મહિનો લોક', 'envelopes': 'કવર બજેટ', 'savedViews': 'સાચવેલા દૃશ્યો', 'subcategories': 'પેટા-શ્રેણીઓ', 'reconcile': 'મેળવણી', 'travelBook': 'પ્રવાસ ખાતું', 'taxDocs': 'કર દસ્તાવેજો', 'debts': 'દેવું', 'gst': 'GST', 'caExport': 'CA નિકાસ', 'lakhFormat': 'લાખ ફોર્મેટ', 'largeText': 'મોટા અક્ષરો', 'autoBackup': 'ઓટો બેકઅપ', 'historyLog': 'ફેરફાર ઇતિહાસ',
       'moreFeatures': 'વધુ સુવિધાઓ', 'udhaar': 'ઉધાર ખાતું', 'split': 'મિત્રો સાથે વહેંચો', 'cardsEmi': 'કાર્ડ, EMI અને કુલ સંપત્તિ', 'calendar': 'કેલેન્ડર', 'templates': 'ટેમ્પલેટ', 'safeToSpend': 'આજે સુરક્ષિત ખર્ચ',
       'home': 'હોમ', 'history': 'ઇતિહાસ', 'reports': 'રિપોર્ટ',
       'settings': 'સેટિંગ્સ', 'add': 'ઉમેરો', 'income': 'આવક',
