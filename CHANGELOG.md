@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.10.1] - 2026-12-26
+### Changed
+- Removed the centre round Add circle from the bottom bar; the
+  side Add speed-dial button (Expense / Income / Transfer) is back
+  on Home, just above the Liquid Glass bar
+- Bottom bar keeps 5 tabs: Home, History, Reports, Wallets, Settings
+
 ## [2.10.0] - 2026-12-26
 ### Added
 - Wallets & Accounts is now a bottom tab (Home, History, centre
