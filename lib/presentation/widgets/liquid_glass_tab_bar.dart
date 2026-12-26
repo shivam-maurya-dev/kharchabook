@@ -32,39 +32,21 @@ const double kLiquidGlassBarHeight = 68;
 /// including its bottom margin (before the system safe-area inset).
 /// Screens whose content scrolls under the bar should pad their lists
 /// by at least this much so the last item is never hidden behind it.
-const double kLiquidGlassBarClearance = kLiquidGlassBarHeight + 60;
+const double kLiquidGlassBarClearance = kLiquidGlassBarHeight + 44;
 
 class LiquidGlassTabBar extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final List<LiquidGlassTab> tabs;
 
-  /// v2.10.0: round Add button sitting half above / half inside the
-  /// bar, in its own slot between the first half of the tabs and the
-  /// rest. It is an action, never a selectable tab. Null = no button.
-  final VoidCallback? onCenterTap;
-  final bool centerOpen;
-  final String centerLabel;
 
   const LiquidGlassTabBar({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
     required this.tabs,
-    this.onCenterTap,
-    this.centerOpen = false,
-    this.centerLabel = 'Add',
   });
 
-  /// Slot the centre button occupies (after the first half of tabs).
-  int get centerSlot => tabs.length ~/ 2;
-
-  /// Total slots in the bar (tabs + centre button when present).
-  int get slotCount => tabs.length + (onCenterTap == null ? 0 : 1);
-
-  /// Visual slot for a tab index (tabs after the centre shift by one).
-  int slotForTab(int index) =>
-      onCenterTap == null || index < centerSlot ? index : index + 1;
 
   @override
   State<LiquidGlassTabBar> createState() => _LiquidGlassTabBarState();
@@ -80,7 +62,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
   @override
   void initState() {
     super.initState();
-    _from = _to = widget.slotForTab(widget.selectedIndex).toDouble();
+    _from = _to = widget.selectedIndex.toDouble();
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 620),
@@ -95,7 +77,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
       // Start from wherever the bubble currently is, so rapid tab taps
       // redirect the liquid mid-flight instead of snapping back.
       _from = _bubblePosition;
-      _to = widget.slotForTab(widget.selectedIndex).toDouble();
+      _to = widget.selectedIndex.toDouble();
       if (MediaQuery.of(context).disableAnimations) {
         _from = _to;
         _controller.value = 1;
@@ -154,12 +136,8 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            16, widget.onCenterTap == null ? 4 : 32, 16, 12),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-        DecoratedBox(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
             boxShadow: [
@@ -213,7 +191,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
                       builder: (context, _) => LayoutBuilder(
                         builder: (context, constraints) {
                           final slot =
-                              constraints.maxWidth / widget.slotCount;
+                              constraints.maxWidth / widget.tabs.length;
                           final stretch = _stretch;
                           final bubbleWidth = (slot - 10) * (1 + stretch);
                           final bubbleHeight =
@@ -234,12 +212,8 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
                                 children: [
                                   for (var i = 0;
                                       i < widget.tabs.length;
-                                      i++) ...[
-                                    if (widget.onCenterTap != null &&
-                                        i == widget.centerSlot)
-                                      SizedBox(width: slot),
+                                      i++)
                                     Expanded(child: _tab(context, i)),
-                                  ],
                                 ],
                               ),
                             ],
@@ -251,66 +225,6 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
                 ),
               ),
             ),
-          ),
-        ),
-            if (widget.onCenterTap != null)
-              Positioned(
-                // Centre of the centre slot; half the circle above
-                // the bar's top edge, half inside it.
-                left: 0,
-                right: 0,
-                top: -28,
-                child: LayoutBuilder(builder: (context, c) {
-                  final slot = c.maxWidth / widget.slotCount;
-                  final cx = slot * (widget.centerSlot + 0.5);
-                  return Padding(
-                    padding: EdgeInsets.only(left: cx - 28),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: _centerButton(context, scheme),
-                    ),
-                  );
-                }),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _centerButton(BuildContext context, ColorScheme scheme) {
-    return Semantics(
-      button: true,
-      label: widget.centerLabel,
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onCenterTap!();
-        },
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [scheme.primary, scheme.tertiary],
-            ),
-            border: Border.all(color: scheme.surface, width: 3),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.45),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: AnimatedRotation(
-            turns: widget.centerOpen ? 0.125 : 0,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutBack,
-            child: Icon(Icons.add, size: 30, color: scheme.onPrimary),
           ),
         ),
       ),
