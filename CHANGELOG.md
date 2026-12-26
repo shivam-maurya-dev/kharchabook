@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.11.1] - 2026-12-26
+### Fixed
+- Voice entry showed a network / "no internet" error even with
+  internet ON: offline-only was default ON and most phones have no
+  offline pack for en-IN/hi-IN/gu-IN, so on-device recognition
+  failed. Recognition now defaults to online; the toggle is
+  "Offline pehle try karo" (prefer offline, default off), and if
+  on-device recognition fails it auto-retries online once instead
+  of showing a wrong internet message. The internet error now only
+  appears for a real network failure on the online attempt
+- Android manifest patch adds RECORD_AUDIO, INTERNET and the
+  microphone feature independently, so INTERNET is never skipped
+
 ## [2.11.0] - 2026-12-26
 ### Added
 - Voice entry: mic button on Home, speak in Hinglish / Hindi /
