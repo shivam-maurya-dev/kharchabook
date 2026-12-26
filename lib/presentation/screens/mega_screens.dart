@@ -544,8 +544,7 @@ class _Bar extends StatelessWidget {
 class _Section extends StatelessWidget {
   final String title;
   final IconData icon;
-  final Widget? trailing;
-  const _Section(this.title, this.icon, {this.trailing});
+  const _Section(this.title, this.icon);
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -568,7 +567,6 @@ class _Section extends StatelessWidget {
                   .titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold)),
         ),
-        if (trailing != null) trailing!,
       ]),
     );
   }
