@@ -486,3 +486,79 @@ res = root / "android/app/src/main/res"
 </LinearLayout>
 ''')
 print("v2.13 mega patch done (minify stays OFF, no notification listener)")
+
+# ---- compileSdk 37 for ALL subprojects (plugin fix) ----
+# flutter_native_splash (and other older plugins) ship compileSdk 31 in
+# their own android/build.gradle, but their dependencies / AAR metadata
+# require compileSdk 34+, failing ":flutter_native_splash:..." in CI
+# Build APK even though android/app is already 37. Force every Android
+# subproject (app + plugins) to 37 from the generated root gradle file.
+# This runs in CI after `flutter create .` (Patch Android step), so the
+# generated android/ folder is present. Reflection is used in the KTS
+# variant because AGP extension classes are not on the root script
+# classpath. Idempotent via marker.
+_MARKER = "KHARCHA_FORCE_COMPILE_SDK_37"
+for _name in ("build.gradle.kts", "build.gradle"):
+    _root_gradle = root / "android" / _name
+    if not _root_gradle.exists():
+        continue
+    _g = _root_gradle.read_text()
+    if _MARKER in _g:
+        print("compileSdk 37 subprojects override already present")
+        break
+    if _name.endswith(".kts"):
+        _g += '''
+// KHARCHA_FORCE_COMPILE_SDK_37
+subprojects {
+    afterEvaluate {
+        val androidExt = extensions.findByName("android")
+        if (androidExt != null) {
+            val setter = androidExt.javaClass.methods.firstOrNull {
+                it.name == "setCompileSdk" && it.parameterTypes.size == 1
+            }
+            if (setter != null) {
+                setter.invoke(androidExt, 37)
+            } else {
+                val versionSetter = androidExt.javaClass.methods.firstOrNull {
+                    it.name == "setCompileSdkVersion" &&
+                        it.parameterTypes.size == 1 &&
+                        it.parameterTypes[0] == String::class.java
+                }
+                versionSetter?.invoke(androidExt, "android-37")
+            }
+        }
+    }
+}
+'''
+    else:
+        _g += '''
+// KHARCHA_FORCE_COMPILE_SDK_37
+subprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty('android')) {
+            project.android {
+                compileSdk 37
+            }
+        }
+    }
+}
+'''
+    _root_gradle.write_text(_g)
+    print("compileSdk 37 forced for app + plugin subprojects in android/" + _name)
+    break
+else:
+    print("WARNING: no android/build.gradle(.kts) found for compileSdk override")
+
+# Also re-assert app compileSdk with root-based paths (cwd-independent;
+# the earlier block used a relative glob).
+for _app_gradle in (root / "android/app/build.gradle.kts",
+                    root / "android/app/build.gradle"):
+    if _app_gradle.exists():
+        _t = _app_gradle.read_text()
+        _t = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion',
+                    'compileSdk = 37', _t)
+        _t = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion',
+                    'compileSdkVersion 37', _t)
+        _t = re.sub(r'(?<!\w)compileSdk\s*=?\s*\d+', 'compileSdk = 37', _t)
+        _app_gradle.write_text(_t)
+        print("app compileSdk = 37 confirmed in " + _app_gradle.name)
