@@ -211,7 +211,7 @@ class VoiceParser {
     'gaya', 'gayi', 'diya', 'diye', 'di', 'liya', 'liye', 'li', 'mila',
     'mili', 'mile', 'aaya', 'aayi', 'kharcha', 'kharch', 'expense',
     'spent', 'paid', 'pay', 'kiya', 'kiye', 'kar', 'karke', 'wala',
-    'wali', 'liye', 'per', 'the', 'a', 'an', 'of', 'for', 'to', 'in',
+    'wali', 'per', 'the', 'a', 'an', 'of', 'for', 'to', 'in',
     'on', 'my', 'i', 'આજે', 'કાલે', 'आज', 'कल', 'પરમદિવસે', 'परसों',
     'udhaar', 'udhar', 'wapas', 'return', 'transfer', 'dala', 'daala',
     'nakhya', 'nakhaya', 'cash', 'upi', 'card', 'bank', 'gpay',
