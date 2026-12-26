@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.9.0] - 2026-12-26
+### Fixed
+- Sidebar modules (Udhaar, Split, Cards/EMI, Calendar, Templates,
+  Wallets, Budgets, Goals, Reminders, Categories) now refresh
+  immediately on add/edit/delete — no need to leave and re-enter
+### Added
+- Swipe left on every list item in all sidebar modules reveals
+  View / Edit / Delete actions (3D style), with detail sheet,
+  edit flow, 3D delete confirmation and undo
+
 ## [2.8.1] - 2026-12-25
 ### Fixed
 - Add button lowered to just above the Liquid Glass tab bar
