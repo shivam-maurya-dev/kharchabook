@@ -42,7 +42,17 @@ void main() {
           ),
         );
 
+    // Phone-sized surface: the default 800px-wide test surface puts the
+    // button's right-edge start so far right that a -220 drag still
+    // lands in the right half and correctly snaps back right.
+    void phoneSize(WidgetTester tester) {
+      tester.view.physicalSize = area;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
     testWidgets('tap opens voice (onTap), drag does not', (tester) async {
+      phoneSize(tester);
       var taps = 0;
       await tester.pumpWidget(host(() => taps++));
       await tester.pump();
@@ -62,6 +72,7 @@ void main() {
     });
 
     testWidgets('position is saved and restored', (tester) async {
+      phoneSize(tester);
       await tester.pumpWidget(host(() {}));
       await tester.pump();
       await tester.drag(find.byIcon(Icons.mic), const Offset(-220, -300));
@@ -82,9 +93,7 @@ void main() {
 
     testWidgets('cannot be dragged behind the tab bar reserve',
         (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      phoneSize(tester);
       await tester.pumpWidget(host(() {}));
       await tester.pump();
       await tester.drag(find.byIcon(Icons.mic), const Offset(0, 900));
