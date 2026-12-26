@@ -21,6 +21,7 @@ No account, no server, no ads: your money data never leaves your phone.
 > Add screenshots in `assets/screenshots/` and link them here after first run.
 
 ## Features
+- Voice entry (Hinglish/Hindi/Gujarati/English, on-device parsing, preview before save)
 
 - 🫧 **Liquid Glass tab bar** — floating frosted-glass pill; the
   selected tab's liquid bubble slides, stretches and settles with an
