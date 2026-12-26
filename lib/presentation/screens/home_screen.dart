@@ -7,6 +7,7 @@ import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 import '../widgets/ui_patterns.dart';
 import '../widgets/swipe_actions.dart';
+import '../widgets/voice_entry_sheet.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -28,7 +29,18 @@ class HomeScreen extends StatelessWidget {
       floatingActionButton: Padding(
         padding: EdgeInsets.only(
             bottom: bottomClearance(context, tabBar: true) - 96),
-        child: SpeedDialFab(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            FloatingActionButton(
+              heroTag: 'voiceEntryFab',
+              tooltip: 'Voice entry',
+              onPressed: () => showVoiceEntrySheet(context, state),
+              child: const Icon(Icons.mic),
+            ),
+            const SizedBox(height: 12),
+            SpeedDialFab(
           label: state.t('add'),
           actions: [
             SpeedDialAction(
@@ -43,6 +55,8 @@ class HomeScreen extends StatelessWidget {
                 icon: Icons.swap_horiz,
                 label: state.t('transfer'),
                 onTap: () => _openAdd(context, TxnType.transfer)),
+          ],
+            ),
           ],
         ),
       ),
