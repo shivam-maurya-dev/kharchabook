@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/ui_patterns.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/voice_entry_sheet.dart';
+import '../widgets/draggable_mic_button.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -29,18 +30,7 @@ class HomeScreen extends StatelessWidget {
       floatingActionButton: Padding(
         padding: EdgeInsets.only(
             bottom: bottomClearance(context, tabBar: true) - 96),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            FloatingActionButton(
-              heroTag: 'voiceEntryFab',
-              tooltip: 'Voice entry',
-              onPressed: () => showVoiceEntrySheet(context, state),
-              child: const Icon(Icons.mic),
-            ),
-            const SizedBox(height: 12),
-            SpeedDialFab(
+        child: SpeedDialFab(
           label: state.t('add'),
           actions: [
             SpeedDialAction(
@@ -56,16 +46,16 @@ class HomeScreen extends StatelessWidget {
                 label: state.t('transfer'),
                 onTap: () => _openAdd(context, TxnType.transfer)),
           ],
-            ),
-          ],
         ),
       ),
       appBar: AppBar(
           leading: MenuButton(onPressed: onMenu),
           title: const Text('KharchaBook')),
-      body: state.loading
-          ? const HomeSkeleton()
-          : RefreshIndicator(
+      body: Stack(children: [
+        Positioned.fill(
+            child: state.loading
+                ? const HomeSkeleton()
+                : RefreshIndicator(
         onRefresh: state.refresh,
         child: ListView(
             padding: EdgeInsets.fromLTRB(16, 16, 16,
@@ -156,7 +146,16 @@ class HomeScreen extends StatelessWidget {
                 )),
           const SizedBox(height: 8),
         ]),
-            ),
+                )),
+        // Mic button: drag it anywhere, tap opens voice entry.
+        // bottomReserve keeps it clear of the glass tab bar.
+        Positioned.fill(
+          child: DraggableMicButton(
+            bottomReserve: bottomClearance(context, tabBar: true) - 24,
+            onTap: () => showVoiceEntrySheet(context, state),
+          ),
+        ),
+      ]),
     );
   }
 
