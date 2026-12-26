@@ -232,6 +232,12 @@ class DbHelper {
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
 
+  Future<void> deleteCustomCategory(String name) async => (await db)
+      .delete('custom_categories', where: 'name=?', whereArgs: [name]);
+  Future<void> renameCustomCategory(String oldName, String newName) async =>
+      (await db).update('custom_categories', {'name': newName},
+          where: 'name=?', whereArgs: [oldName]);
+
   Future<void> replaceAll({
     required List<Txn> txns,
     required List<Wallet> wallets,
