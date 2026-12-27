@@ -36,7 +36,7 @@ void main() {
       'Search & Views',
       'Envelopes',
       'Reconciliation',
-      'Udhaar & Split Pro',
+      'Lent, Borrowed & Split Pro',
       'Books & GST',
       'Debt Planner',
       'Insights',

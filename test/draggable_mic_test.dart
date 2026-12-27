@@ -91,6 +91,28 @@ void main() {
       expect(pos.dx, lessThan(40));
     });
 
+    testWidgets('vertical drag works over a scrolling list', (tester) async {
+      phoneSize(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Stack(children: [
+            ListView.builder(
+                itemCount: 50,
+                itemBuilder: (_, i) => ListTile(title: Text('Row $i'))),
+            Positioned.fill(
+                child: DraggableMicButton(onTap: () {}, bottomReserve: reserve)),
+          ]),
+        ),
+      ));
+      await tester.pump();
+      final before = tester.getTopLeft(find.byIcon(Icons.mic));
+      await tester.drag(find.byIcon(Icons.mic), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      final after = tester.getTopLeft(find.byIcon(Icons.mic));
+      expect(after.dy, lessThan(before.dy - 100),
+          reason: 'mic must move up even over the list');
+    });
+
     testWidgets('cannot be dragged behind the tab bar reserve',
         (tester) async {
       phoneSize(tester);

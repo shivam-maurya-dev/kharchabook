@@ -156,7 +156,7 @@ void main() {
       ),
     ));
     await tester.pump(const Duration(milliseconds: 300));
-    final preview = find.text('Preview dekho');
+    final preview = find.text('Preview');
     expect(preview, findsOneWidget);
     final rect = tester.getRect(preview);
     expect(rect.bottom, lessThanOrEqualTo(800 - 48),
