@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
 import '../../core/app_fonts.dart';
 import '../../core/app_theme.dart';
+import '../../core/ui_style.dart';
 import '../../core/calculations.dart';
 import '../../core/currency.dart';
 import '../../core/bill_parser.dart';
@@ -28,6 +29,8 @@ class AppState extends ChangeNotifier {
   ThemePreset get themePreset => AppTheme.presetById(themePresetId);
   String fontId = AppFonts.choices.first.id;
   FontChoice get font => AppFonts.byId(fontId);
+  String uiStyleId = UiStyle.byId(null).id;
+  UiStyle get uiStyle => UiStyle.byId(uiStyleId);
   AppCurrency currency = currencies.first;
   String language = 'en';
   /// Non-trashed transactions, all books. Every existing screen and
@@ -145,6 +148,7 @@ class AppState extends ChangeNotifier {
               await SettingsService.themePresetId())
           .id;
       fontId = AppFonts.byId(await SettingsService.fontId()).id;
+      uiStyleId = UiStyle.byId(await SettingsService.uiStyleId()).id;
       currency = currencyByCode(await SettingsService.currencyCode());
       language = await SettingsService.languageCode();
       hideBalances = await SettingsService.hideBalances();
@@ -274,6 +278,14 @@ class AppState extends ChangeNotifier {
     fontId = AppFonts.byId(id).id;
     await SettingsService.setFontId(fontId);
     notifyListeners();
+  }
+
+  /// Saves the UI style WITHOUT notifying: the new style applies
+  /// only when the app restarts (picker shows the restart popup),
+  /// so nothing changes under the user's finger mid-flow.
+  Future<void> setUiStyle(String id) async {
+    uiStyleId = UiStyle.byId(id).id;
+    await SettingsService.setUiStyleId(uiStyleId);
   }
 
   Future<void> setCurrency(String code) async {
