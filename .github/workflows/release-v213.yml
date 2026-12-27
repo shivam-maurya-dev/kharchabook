@@ -1,0 +1,24 @@
+name: Release v2.13.0
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-apk
+          run-id: 51996767356
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la
+          APK=$(find . -name '*.apk' | head -n 1)
+          echo "Found: $APK"
+          cp "$APK" kharchabook-v2.13.apk
+          ls -lh kharchabook-v2.13.apk
+          gh release create v2.13.0 kharchabook-v2.13.apk --repo shivam-maurya-dev/kharchabook --target main --title "KharchaBook v2.13.0" --notes "Mega 15 features voice animations v2.13.0"
