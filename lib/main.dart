@@ -24,6 +24,7 @@ import 'presentation/widgets/app_drawer.dart';
 import 'presentation/widgets/liquid_glass_tab_bar.dart';
 import 'presentation/widgets/voice_entry_sheet.dart';
 import 'presentation/widgets/ui_patterns.dart';
+import 'presentation/widgets/app_toast.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -168,9 +169,8 @@ class _KharchaBookAppState extends State<KharchaBookApp>
       final ctx = _navigatorKey.currentContext;
       if (ctx != null && ctx.mounted) {
         final shared = texts.first.path.trim();
-        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-            content: Text('Shared text: '
-                '${shared.length > 80 ? '${shared.substring(0, 80)}…' : shared}')));
+        AppToast.info(ctx,
+            'Shared text: ${shared.length > 80 ? '${shared.substring(0, 80)}…' : shared}');
         showVoiceEntrySheet(ctx, _state);
       }
     }
@@ -220,12 +220,12 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     if (rows.isEmpty || !_canShowReview) return;
     final ctx = _navigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
-    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-      content: Text(
-          '${rows.length} scanned bill(s) waiting. Check & save when ready.'),
-      action: SnackBarAction(
-          label: 'Review', onPressed: _reviewPendingScanDrafts),
-    ));
+    AppToast.info(
+      ctx,
+      '${rows.length} scanned bill(s) waiting. Check & save when ready.',
+      actionLabel: 'Review',
+      onAction: _reviewPendingScanDrafts,
+    );
   }
 
   Future<void> _reviewPendingScanDrafts() async {
