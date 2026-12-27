@@ -9,7 +9,7 @@ No account, no server, no ads: your money data never leaves your phone.
 ![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart)
 ![Platform](https://img.shields.io/badge/Platform-Android-green)
-![License](https://img.shields.io/badge/License-MIT-blue)
+![License](https://img.shields.io/badge/License-Proprietary-red)
 ![CI](https://github.com/shivam-maurya-dev/kharchabook/actions/workflows/flutter.yml/badge.svg)
 
 ## Screenshots
@@ -215,6 +215,20 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 - GitHub: https://github.com/shivam-maurya-dev
 - LinkedIn: https://www.linkedin.com/in/shivam-maurya-99b9a0457/
 
+## Privacy & Terms
+
+- 🔒 [Privacy Policy](PRIVACY_POLICY.md) — data stays on your phone;
+  no account, no server, no ads, no tracking
+- 📜 [Terms and Conditions](TERMS.md)
+
+Both are also readable inside the app: **Settings → Privacy Policy**
+and **Settings → Terms and Conditions**.
+
 ## License
 
-MIT — see [LICENSE](LICENSE). Free to use, modify and share.
+**Copyright (c) 2026 Shivam Maurya. All Rights Reserved.**
+
+Proprietary — see [LICENSE](LICENSE). Copying, modifying, distributing,
+reverse engineering, AI training use, or giving this code/design to any
+AI tool to recreate it is strictly prohibited. The license notice must
+not be removed. Unauthorized use may result in legal action.
