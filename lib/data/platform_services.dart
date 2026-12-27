@@ -137,7 +137,7 @@ class PlatformServices {
         ShortcutItem(type: 'add_income', localizedTitle: 'Add income'),
         ShortcutItem(type: 'voice_entry', localizedTitle: 'Voice entry'),
         ShortcutItem(type: 'mega_hub', localizedTitle: 'All features'),
-        ShortcutItem(type: 'udhaar', localizedTitle: 'Udhaar'),
+        ShortcutItem(type: 'udhaar', localizedTitle: 'Lent & Borrowed'),
       ]);
     } catch (e) {
       debugPrint('Shortcuts failed: $e');

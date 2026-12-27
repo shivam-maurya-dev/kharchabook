@@ -22,6 +22,14 @@ class SettingsService {
   static Future<void> setCurrencyCode(String v) async => (await _p).setString('currency', v);
   static Future<String> languageCode() async => (await _p).getString('language') ?? 'en';
   static Future<void> setLanguageCode(String v) async => (await _p).setString('language', v);
+  /// Terms version the user accepted on the first-launch gate.
+  /// Bump [currentTermsVersion] when the Terms change materially so
+  /// the gate is shown again.
+  static const currentTermsVersion = 1;
+  static Future<int> termsAcceptedVersion() async =>
+      (await _p).getInt('termsAcceptedVersion') ?? 0;
+  static Future<void> setTermsAcceptedVersion(int v) async =>
+      (await _p).setInt('termsAcceptedVersion', v);
   static Future<bool> onboardingDone() async => (await _p).getBool('onboardingDone') ?? false;
   static Future<void> setOnboardingDone() async => (await _p).setBool('onboardingDone', true);
 
