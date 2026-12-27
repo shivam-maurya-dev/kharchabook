@@ -16,6 +16,7 @@ import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/domino_pin.dart';
+import 'legal_screen.dart';
 import 'theme_picker_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -225,6 +226,26 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => _importCsv(context),
         ),
         const Divider(),
+        ListTile(
+          leading: Icon(Icons.privacy_tip_outlined,
+              color: Theme.of(context).colorScheme.primary),
+          title: const Text('Privacy Policy'),
+          subtitle: const Text('Your data stays on this phone'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => const PrivacyPolicyScreen())),
+        ),
+        ListTile(
+          leading: Icon(Icons.description_outlined,
+              color: Theme.of(context).colorScheme.primary),
+          title: const Text('Terms and Conditions'),
+          subtitle: const Text('Rules for using KharchaBook'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const TermsScreen())),
+        ),
         const ListTile(
           leading: Icon(Icons.info_outline),
           title: Text('KharchaBook v2.14.0'),
