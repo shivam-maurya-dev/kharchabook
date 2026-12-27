@@ -18,6 +18,10 @@ class SettingsService {
       (await _p).getString('fontId') ?? 'poppins';
   static Future<void> setFontId(String v) async =>
       (await _p).setString('fontId', v);
+  static Future<String> uiStyleId() async =>
+      (await _p).getString('uiStyle') ?? 'material';
+  static Future<void> setUiStyleId(String v) async =>
+      (await _p).setString('uiStyle', v);
   static Future<String> currencyCode() async => (await _p).getString('currency') ?? 'INR';
   static Future<void> setCurrencyCode(String v) async => (await _p).setString('currency', v);
   static Future<String> languageCode() async => (await _p).getString('language') ?? 'en';
