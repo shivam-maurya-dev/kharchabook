@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.14.0] - 2026-12-27
+### Changed
+- Every bottom message in the app is now a proper animated toast:
+  slides in from the top-right, auto-dismisses after a few seconds,
+  with success / error / warning / info icon and colour, a progress
+  bar, swipe-to-dismiss, a queue when several arrive together, and
+  Undo where it existed before. Add, edit, delete and validation
+  messages on all pages use the new toast.
+
 ## [2.13.0] - 2026-12-27
 ### Added — Mega update (All Features hub in the side menu)
 1. Books — separate Personal / Home / Shop / Freelance ledgers
