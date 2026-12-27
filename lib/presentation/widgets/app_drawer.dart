@@ -194,7 +194,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
               Flexible(
-                child: Text('KharchaBook v2.15.0',
+                child: Text('KharchaBook v2.16.0',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),
