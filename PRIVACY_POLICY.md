@@ -1,8 +1,6 @@
 # Privacy Policy — KharchaBook
 
 **Effective date:** 27 December 2026
-**Developer:** Shivam Maurya, Surat, Gujarat, India
-**Contact:** Shivam Maurya — _[add your contact email here before publishing]_
 
 KharchaBook is an offline-first expense tracker. This policy explains, in
 plain language, what data the app handles, where it stays, and the few
@@ -186,15 +184,3 @@ app (in Settings → Privacy Policy and in the project repository) with a
 new effective date. Material changes will be noted in the app's
 changelog/release notes.
 
-## 16. Contact
-
-Questions about this policy or the app:
-
-**Shivam Maurya** (developer), Surat, Gujarat, India
-Email: _[add your contact email here before publishing]_
-GitHub: https://github.com/shivam-maurya-dev/kharchabook
-
----
-
-_KharchaBook is a personal expense-tracking tool. It does not provide
-banking, lending, payment, tax, or investment services or advice._

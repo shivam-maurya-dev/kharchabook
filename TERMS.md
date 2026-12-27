@@ -1,8 +1,6 @@
 # Terms and Conditions — KharchaBook
 
 **Effective date:** 27 December 2026
-**Developer:** Shivam Maurya, Surat, Gujarat, India
-**Contact:** Shivam Maurya — _[add your contact email here before publishing]_
 
 By installing or using KharchaBook ("the app"), you agree to these Terms
 and Conditions. If you do not agree, please do not use the app.
@@ -129,8 +127,3 @@ terms.
 These terms are governed by the laws of India. Any dispute shall be
 subject to the jurisdiction of the courts of Surat, Gujarat, India.
 
-## 13. Contact
-
-**Shivam Maurya** (developer), Surat, Gujarat, India
-Email: _[add your contact email here before publishing]_
-GitHub: https://github.com/shivam-maurya-dev/kharchabook

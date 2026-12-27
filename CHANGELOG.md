@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.15.0] - 2026-12-27
+### Added
+- First-launch Terms and Conditions gate: scroll to the end to enable
+  the single "I have read and agree" checkbox; Agree starts the app,
+  Cancel exits. Acceptance is saved with a terms version.
+### Changed
+- All Hinglish UI text is now proper English across the app
+  (voice entry especially); Hindi/Gujarati language options and
+  Hinglish voice understanding are unchanged.
+- Removed the Contact section from the Privacy Policy and Terms,
+  and removed the developer name/email from the app UI.
+### Fixed
+- Draggable voice mic button can be dragged anywhere again
+  (raw pointer handling, edge snap, position saved).
+
 ## [2.14.0] - 2026-12-27
 ### Changed
 - Every bottom message in the app is now a proper animated toast:
