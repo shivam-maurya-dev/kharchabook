@@ -1,0 +1,24 @@
+name: Release v2.16.0
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-apk
+          run-id: 52151646993
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la
+          APK=$(find . -name '*.apk' | head -n 1)
+          echo "Found: $APK"
+          cp "$APK" kharchabook-v2.16.apk
+          ls -lh kharchabook-v2.16.apk
+          gh release create v2.16.0 kharchabook-v2.16.apk --repo shivam-maurya-dev/kharchabook --target main --title "KharchaBook v2.16.0" --notes "UI Style picker: 8 visual styles (Glass, Neubrutalism, Claymorphism, Gradient Mesh, Minimal Flat, Material You, Neumorphism, Retro) in Settings Appearance and drawer; style-aware cards, buttons and navigation; includes v2.15.0 legal/terms, fonts and draggable mic improvements."
