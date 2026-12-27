@@ -59,7 +59,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 await ExportService.sharePdf(
                     txns, _range.label(now), state.currency.symbol);
               } catch (e) {
-                if (context.mounted) showErrorSnackBar(context, e);
+                if (context.mounted) showErrorToast(context, e);
               }
             },
           ),
@@ -70,7 +70,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               try {
                 await ExportService.shareCsv(txns);
               } catch (e) {
-                if (context.mounted) showErrorSnackBar(context, e);
+                if (context.mounted) showErrorToast(context, e);
               }
             },
           ),

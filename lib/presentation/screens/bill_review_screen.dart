@@ -5,6 +5,7 @@ import '../../core/bill_parser.dart';
 import '../../domain/category.dart';
 import '../../domain/transaction.dart';
 import '../state/app_state.dart';
+import '../widgets/app_toast.dart';
 
 /// Review-before-save screen for a scanned bill / UPI screenshot.
 /// Industry pattern: pre-fill everything, colour-code confidence
@@ -141,8 +142,7 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
   Future<void> _save() async {
     final amount = double.tryParse(_amount.text.trim().replaceAll(',', ''));
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a valid amount first')));
+      AppToast.warning(context, 'Enter a valid amount first');
       return;
     }
     final dup = widget.state.duplicateForBill(
@@ -151,6 +151,7 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
+          scrollable: true,
           title: Text(dup.hard ? 'Already logged?' : 'Possible duplicate'),
           content: Text('${dup.reason}\n\nSave this entry anyway?'),
           actions: [
@@ -204,11 +205,13 @@ class _BillReviewScreenState extends State<BillReviewScreen> {
       if (widget.scanDraftId != null) {
         await widget.state.deleteFeatureRow('scan_drafts', widget.scanDraftId!);
       }
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        AppToast.success(context, 'Entry added');
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+        AppToast.error(context, 'Could not save: $e');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

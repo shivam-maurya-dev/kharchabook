@@ -86,18 +86,29 @@ Map<String, dynamic> _jsonOf(Map<String, Object?> r) {
   }
 }
 
-void _snack(BuildContext context, String message) {
+void _toast(BuildContext context, String message) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    behavior: SnackBarBehavior.floating,
-    margin: EdgeInsets.fromLTRB(
-        16, 0, 16, MediaQuery.paddingOf(context).bottom + 24),
-    content: Text(message),
-  ));
+  final lower = message.toLowerCase();
+  final validation = lower.startsWith('use ') ||
+      lower.startsWith('paste ') ||
+      lower.startsWith('select ') ||
+      lower.startsWith('add ') ||
+      lower.startsWith('enter ') ||
+      lower.startsWith('pick ') ||
+      lower.startsWith('calculate ') ||
+      lower.contains('do not match') ||
+      lower.contains('at least');
+  if (lower.contains('something went wrong')) {
+    AppToast.error(context, message);
+  } else if (validation) {
+    AppToast.warning(context, message);
+  } else {
+    AppToast.success(context, message);
+  }
 }
 
 void _err(BuildContext context, Object e) =>
-    _snack(context, 'Something went wrong: $e');
+    _toast(context, 'Something went wrong: $e');
 
 /// Awaits [v] when a sibling API returns a Future, passes plain values
 /// through — keeps this file compiling whether the mega_logic helpers
@@ -243,6 +254,7 @@ Future<Map<String, String>?> _form(
   final result = await showDialog<Map<String, String>>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -285,7 +297,7 @@ Future<void> _deleteRow(BuildContext context, AppState state, String table,
   if (!ok || !context.mounted) return;
   await state.deleteFeatureRow(table, _int(r['id']));
   if (context.mounted) {
-    showUndoSnackBar(context, '$label deleted',
+    showUndoToast(context, '$label deleted',
         () async => state.addFeatureRow(table, {...r}..remove('id')));
   }
 }
@@ -933,11 +945,11 @@ class _BackupScreenState extends State<_BackupScreen> {
   Future<void> _export() async {
     final pw = _password.text;
     if (pw.length < 6) {
-      _snack(context, 'Use a password of at least 6 characters');
+      _toast(context, 'Use a password of at least 6 characters');
       return;
     }
     if (pw != _confirm.text) {
-      _snack(context, 'Passwords do not match');
+      _toast(context, 'Passwords do not match');
       return;
     }
     setState(() => _busy = true);
@@ -948,7 +960,7 @@ class _BackupScreenState extends State<_BackupScreen> {
       await _shareTextFile('kharchabook-backup.kbenc',
           encrypted.toString(), 'KharchaBook encrypted backup');
       await widget.state.markBackupDone();
-      if (mounted) _snack(context, 'Encrypted backup shared');
+      if (mounted) _toast(context, 'Encrypted backup shared');
     } catch (e) {
       if (mounted) _err(context, e);
     } finally {
@@ -984,7 +996,7 @@ class _BackupScreenState extends State<_BackupScreen> {
       await ExportService.restoreBackup(
           widget.state, content, _restorePassword.text);
       await widget.state.refresh();
-      if (mounted) _snack(context, 'Backup restored');
+      if (mounted) _toast(context, 'Backup restored');
     } catch (e) {
       if (mounted) _err(context, e);
     } finally {
@@ -1152,7 +1164,7 @@ class _StatementScreenState extends State<_StatementScreen> {
             if (!_isDuplicate(rows[i])) i,
         ]);
     });
-    _snack(context,
+    _toast(context,
         '${rows.length} rows found, ${_selected.length} selected (duplicates unselected)');
   }
 
@@ -1181,7 +1193,7 @@ class _StatementScreenState extends State<_StatementScreen> {
 
   Future<void> _parsePaste() async {
     if (_paste.text.trim().isEmpty) {
-      _snack(context, 'Paste statement lines or bank SMS text first');
+      _toast(context, 'Paste statement lines or bank SMS text first');
       return;
     }
     setState(() => _busy = true);
@@ -1203,7 +1215,7 @@ class _StatementScreenState extends State<_StatementScreen> {
         if (_selected.contains(i)) _preview[i],
     ];
     if (rows.isEmpty) {
-      _snack(context, 'Select at least one row to import');
+      _toast(context, 'Select at least one row to import');
       return;
     }
     setState(() => _busy = true);
@@ -1216,7 +1228,7 @@ class _StatementScreenState extends State<_StatementScreen> {
         _selected.clear();
       });
       if (mounted) {
-        _snack(context,
+        _toast(context,
             'Imported ${ids.length} entries (${rows.length - ids.length} duplicates skipped)');
       }
     } catch (e) {
@@ -1336,7 +1348,7 @@ class _StatementScreenState extends State<_StatementScreen> {
               onPressed: () async {
                 await s.undoImportBatch(_lastBatch);
                 setState(() => _lastBatch = []);
-                if (context.mounted) _snack(context, 'Import undone');
+                if (context.mounted) _toast(context, 'Import undone');
               },
             ),
           ),
@@ -1365,7 +1377,7 @@ class _StatementScreenState extends State<_StatementScreen> {
                       await s.deleteFeatureRow(
                           'import_batches', _int(b['id']));
                       if (context.mounted) {
-                        _snack(context, 'Import batch undone');
+                        _toast(context, 'Import batch undone');
                       }
                     },
                   ),
@@ -1833,7 +1845,7 @@ class _RecurringScreen extends StatelessWidget {
                           book: s.activeBook,
                         ));
                         if (context.mounted) {
-                          _snack(context, 'Recurring entry created for $name');
+                          _toast(context, 'Recurring entry created for $name');
                         }
                       },
                       child: const Text('Confirm'),
@@ -2021,7 +2033,7 @@ class _WidgetScreen extends StatelessWidget {
                           s.money(s.monthExpense),
                         );
                         if (context.mounted) {
-                          _snack(context, 'Widget updated');
+                          _toast(context, 'Widget updated');
                         }
                       } catch (e) {
                         if (context.mounted) _err(context, e);
@@ -2127,7 +2139,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
         'tags': f['tags'],
       }),
     });
-    if (mounted) _snack(context, 'Rule saved for ${f['payee']}');
+    if (mounted) _toast(context, 'Rule saved for ${f['payee']}');
   }
 
   Future<void> _applyRule(Map<String, dynamic> rule) async {
@@ -2146,7 +2158,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
       ));
       changed++;
     }
-    if (mounted) _snack(context, 'Rule applied to $changed entries');
+    if (mounted) _toast(context, 'Rule applied to $changed entries');
   }
 
   @override
@@ -2289,7 +2301,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
                           onPressed: () async {
                             await s.trashTxn(t);
                             if (context.mounted) {
-                              _snack(context, 'Moved to trash');
+                              _toast(context, 'Moved to trash');
                             }
                           },
                         )),
@@ -2333,7 +2345,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
                                 await s.saveTxn(refundTxn.copyWith(
                                     refundOf: originalTxn!.id));
                                 if (context.mounted) {
-                                  _snack(context, 'Refund linked');
+                                  _toast(context, 'Refund linked');
                                 }
                               },
                               child: const Text('Link'),
@@ -2363,7 +2375,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
                             .where((w) => w != t.wallet)
                             .toList();
                         if (others.isEmpty) {
-                          _snack(context, 'Add a second wallet first');
+                          _toast(context, 'Add a second wallet first');
                           return;
                         }
                         await s.saveTxn(t.copyWith(
@@ -2371,7 +2383,7 @@ class _MerchantScreenState extends State<_MerchantScreen> {
                           toWallet: others.first,
                         ));
                         if (context.mounted) {
-                          _snack(context,
+                          _toast(context,
                               'Converted to transfer → ${others.first}');
                         }
                       },
@@ -2438,7 +2450,7 @@ class _SearchScreenState extends State<_SearchScreen> {
       'tag': _tag,
       'category': _category,
     });
-    if (mounted) _snack(context, 'View saved');
+    if (mounted) _toast(context, 'View saved');
   }
 
   Future<void> _splitBill() async {
@@ -2456,7 +2468,7 @@ class _SearchScreenState extends State<_SearchScreen> {
       if (kv.length == 2) parts[kv[0].trim()] = _parseD(kv[1]);
     }
     if (total <= 0 || parts.isEmpty) {
-      if (mounted) _snack(context, 'Enter a total and at least one part');
+      if (mounted) _toast(context, 'Enter a total and at least one part');
       return;
     }
     final dynamic split = MegaLogic.splitBillCategories(total, parts);
@@ -2487,7 +2499,7 @@ class _SearchScreenState extends State<_SearchScreen> {
       ));
     }
     if (mounted) {
-      _snack(context, 'Created ${shares.length} entries from one bill');
+      _toast(context, 'Created ${shares.length} entries from one bill');
     }
   }
 
@@ -2765,7 +2777,7 @@ class _EnvelopeScreenState extends State<_EnvelopeScreen> {
         if (e['id'] != from['id']) _str(e['name']),
     ];
     if (others.isEmpty) {
-      _snack(context, 'Add another envelope first');
+      _toast(context, 'Add another envelope first');
       return;
     }
     final f = await _form(context, 'Move cover from ${_str(from['name'])}', [
@@ -2779,14 +2791,14 @@ class _EnvelopeScreenState extends State<_EnvelopeScreen> {
       orElse: () => const {},
     );
     if (amount <= 0 || to.isEmpty) {
-      if (mounted) _snack(context, 'Pick a valid envelope and amount');
+      if (mounted) _toast(context, 'Pick a valid envelope and amount');
       return;
     }
     await s.updateFeatureRow(
         'envelopes', {...from, 'assigned': _num(from['assigned']) - amount});
     await s.updateFeatureRow(
         'envelopes', {...to, 'assigned': _num(to['assigned']) + amount});
-    if (mounted) _snack(context, 'Cover moved');
+    if (mounted) _toast(context, 'Cover moved');
   }
 
   @override
@@ -3126,7 +3138,7 @@ class _ReconcileScreenState extends State<_ReconcileScreen> {
                         'date': DateTime.now().toIso8601String(),
                       });
                       if (context.mounted) {
-                        _snack(context, 'Reconciliation saved');
+                        _toast(context, 'Reconciliation saved');
                       }
                     },
                   ),
@@ -3204,7 +3216,7 @@ class _ReconcileScreenState extends State<_ReconcileScreen> {
                         tooltip: 'Restore',
                         onPressed: () async {
                           await s.restoreTxn(t);
-                          if (context.mounted) _snack(context, 'Restored');
+                          if (context.mounted) _toast(context, 'Restored');
                         },
                       ),
                       IconButton(
@@ -3296,7 +3308,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
     final total = _parseD(_total.text);
     final weights = _parsePairs(_weights.text);
     if (total <= 0 || weights.isEmpty) {
-      _snack(context, 'Enter a total and weights like Asha:2, Ravi:1');
+      _toast(context, 'Enter a total and weights like Asha:2, Ravi:1');
       return;
     }
     final dynamic result = MegaLogic.unequalSplit(total, weights);
@@ -3332,7 +3344,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
       }
     }
     if (shares.isEmpty) {
-      _snack(context, 'Add lines like: Pizza 600 Asha,Ravi');
+      _toast(context, 'Add lines like: Pizza 600 Asha,Ravi');
       return;
     }
     setState(() {
@@ -3344,7 +3356,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
   Future<void> _saveSplit() async {
     final s = widget.state;
     if (_shares.isEmpty) {
-      _snack(context, 'Calculate a split first');
+      _toast(context, 'Calculate a split first');
       return;
     }
     final total = _shares.values.fold(0.0, (a, b) => a + b);
@@ -3364,7 +3376,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
       'date': DateTime.now().toIso8601String(),
       'json': jsonEncode(_shares),
     });
-    if (mounted) _snack(context, 'Split saved');
+    if (mounted) _toast(context, 'Split saved');
   }
 
   /// Balances from the saved split expenses + manual multi-payer input.
@@ -3412,7 +3424,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
     final s = widget.state;
     final person = _person.text.trim();
     if (person.isEmpty) {
-      _snack(context, 'Enter a person name');
+      _toast(context, 'Enter a person name');
       return;
     }
     final bal = _personBalance(person);
@@ -3441,7 +3453,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
     final s = widget.state;
     final person = _person.text.trim();
     if (person.isEmpty) {
-      _snack(context, 'Enter a person name');
+      _toast(context, 'Enter a person name');
       return;
     }
     final rows = [
@@ -3690,7 +3702,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
                       onPressed: () async {
                         await Clipboard.setData(
                             ClipboardData(text: _upiPayload));
-                        if (context.mounted) _snack(context, 'Copied');
+                        if (context.mounted) _toast(context, 'Copied');
                       },
                     ),
                   ),
@@ -3787,7 +3799,7 @@ class _BooksScreenState extends State<_BooksScreen> {
       'gstin': f['gstin'],
       'itc': _parseD(f['itc']!),
     });
-    if (mounted) _snack(context, 'Tax document saved');
+    if (mounted) _toast(context, 'Tax document saved');
   }
 
   @override
@@ -4703,7 +4715,7 @@ class _TravelScreenState extends State<_TravelScreen> {
       'endDate': now.add(Duration(days: days)).toIso8601String(),
     });
     await s.addFeatureRow('books', {'name': f['name'], 'kind': 'Travel'});
-    if (mounted) _snack(context, 'Travel book created');
+    if (mounted) _toast(context, 'Travel book created');
   }
 
   Future<void> _addForeignExpense(Map<String, Object?> trip) async {
@@ -4733,7 +4745,7 @@ class _TravelScreenState extends State<_TravelScreen> {
       tags: 'travel',
     ));
     if (mounted) {
-      _snack(context, 'Saved as ${s.money(inr)} in ${_str(trip['name'])}');
+      _toast(context, 'Saved as ${s.money(inr)} in ${_str(trip['name'])}');
     }
   }
 
@@ -4935,7 +4947,7 @@ class _HouseholdScreenState extends State<_HouseholdScreen> {
 
   Future<void> _exportHousehold() async {
     if (_password.text.length < 6) {
-      _snack(context, 'Use a household password of at least 6 characters');
+      _toast(context, 'Use a household password of at least 6 characters');
       return;
     }
     setState(() => _busy = true);
@@ -4944,7 +4956,7 @@ class _HouseholdScreenState extends State<_HouseholdScreen> {
           _buildBackupJson(widget.state), _password.text));
       await _shareTextFile('kharchabook-household.kbenc',
           encrypted.toString(), 'KharchaBook household file');
-      if (mounted) _snack(context, 'Household file shared');
+      if (mounted) _toast(context, 'Household file shared');
     } catch (e) {
       if (mounted) _err(context, e);
     } finally {
@@ -4985,7 +4997,7 @@ class _HouseholdScreenState extends State<_HouseholdScreen> {
               : const <Txn>[];
       if (added.isNotEmpty) await s.importTxns(added);
       if (mounted) {
-        _snack(context,
+        _toast(context,
             added.isEmpty
                 ? 'Nothing new — household is already in sync'
                 : 'Merged ${added.length} new entries from household');
@@ -5108,7 +5120,7 @@ class _HouseholdScreenState extends State<_HouseholdScreen> {
                 label: const Text('Save UPI ID'),
                 onPressed: () async {
                   await SettingsService.setUpiId(_upi.text.trim());
-                  if (context.mounted) _snack(context, 'UPI ID saved');
+                  if (context.mounted) _toast(context, 'UPI ID saved');
                 },
               ),
             ),

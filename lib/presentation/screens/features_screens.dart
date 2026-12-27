@@ -24,6 +24,7 @@ Future<Map<String, String>?> _form(
   final result = await showDialog<Map<String, String>>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -85,6 +86,7 @@ Future<void> _editRow(
   final f = await _form(context, title, fields, initial);
   if (f == null) return;
   await state.updateFeatureRow(table, {...r, ...convert(f)});
+  if (context.mounted) AppToast.success(context, '$title updated');
 }
 
 /// Confirm, delete a feature row, and offer Undo (re-adds it without id).
@@ -95,7 +97,7 @@ Future<void> _deleteRow(BuildContext context, AppState state, String table,
   if (!ok || !context.mounted) return;
   await state.deleteFeatureRow(table, r['id'] as int);
   if (context.mounted) {
-    showUndoSnackBar(context, '$label deleted',
+    showUndoToast(context, '$label deleted',
         () async => state.addFeatureRow(table, {...r}..remove('id')));
   }
 }
@@ -135,6 +137,9 @@ class UdhaarScreen extends StatelessWidget {
             'date': DateTime.now().toIso8601String(),
             'note': f['note'],
           });
+          if (context.mounted) {
+            AppToast.success(context, 'Udhaar entry added');
+          }
         },
       ),
       body: people.isEmpty
@@ -182,7 +187,7 @@ class UdhaarScreen extends StatelessWidget {
                           'udhaar', r['id'] as int);
                     }
                     if (context.mounted) {
-                      showUndoSnackBar(
+                      showUndoToast(
                           context, '${entry.key} deleted', () async {
                         for (final r in snapshot) {
                           await state.addFeatureRow(
@@ -261,7 +266,7 @@ class UdhaarScreen extends StatelessWidget {
                           final upi = await SettingsService.upiId();
                           if (upi.isEmpty) {
                             if (context.mounted) {
-                              showErrorSnackBar(context,
+                              showErrorToast(context,
                                   'Set your UPI ID in Settings first');
                             }
                             return;
@@ -393,6 +398,9 @@ class SplitScreen extends StatelessWidget {
             'settled': '',
             'date': DateTime.now().toIso8601String(),
           });
+          if (context.mounted) {
+            AppToast.success(context, 'Split expense added');
+          }
         },
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context) + 64), children: [
@@ -600,6 +608,7 @@ class CardsScreen extends StatelessWidget {
             'statementDay': int.tryParse(f['statementDay']!) ?? 1,
             'dueDay': int.tryParse(f['dueDay']!) ?? 1,
           });
+          if (context.mounted) AppToast.success(context, 'Card added');
         }, [
           for (final r in cards)
             Builder(builder: (context) {
@@ -679,6 +688,7 @@ class CardsScreen extends StatelessWidget {
             'paidMonths': int.tryParse(f['paidMonths']!) ?? 0,
             'dueDay': int.tryParse(f['dueDay']!) ?? 1,
           });
+          if (context.mounted) AppToast.success(context, 'EMI added');
         }, [
           for (final r in emis)
             Builder(builder: (context) {
@@ -749,6 +759,9 @@ class CardsScreen extends StatelessWidget {
             'cycle': f['cycle'],
             'nextDate': DateTime.now().toIso8601String(),
           });
+          if (context.mounted) {
+            AppToast.success(context, 'Subscription added');
+          }
         }, [
           for (final r in subs)
             Builder(builder: (context) {
@@ -898,7 +911,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               if (!ok || !context.mounted) return;
               await state.deleteTxn(t.id!);
               if (context.mounted) {
-                showUndoSnackBar(
+                showUndoToast(
                     context,
                     'Transaction deleted',
                     () => state.saveTxn(Txn(
@@ -991,6 +1004,9 @@ class TemplatesScreen extends StatelessWidget {
             'tags': f['tags'],
             'wallet': state.wallets.isEmpty ? 'Cash' : state.wallets.first.name,
           });
+          if (context.mounted) {
+            AppToast.success(context, 'Template added');
+          }
         },
       ),
       body: rows.isEmpty
@@ -1064,8 +1080,8 @@ class TemplatesScreen extends StatelessWidget {
                       wallet: _str(r['wallet']).isEmpty ? 'Cash' : _str(r['wallet']),
                     ));
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('${_str(r['name'])} added')));
+                      AppToast.success(
+                          context, '${_str(r['name'])} added');
                     }
                   },
                     ),

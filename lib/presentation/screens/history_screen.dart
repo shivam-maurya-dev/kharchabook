@@ -190,7 +190,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (!ok || !mounted) return;
     await widget.state.deleteTxn(t.id!);
     if (mounted) {
-      showUndoSnackBar(context, 'Transaction deleted',
+      showUndoToast(context, 'Transaction deleted',
           () => widget.state.saveTxn(Txn(
                 amount: t.amount, category: t.category, type: t.type,
                 date: t.date, note: t.note, paymentMode: t.paymentMode,
@@ -211,10 +211,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-              20, 4, 20, MediaQuery.paddingOf(c).bottom + 20),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(c).size.height * 0.9),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+                20, 4, 20, MediaQuery.paddingOf(c).bottom + 20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
             Appear(
               child: Container(
                 width: double.infinity,
@@ -302,7 +305,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             ]),
-          ]),
+            ]),
+          ),
         ),
       ),
     );

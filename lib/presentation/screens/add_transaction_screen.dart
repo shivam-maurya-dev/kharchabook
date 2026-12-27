@@ -11,6 +11,7 @@ import '../../domain/transaction.dart';
 import '../state/app_state.dart';
 import 'bill_review_screen.dart';
 import '../widgets/swipe_actions.dart';
+import '../widgets/app_toast.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final AppState state;
@@ -78,8 +79,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       await _runOcr(dest);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not attach photo: $e')));
+        AppToast.error(context, 'Could not attach photo: $e');
       }
     }
   }
@@ -91,9 +91,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final parsed = await OcrService.scanImage(path);
     if (!mounted) return;
     if (parsed == null || parsed.rawText.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Photo attached, but no text could be read. Fill amount manually.')));
+      AppToast.warning(context,
+          'Photo attached, but no text could be read. Fill amount manually.');
       return;
     }
     final learned = widget.state.learnedBill(parsed);
@@ -123,10 +122,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final modeWallet =
         widget.state.walletForPaymentMode(learned.paymentMode);
     if (modeWallet != null) setState(() => _wallet = modeWallet);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(learned.kind == BillKind.upi
+    AppToast.success(
+        context,
+        learned.kind == BillKind.upi
             ? '${learned.app} screenshot read: amount, payee and date filled'
-            : 'Bill read: amount, shop and date filled')));
+            : 'Bill read: amount, shop and date filled');
   }
 
   /// Scanner button (every tab): ML Kit document scanner straightens
@@ -152,16 +152,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       final parsed = await OcrService.scanImage(dest);
       if (!mounted) return;
       if (parsed == null || parsed.rawText.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Scan attached, but no text could be read. Fill the form manually.')));
+        AppToast.warning(context,
+            'Scan attached, but no text could be read. Fill the form manually.');
         return;
       }
       _applyScan(widget.state.learnedBill(parsed));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not scan: $e')));
+        AppToast.error(context, 'Could not scan: $e');
       }
     } finally {
       if (mounted) setState(() => _scanning = false);
@@ -198,10 +196,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _payee.text = fill.payee;
       setState(() => _payeeFieldVersion++);
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(fill.warning.isNotEmpty
-            ? 'Scan done — form filled. ${fill.warning}'
-            : 'Scan done — form filled. Check and edit anything.')));
+    if (fill.warning.isNotEmpty) {
+      AppToast.warning(context, 'Scan done — form filled. ${fill.warning}');
+    } else {
+      AppToast.success(
+          context, 'Scan done — form filled. Check and edit anything.');
+    }
   }
 
   void _calculator() {
@@ -209,8 +209,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (v != null) {
       setState(() => _amount.text = v.toStringAsFixed(2));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Type like 120+80 or 3*250, then tap =')));
+      AppToast.info(context, 'Type like 120+80 or 3*250, then tap =');
     }
   }
 
@@ -257,6 +256,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         title: const Text('New category'),
         content: TextField(
             controller: controller,
@@ -280,8 +280,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
     if (_type == TxnType.transfer && _wallet == _toWallet) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('From and To wallet must be different')));
+      AppToast.warning(context, 'From and To wallet must be different');
       return;
     }
     // A scan fills the form directly (no separate review screen), so
@@ -300,6 +299,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         final proceed = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
+            scrollable: true,
             title: Text(failed
                 ? 'Payment had failed'
                 : dup!.hard
@@ -370,11 +370,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               picked == null ? '' : BillParser.learnableAmountLabel(picked),
         );
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        AppToast.success(
+            context,
+            widget.existing == null
+                ? 'Entry added'
+                : 'Entry updated');
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not save: $e')));
+        AppToast.error(context, 'Could not save: $e');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

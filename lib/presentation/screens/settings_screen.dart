@@ -33,8 +33,18 @@ class SettingsScreen extends StatelessWidget {
     }
     void tell(String msg) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(msg)));
+        final lower = msg.toLowerCase();
+        if (lower.contains('wrong') ||
+            lower.contains('could not') ||
+            lower.contains('failed')) {
+          AppToast.error(context, msg);
+        } else if (lower.contains('first') ||
+            lower.contains('set a pin') ||
+            lower.contains('not ')) {
+          AppToast.warning(context, msg);
+        } else {
+          AppToast.success(context, msg);
+        }
       }
     }
 
@@ -187,7 +197,7 @@ class SettingsScreen extends StatelessWidget {
                 featureRows: state.features,
               );
             } catch (e) {
-              if (context.mounted) showErrorSnackBar(context, e);
+              if (context.mounted) showErrorToast(context, e);
             }
           },
         ),
@@ -204,7 +214,7 @@ class SettingsScreen extends StatelessWidget {
             try {
               await ExportService.shareCsv(state.txns);
             } catch (e) {
-              if (context.mounted) showErrorSnackBar(context, e);
+              if (context.mounted) showErrorToast(context, e);
             }
           },
         ),
@@ -217,7 +227,7 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.13.0'),
+          title: Text('KharchaBook v2.14.0'),
           subtitle: Text(
               'Offline-first expense tracker by Shivam Maurya, Surat.\n'
               'Your data never leaves this phone.'),
@@ -241,6 +251,7 @@ Future<void> _pinDialog(BuildContext context) async {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, setDialogState) => AlertDialog(
+          scrollable: true,
           title: const Text('PIN lock'),
           content: Form(
             key: form,
@@ -325,8 +336,7 @@ Future<void> _pinDialog(BuildContext context) async {
     try {
       if (hasPin && !await SettingsService.verifyPin(oldPin)) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Current PIN is wrong')));
+          AppToast.error(context, 'Current PIN is wrong');
         }
         return;
       }
@@ -337,12 +347,11 @@ Future<void> _pinDialog(BuildContext context) async {
         if (newPin.isNotEmpty) await SettingsService.setPin(newPin);
       }
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content:
-                Text(action.startsWith('remove') ? 'PIN removed' : 'PIN saved')));
+        AppToast.success(
+            context, action.startsWith('remove') ? 'PIN removed' : 'PIN saved');
       }
     } catch (e) {
-      if (context.mounted) showErrorSnackBar(context, e);
+      if (context.mounted) showErrorToast(context, e);
     }
   }
 
@@ -385,7 +394,7 @@ Future<void> _pinDialog(BuildContext context) async {
           await _restoreFromContent(context, content);
         }
       } catch (e) {
-        if (context.mounted) showErrorSnackBar(context, e);
+        if (context.mounted) showErrorToast(context, e);
       }
     } else {
       await _restoreDialog(context);
@@ -399,8 +408,7 @@ Future<void> _pinDialog(BuildContext context) async {
       data = ExportService.parseBackup(content.trim());
     } on FormatException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        AppToast.error(context, e.message);
       }
       return;
     }
@@ -438,11 +446,10 @@ Future<void> _pinDialog(BuildContext context) async {
       }
       await state.refresh();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Backup restored successfully')));
+        AppToast.success(context, 'Backup restored successfully');
       }
     } catch (e) {
-      if (context.mounted) showErrorSnackBar(context, e);
+      if (context.mounted) showErrorToast(context, e);
     }
   }
 
@@ -460,16 +467,15 @@ Future<void> _pinDialog(BuildContext context) async {
       }
       await state.importTxns(parsed.txns);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Imported ${parsed.txns.length} transactions')));
+        AppToast.success(
+            context, 'Imported ${parsed.txns.length} transactions');
       }
     } on FormatException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        AppToast.error(context, e.message);
       }
     } catch (e) {
-      if (context.mounted) showErrorSnackBar(context, e);
+      if (context.mounted) showErrorToast(context, e);
     }
   }
 
@@ -479,6 +485,7 @@ Future<void> _pinDialog(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         title: const Text('Restore backup'),
         content: TextField(
           controller: controller,

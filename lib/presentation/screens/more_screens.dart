@@ -19,6 +19,7 @@ Future<String?> _textDialog(BuildContext context, String title, String label,
   final result = await showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: Form(
         key: form,
@@ -63,6 +64,7 @@ Future<Wallet?> _walletDialog(BuildContext context, {Wallet? existing}) {
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, setLocal) => AlertDialog(
+        scrollable: true,
         title: Text(existing == null ? 'New wallet' : 'Edit wallet'),
         content: Form(
           key: form,
@@ -152,15 +154,18 @@ class WalletsScreen extends StatelessWidget {
           if (w == null) return;
           if (state.wallets.any((x) => x.name == w.name)) {
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('A wallet with this name already exists')));
+              AppToast.warning(
+                  context, 'A wallet with this name already exists');
             }
             return;
           }
           try {
             await state.addWallet(w);
+            if (context.mounted) {
+              AppToast.success(context, 'Wallet added');
+            }
           } catch (e) {
-            if (context.mounted) showErrorSnackBar(context, e);
+            if (context.mounted) showErrorToast(context, e);
           }
         },
         child: const Icon(Icons.add),
@@ -179,36 +184,37 @@ class WalletsScreen extends StatelessWidget {
                   if (edited.name != w.name &&
                       state.wallets.any((x) => x.name == edited.name)) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                          content:
-                              Text('A wallet with this name already exists')));
+                      AppToast.warning(
+                          context, 'A wallet with this name already exists');
                     }
                     return;
                   }
                   try {
                     await state.updateWallet(edited, w.name);
+                    if (context.mounted) {
+                      AppToast.success(context, 'Wallet updated');
+                    }
                   } catch (e) {
-                    if (context.mounted) showErrorSnackBar(context, e);
+                    if (context.mounted) showErrorToast(context, e);
                   }
                 }
 
                 Future<void> delete() async {
                   if (state.wallets.length <= 1) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('At least one wallet is required')));
+                    AppToast.warning(
+                        context, 'At least one wallet is required');
                     return;
                   }
                   if (state.walletInUse(w.name)) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content:
-                            Text('Wallet has transactions, cannot delete')));
+                    AppToast.warning(
+                        context, 'Wallet has transactions, cannot delete');
                     return;
                   }
                   if (await confirmDialog(context, 'Delete wallet?',
                       'Delete "${w.name}"? You can undo for a few seconds.')) {
                     await state.deleteWallet(w.id!);
                     if (context.mounted) {
-                      showUndoSnackBar(
+                      showUndoToast(
                           context, 'Wallet deleted', () => state.addWallet(w));
                     }
                   }
@@ -299,6 +305,9 @@ class BudgetsScreen extends StatelessWidget {
                       month: b.month,
                       year: b.year,
                     ));
+                    if (context.mounted) {
+                      AppToast.success(context, 'Budget updated');
+                    }
                   }
                 }
 
@@ -307,7 +316,7 @@ class BudgetsScreen extends StatelessWidget {
                       'Delete ${b.category} budget?')) {
                     await state.deleteBudget(b.id!);
                     if (context.mounted) {
-                      showUndoSnackBar(context, 'Budget deleted',
+                      showUndoToast(context, 'Budget deleted',
                           () => state.saveBudget(b));
                     }
                   }
@@ -414,6 +423,7 @@ class BudgetsScreen extends StatelessWidget {
         month: state.now.month,
         year: state.now.year,
       ));
+      if (context.mounted) AppToast.success(context, 'Budget added');
     }
   }
 }
@@ -434,7 +444,10 @@ class GoalsScreen extends StatelessWidget {
             context: context,
             builder: (_) => const GoalStepperDialog(),
           );
-          if (goal != null) await state.saveGoal(goal);
+          if (goal != null) {
+            await state.saveGoal(goal);
+            if (context.mounted) AppToast.success(context, 'Goal added');
+          }
         },
         child: const Icon(Icons.add),
       ),
@@ -462,6 +475,9 @@ class GoalsScreen extends StatelessWidget {
                     saved: g.saved,
                     deadline: g.deadline,
                   ));
+                  if (context.mounted) {
+                    AppToast.success(context, 'Goal updated');
+                  }
                 }
 
                 Future<void> delete() async {
@@ -469,7 +485,7 @@ class GoalsScreen extends StatelessWidget {
                       context, 'Delete goal?', 'Delete "${g.name}"?')) {
                     await state.deleteGoal(g.id!);
                     if (context.mounted) {
-                      showUndoSnackBar(
+                      showUndoToast(
                           context,
                           'Goal deleted',
                           () => state.saveGoal(SavingsGoal(
@@ -577,6 +593,9 @@ class RemindersScreen extends StatelessWidget {
               amount: double.parse(amount),
               dueDate: due,
             ));
+            if (context.mounted) {
+              AppToast.success(context, 'Reminder added');
+            }
           }
         },
         child: const Icon(Icons.add),
@@ -615,6 +634,9 @@ class RemindersScreen extends StatelessWidget {
                     isPaid: r.isPaid,
                     recurrence: r.recurrence,
                   ));
+                  if (context.mounted) {
+                    AppToast.success(context, 'Reminder updated');
+                  }
                 }
 
                 Future<void> delete() async {
@@ -622,7 +644,7 @@ class RemindersScreen extends StatelessWidget {
                       'Delete "${r.title}"?')) {
                     await state.deleteReminder(r);
                     if (context.mounted) {
-                      showUndoSnackBar(
+                      showUndoToast(
                           context,
                           'Reminder deleted',
                           () => state.saveReminder(BillReminder(
@@ -682,13 +704,14 @@ class RemindersScreen extends StatelessWidget {
                           try {
                             await state.setReminderPaid(r, v ?? false);
                             if ((v ?? false) && context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                  content: Text(r.recurrence == 'none'
+                              AppToast.success(
+                                  context,
+                                  r.recurrence == 'none'
                                       ? 'Bill paid, expense recorded'
-                                      : 'Bill paid, expense recorded, next bill scheduled')));
+                                      : 'Bill paid, expense recorded, next bill scheduled');
                             }
                           } catch (e) {
-                            if (context.mounted) showErrorSnackBar(context, e);
+                            if (context.mounted) showErrorToast(context, e);
                           }
                         },
                       ),
@@ -710,8 +733,7 @@ class CategoriesScreen extends StatelessWidget {
       listenable: state, builder: (context, _) => _build(context));
   Widget _build(BuildContext context) {
     void cannotChange() {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Built-in category cannot be changed')));
+      AppToast.warning(context, 'Built-in category cannot be changed');
     }
 
     Widget builtIn(CategoryInfo c, String kind) {
@@ -745,8 +767,11 @@ class CategoriesScreen extends StatelessWidget {
         if (name == null || name.isEmpty || name == c) return;
         try {
           await state.renameCustomCategory(c, name);
+          if (context.mounted) {
+            AppToast.success(context, 'Category updated');
+          }
         } catch (e) {
-          if (context.mounted) showErrorSnackBar(context, e);
+          if (context.mounted) showErrorToast(context, e);
         }
       }
 
@@ -755,7 +780,7 @@ class CategoriesScreen extends StatelessWidget {
             context, 'Delete category?', 'Delete "$c"?')) {
           await state.deleteCustomCategory(c);
           if (context.mounted) {
-            showUndoSnackBar(
+            showUndoToast(
                 context, 'Category deleted', () => state.addCustomCategory(c));
           }
         }
@@ -791,6 +816,9 @@ class CategoriesScreen extends StatelessWidget {
           final name = await _textDialog(context, 'New category', 'Name');
           if (name != null && name.isNotEmpty) {
             await state.addCustomCategory(name);
+            if (context.mounted) {
+              AppToast.success(context, 'Category added');
+            }
           }
         },
         child: const Icon(Icons.add),
@@ -857,6 +885,7 @@ class GoalStepperDialogState extends State<GoalStepperDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('New goal'),
       content: SizedBox(
         width: double.maxFinite,
