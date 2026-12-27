@@ -81,6 +81,7 @@ class AppFonts {
   /// Text theme in the chosen font, with Hindi/Gujarati fallback on
   /// every style so mixed-script text never breaks.
   static TextTheme textTheme(FontChoice font, TextTheme base) {
+    if (!GoogleFonts.config.allowRuntimeFetching) return base.apply(fontFamilyFallback: fallbackChain);
     final themed = GoogleFonts.getTextTheme(font.family, base);
     return themed.apply(fontFamilyFallback: fallbackChain);
   }
