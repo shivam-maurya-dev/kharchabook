@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'core/app_theme.dart';
 import 'core/bill_parser.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -13,6 +14,7 @@ import 'presentation/screens/features_screens.dart' show UdhaarScreen;
 import 'presentation/screens/history_screen.dart';
 import 'presentation/screens/mega_screens.dart';
 import 'presentation/screens/home_screen.dart';
+import 'presentation/screens/legal_screen.dart';
 import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/screens/pin_screen.dart';
 import 'presentation/screens/bill_review_screen.dart';
@@ -45,6 +47,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     with WidgetsBindingObserver {
   final _state = AppState();
   bool? _onboardingDone;
+  bool? _termsAccepted;
   bool _unlocked = false;
   bool _pinRequired = false;
   final _navigatorKey = GlobalKey<NavigatorState>();
@@ -91,6 +94,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   /// scan is held and offered for review after unlock. Nothing
   /// auto-saves, and a failure here must never affect startup.
   bool get _canShowReview =>
+      _termsAccepted == true &&
       _onboardingDone == true &&
       (!_pinRequired || _unlocked) &&
       !_state.loading;
@@ -262,10 +266,13 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     // Onboarding/PIN flags first (fast), so Home/History can show
     // skeleton placeholders while the database load runs.
     try {
+      _termsAccepted = await SettingsService.termsAcceptedVersion() >=
+          SettingsService.currentTermsVersion;
       _onboardingDone = await SettingsService.onboardingDone();
       _pinRequired = await SettingsService.hasPin();
     } catch (e) {
       debugPrint('settings read failed: $e');
+      _termsAccepted = true;
       _onboardingDone = true; _pinRequired = false;
     }
     if (mounted) setState(() {});
@@ -336,9 +343,19 @@ class _KharchaBookAppState extends State<KharchaBookApp>
         ),
           ));
     }
-    if (_onboardingDone == null) {
+    if (_termsAccepted == null || _onboardingDone == null) {
       return const Scaffold(
           appBar: _SkeletonAppBar(), body: HomeSkeleton());
+    }
+    if (!_termsAccepted!) {
+      return TermsGateScreen(
+        onAgree: () async {
+          await SettingsService.setTermsAcceptedVersion(
+              SettingsService.currentTermsVersion);
+          if (mounted) setState(() => _termsAccepted = true);
+        },
+        onCancel: () => SystemNavigator.pop(),
+      );
     }
     if (!_onboardingDone!) {
       return OnboardingScreen(onDone: () {
