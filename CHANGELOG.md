@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.16.0] - 2026-12-27
+- UI style picker in Settings: 14 styles (Flat, Material, Neumorphism,
+  Glass morphism, Clay morphism, Skeuomorphism, Brutalist, Bento grid,
+  Dark mode, Minimal mono, Retro OS, Neubrutalism, Aurora gradient,
+  Spatial UI) with mini previews. Combines with the 20 colour themes
+  and 20 fonts; picking a style shows a "Restart to apply this UI"
+  popup and restarts the app root with the new style.
+
 ## [2.15.0] - 2026-12-27
 ### Added
 - First-launch Terms and Conditions gate: scroll to the end to enable
