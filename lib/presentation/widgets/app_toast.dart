@@ -194,6 +194,7 @@ class _ToastCardState extends State<_ToastCard>
   Timer? _timer;
   double _dragX = 0;
   bool _leaving = false;
+  bool _gone = false;
 
   @override
   void initState() {
@@ -209,6 +210,12 @@ class _ToastCardState extends State<_ToastCard>
       duration: widget.data.duration,
       value: reduced ? 1 : 0,
     );
+    // Remove as soon as the exit animation reaches dismissed, during
+    // the same frame, instead of in a microtask after it (which left
+    // the toast in the tree for one extra frame).
+    _enter.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && _leaving) _finishGone();
+    });
     if (!reduced) {
       _enter.forward();
       _progress.forward();
@@ -224,16 +231,22 @@ class _ToastCardState extends State<_ToastCard>
     super.dispose();
   }
 
+  void _finishGone() {
+    if (_gone) return;
+    _gone = true;
+    widget.onGone();
+  }
+
   Future<void> _dismiss() async {
     if (_leaving || !mounted) return;
     _leaving = true;
     _timer?.cancel();
     if (widget.data.disableAnimations) {
-      widget.onGone();
+      _finishGone();
       return;
     }
     await _enter.reverse();
-    if (mounted) widget.onGone();
+    if (mounted) _finishGone();
   }
 
   void _runAction() {
@@ -283,6 +296,7 @@ class _ToastCardState extends State<_ToastCard>
         );
       },
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onHorizontalDragUpdate: (details) {
           if (_leaving) return;
           setState(() => _dragX = math.max(0, _dragX + details.delta.dx));
@@ -306,46 +320,47 @@ class _ToastCardState extends State<_ToastCard>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(width: 5, color: style.accent),
-                      const SizedBox(width: 12),
-                      Padding(
+                Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 52,
+                      color: style.accent,
+                    ),
+                    const SizedBox(width: 12),
+                    Icon(style.icon, color: style.accent, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Icon(style.icon, color: style.accent, size: 24),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: Text(
-                            widget.data.message,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurface,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        child: Text(
+                          widget.data.message,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      if (widget.data.actionLabel != null)
-                        TextButton(
-                          onPressed: _runAction,
-                          style: TextButton.styleFrom(
-                            foregroundColor: style.accent,
-                          ),
-                          child: Text(widget.data.actionLabel!),
+                    ),
+                    if (widget.data.actionLabel != null)
+                      TextButton(
+                        onPressed: _runAction,
+                        style: TextButton.styleFrom(
+                          foregroundColor: style.accent,
                         ),
-                      IconButton(
-                        tooltip: 'Dismiss',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.close_rounded,
-                            size: 18, color: scheme.onSurfaceVariant),
-                        onPressed: _dismiss,
+                        child: Text(widget.data.actionLabel!),
                       ),
-                    ],
-                  ),
+                    IconButton(
+                      tooltip: 'Dismiss',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                          minWidth: 36, minHeight: 36),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(Icons.close_rounded,
+                          size: 18, color: scheme.onSurfaceVariant),
+                      onPressed: _dismiss,
+                    ),
+                  ],
                 ),
                 AnimatedBuilder(
                   animation: _progress,
