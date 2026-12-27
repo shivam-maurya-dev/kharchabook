@@ -41,9 +41,9 @@ const _typeLabels = <VoiceEntryType, String>{
   VoiceEntryType.expense: 'Expense',
   VoiceEntryType.income: 'Income',
   VoiceEntryType.transfer: 'Transfer',
-  VoiceEntryType.udhaarDiya: 'Udhaar diya',
-  VoiceEntryType.udhaarLiya: 'Udhaar liya',
-  VoiceEntryType.udhaarWapas: 'Udhaar wapas',
+  VoiceEntryType.udhaarDiya: 'Lent out',
+  VoiceEntryType.udhaarLiya: 'Borrowed',
+  VoiceEntryType.udhaarWapas: 'Repayment received',
 };
 
 class VoiceEntrySheet extends StatefulWidget {
@@ -109,13 +109,13 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
         icon: const Icon(Icons.mic),
         title: const Text('Voice entry'),
         content: const Text(
-            'Bol ke entry karne ke liye mic use hoga. Awaaz phone ke '
-            'voice recognition service se text banti hai — internet '
-            'on ho to online recognition chalta hai. "Offline pehle '
-            'try karo" on karne par pehle phone ke andar try hoga, '
-            'offline pack na ho to online automatically try hoga. '
-            'Koi audio save nahi hota, entry hamesha preview ke baad '
-            'hi save hogi.'),
+            'The microphone is used to create entries by voice. Your '
+            'phone\'s speech recognition service converts speech to '
+            'text. With "Try offline first" on, recognition is '
+            'attempted on the device first and automatically falls '
+            'back to online recognition if no offline pack is '
+            'available. No audio is saved, and entries are saved '
+            'only after you review the preview.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -157,8 +157,8 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       if (!_ready) {
         if (mounted) {
           setState(() => _error =
-              'Mic permission ya voice recognition available nahi hai. '
-              'Neeche type karke bhi entry kar sakte hain.');
+              'Microphone permission or voice recognition is not '
+              'available. You can type your entry below instead.');
         }
         return;
       }
@@ -203,8 +203,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     _retriedOnline = true;
     if (!mounted) return;
     setState(() {
-      _notice = 'Offline voice pack nahi mila — online try kar raha '
-          'hoon, phir se bolo…';
+      _notice = 'Offline voice pack not found — trying online, please speak again…';
       _error = null;
       _listening = false;
       _level = 0;
@@ -253,27 +252,27 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     }
     final msg = switch (error.errorMsg) {
       'error_no_match' || 'error_speech_timeout' =>
-        'Sunai nahi diya, phir try karein ya type karein.',
+        'Nothing was heard. Please try again or type your entry.',
       'error_language_unavailable' || 'error_language_not_supported' =>
-        'Is language me voice recognition available nahi hai. '
-            'Dusri language chunein ya type karke entry karein.',
+        'Voice recognition is not available for this language. '
+            'Choose another language or type your entry.',
       // Only reached on the online attempt, so this really is a
       // network problem — never shown for a missing offline pack.
       'error_network' || 'error_network_timeout' =>
-        'Internet connection problem lag rahi hai. Internet check '
-            'karke phir try karein, ya type karke entry karein.',
+        'There seems to be an internet connection problem. Check '
+            'your connection and try again, or type your entry.',
       'error_server' ||
       'error_server_disconnected' ||
       'error_too_many_requests' =>
-        'Voice service abhi jawab nahi de rahi. Thodi der me phir '
-            'try karein ya type karke entry karein.',
+        'The voice service is not responding right now. Try again '
+            'in a moment, or type your entry.',
       'error_permission' || 'error_insufficient_permissions' =>
-        'Mic permission nahi mili. Settings me permission dekar ya '
-            'type karke entry karein.',
+        'Microphone permission was not granted. Allow it in '
+            'Settings, or type your entry.',
       'error_recognizer_busy' =>
-        'Voice recognition busy hai, ek pal ruk kar phir try karein.',
-      _ => 'Voice recognition me problem aayi (${error.errorMsg}). '
-          'Type karke entry kar sakte hain.',
+        'Voice recognition is busy. Wait a moment and try again.',
+      _ => 'Voice recognition failed (${error.errorMsg}). '
+          'You can type your entry instead.',
     };
     setState(() {
       _error = msg;
@@ -286,7 +285,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
   void _preview() {
     final text = _text.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = 'Pehle bolo ya type karo, jaise "chai 40".');
+      setState(() => _error = 'Please speak or type first, for example "tea 40".');
       return;
     }
     final drafts = VoiceParser.parse(
@@ -316,7 +315,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     }
     final invalid = drafts.where((d) => (d.amount ?? 0) <= 0).toList();
     if (drafts.isEmpty || invalid.isNotEmpty) {
-      setState(() => _error = 'Har entry ka amount sahi bharo.');
+      setState(() => _error = 'Please enter a valid amount for every entry.');
       return;
     }
     // Capture before any await: the sheet pops below, but the
@@ -411,11 +410,11 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Offline pehle try karo'),
+                title: const Text('Try offline first'),
                 subtitle: const Text(
-                    'Phone me offline pack ho to awaaz bahar nahi '
-                    'jayegi; pack na ho to online automatically '
-                    'try hoga'),
+                    'If an offline pack is available, your voice stays on '
+                    'the device; otherwise online recognition is '
+                    'tried automatically'),
                 value: _offlineOnly,
                 onChanged: _listening
                     ? null
@@ -436,7 +435,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
               FilledButton.icon(
                 onPressed: _toggleListen,
                 icon: Icon(_listening ? Icons.stop : Icons.mic),
-                label: Text(_listening ? 'Stop' : 'Bolo (Tap to speak)'),
+                label: Text(_listening ? 'Stop' : 'Tap to speak'),
               ),
               const SizedBox(height: 8),
               if (_transcript.isNotEmpty)
@@ -446,9 +445,9 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
               else
                 Text(
                   _listening
-                      ? 'Sun raha hoon… jaise "chai 40 aur auto 120"'
-                      : 'Example: "kal petrol 500 UPI se" • '
-                          '"salary mili 10000" • "Rahul ko 500 udhaar diye"',
+                      ? 'Listening… for example "tea 40 and auto 120"'
+                      : 'Examples: "petrol 500 by UPI yesterday" • '
+                          '"salary received 10000" • "lent 500 to Rahul"',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium,
                 ),
@@ -458,8 +457,8 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                 minLines: 1,
                 maxLines: 3,
                 decoration: const InputDecoration(
-                  labelText: 'Bolna / type karna (quick add)',
-                  hintText: 'chai 40 aur auto 120',
+                  labelText: 'Speak or type (quick add)',
+                  hintText: 'tea 40 and auto 120',
                   border: OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(() => _drafts = null),
@@ -476,7 +475,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
               ],
               if (drafts != null) ...[
                 const SizedBox(height: 16),
-                Text('Preview — check karke Save karo',
+                Text('Preview — review, then save',
                     style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 for (var i = 0; i < drafts.length; i++)
@@ -505,7 +504,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                         child: OutlinedButton.icon(
                           onPressed: _listening ? null : _preview,
                           icon: const Icon(Icons.preview),
-                          label: const Text('Preview dekho'),
+                          label: const Text('Preview'),
                         ),
                       )
                     : Row(children: [
@@ -612,8 +611,8 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                 labelText: 'Amount ₹',
                 border: const OutlineInputBorder(),
                 helperText: d.amount == null
-                    ? 'Amount samajh nahi aaya — yahan bharo'
-                    : (d.amountFromWords ? 'Shabdon se samjha' : null),
+                    ? 'Amount not recognised — enter it here'
+                    : (d.amountFromWords ? 'Understood from words' : null),
               ),
             ),
             if (!isUdhaar) ...[
@@ -623,7 +622,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                 decoration: InputDecoration(
                     labelText: 'Category',
                     helperText:
-                        d.categoryGuessed ? 'Category guess hai, check karo' : null),
+                        d.categoryGuessed ? 'Suggested category — please check' : null),
                 items: [
                   for (final c in categories)
                     DropdownMenuItem(value: c, child: Text(c)),

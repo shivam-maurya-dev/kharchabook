@@ -49,6 +49,10 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
   Offset? _offset; // null until first layout / saved position loads
   (double, double)? _savedFraction;
   bool _dragging = false;
+  int? _pointer;
+  Offset? _downAt;
+  Offset? _downOffset;
+  bool _moved = false;
   late final AnimationController _snap;
   Animation<Offset>? _snapAnim;
 
@@ -185,21 +189,41 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
         Positioned(
           left: offset.dx,
           top: offset.dy,
-          child: GestureDetector(
-            onTap: widget.onTap,
-            onPanStart: (_) {
+          // Raw pointer events (not GestureDetector): the Home list
+          // below wins the gesture arena for vertical drags, which
+          // made the button impossible to drag in v2.14. Listener
+          // receives every move, so dragging works in any direction;
+          // a press that barely moves counts as a tap.
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) {
               _snap.stop();
+              _pointer = e.pointer;
+              _downAt = e.position;
+              _downOffset = offset;
+              _moved = false;
+            },
+            onPointerMove: (e) {
+              if (e.pointer != _pointer || _downAt == null) return;
+              final delta = e.position - _downAt!;
+              if (!_moved && delta.distance < 8) return;
+              _moved = true;
               setState(() {
-                _offset = offset;
                 _dragging = true;
+                _offset = DraggableMicButton.clampOffset(
+                    (_downOffset ?? offset) + delta,
+                    area,
+                    widget.bottomReserve);
+                if (!disableAnimations) _spawnSparkle(_offset!);
               });
             },
-            onPanUpdate: (d) => setState(() {
-              _offset = DraggableMicButton.clampOffset(
-                  (_offset ?? offset) + d.delta, area, widget.bottomReserve);
-              if (!disableAnimations) _spawnSparkle(_offset!);
-            }),
-            onPanEnd: (_) {
+            onPointerUp: (e) {
+              if (e.pointer != _pointer) return;
+              _pointer = null;
+              if (!_moved) {
+                widget.onTap();
+                return;
+              }
               final target = DraggableMicButton.snapOffset(
                   _offset ?? offset, area, widget.bottomReserve);
               _save(target, area);
@@ -211,6 +235,12 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
                     .animate(CurvedAnimation(
                         parent: _snap, curve: Curves.easeOutCubic));
                 _snap.forward(from: 0);
+              }
+            },
+            onPointerCancel: (e) {
+              if (e.pointer == _pointer) {
+                _pointer = null;
+                setState(() => _dragging = false);
               }
             },
             child: Semantics(
