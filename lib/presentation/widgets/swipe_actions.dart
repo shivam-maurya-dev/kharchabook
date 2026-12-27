@@ -368,10 +368,13 @@ void showDetailSheet(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            20, 4, 20, MediaQuery.paddingOf(c).bottom + 20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.9),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+              20, 4, 20, MediaQuery.paddingOf(c).bottom + 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
           Appear(
             child: Container(
               width: double.infinity,
@@ -446,7 +449,8 @@ void showDetailSheet(
                 ),
             ]),
           ],
-        ]),
+          ]),
+        ),
       ),
     ),
   );

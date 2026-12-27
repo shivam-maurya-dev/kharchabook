@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../../core/voice_parser.dart';
 import '../../data/settings_service.dart';
 import '../../domain/category.dart';
 import '../state/app_state.dart';
+import 'app_toast.dart';
 
 /// Voice entry: mic -> listening sheet (live transcript, language chips)
 /// -> preview cards (Edit / Delete / type change) -> Save All. Nothing
@@ -89,7 +91,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
 
   @override
   void dispose() {
-    _speech.cancel();
+    unawaited(_speech.cancel().catchError((_) => false));
     _text.dispose();
     for (final c in _amountCtrls.values) {
       c.dispose();
@@ -103,6 +105,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         icon: const Icon(Icons.mic),
         title: const Text('Voice entry'),
         content: const Text(
@@ -319,7 +322,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
     // Capture before any await: the sheet pops below, but the
     // messenger/navigator live above it and stay valid.
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final toastContext = context;
     final animate = !MediaQuery.disableAnimationsOf(context);
     setState(() => _saving = true);
     final saved = await state.saveVoiceEntries(drafts);
@@ -332,13 +335,12 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       if (!mounted) return;
     }
     navigator.pop();
-    messenger.showSnackBar(SnackBar(
-      content: Text('$count ${count == 1 ? 'entry' : 'entries'} added'),
-      action: SnackBarAction(
-        label: 'Undo',
-        onPressed: () => state.undoVoiceEntries(saved),
-      ),
-    ));
+    AppToast.success(
+      toastContext,
+      '$count ${count == 1 ? 'entry' : 'entries'} added',
+      actionLabel: 'Undo',
+      onAction: () => state.undoVoiceEntries(saved),
+    );
   }
 
   List<String> get _walletNames => [
@@ -361,7 +363,8 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       return Padding(
         padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: VoiceSuccessView(count: _savedCount!),
+        child: SafeArea(
+            top: false, child: VoiceSuccessView(count: _savedCount!)),
       );
     }
     return Padding(
@@ -370,9 +373,13 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
       child: ConstrainedBox(
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.92),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -467,12 +474,6 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                 Text(_error!,
                     style: TextStyle(color: theme.colorScheme.error)),
               ],
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _listening ? null : _preview,
-                icon: const Icon(Icons.preview),
-                label: const Text('Preview dekho'),
-              ),
               if (drafts != null) ...[
                 const SizedBox(height: 16),
                 Text('Preview — check karke Save karo',
@@ -486,16 +487,46 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                     index: i,
                     child: _draftCard(context, drafts[i], i),
                   ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed:
-                      drafts.isEmpty || _saving ? null : _saveAll,
-                  icon: const Icon(Icons.save),
-                  label: Text('Save All (${drafts.length})'),
-                ),
               ],
-            ],
-          ),
+                ),
+              ),
+            ),
+            // Pinned action bar: Preview / Save All always fully
+            // visible above the phone navigation bar (SafeArea),
+            // never cut off at the bottom of the sheet.
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: drafts == null
+                    ? SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _listening ? null : _preview,
+                          icon: const Icon(Icons.preview),
+                          label: const Text('Preview dekho'),
+                        ),
+                      )
+                    : Row(children: [
+                        OutlinedButton.icon(
+                          onPressed: _listening ? null : _preview,
+                          icon: const Icon(Icons.preview),
+                          label: const Text('Preview'),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: drafts.isEmpty || _saving
+                                ? null
+                                : _saveAll,
+                            icon: const Icon(Icons.save),
+                            label: Text('Save All (${drafts.length})'),
+                          ),
+                        ),
+                      ]),
+              ),
+            ),
+          ],
         ),
       ),
     );

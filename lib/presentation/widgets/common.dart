@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../domain/category.dart';
 import '../../domain/transaction.dart';
+import 'app_toast.dart';
+
+export 'app_toast.dart';
 
 class EmptyState extends StatelessWidget {
   final IconData icon;
@@ -111,7 +114,8 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
           isDelete ? scheme.errorContainer : scheme.primaryContainer;
       return SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
+            child: Padding(
             padding: const EdgeInsets.all(24),
             child: Material(
               color: scheme.surface,
@@ -184,6 +188,7 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
                 ]),
               ),
             ),
+            ),
           ),
         ),
       );
@@ -192,26 +197,22 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
   return result ?? false;
 }
 
-/// Shows a SnackBar with an Undo action after a delete.
-void showUndoSnackBar(
+/// Shows a top-right toast with an Undo action after a delete.
+void showUndoToast(
     BuildContext context, String message, Future<void> Function() onUndo) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    behavior: SnackBarBehavior.floating,
-    margin: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.paddingOf(context).bottom + 104),
-    content: Text(message),
+  AppToast.success(
+    context,
+    message,
+    actionLabel: 'Undo',
     duration: const Duration(seconds: 5),
-    action: SnackBarAction(
-      label: 'Undo',
-      onPressed: () async {
-        try {
-          await onUndo();
-        } catch (_) {}
-      },
-    ),
-  ));
+    onAction: () async {
+      try {
+        await onUndo();
+      } catch (_) {}
+    },
+  );
 }
 
-void showErrorSnackBar(BuildContext context, Object error) {
-  ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Something went wrong: $error')));
+void showErrorToast(BuildContext context, Object error) {
+  AppToast.error(context, 'Something went wrong: $error');
 }
