@@ -57,6 +57,7 @@ void main() {
     // Auto-dismiss after a few seconds.
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
     expect(find.text('Entry added'), findsNothing);
   });
 
@@ -81,7 +82,9 @@ void main() {
           actionLabel: 'Undo', onAction: () => undone = true),
     );
     await tester.tap(find.text('Undo'));
+    await tester.pump(); // start exit ticker
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
     expect(undone, isTrue);
     expect(find.text('Wallet deleted'), findsNothing);
   });
@@ -100,7 +103,9 @@ void main() {
     expect(find.text('Toast 4'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pump(); // start exit ticker
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
     expect(find.text('Toast 4'), findsOneWidget);
     AppToast.dismissAll();
     await tester.pump();
@@ -111,7 +116,9 @@ void main() {
     await showToast(tester,
         (c) => AppToast.info(c, 'Swipe me', duration: const Duration(seconds: 30)));
     await tester.drag(find.text('Swipe me'), const Offset(300, 0));
+    await tester.pump(); // start exit ticker
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
     expect(find.text('Swipe me'), findsNothing);
   });
 
