@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_fonts.dart';
+import 'ui_style.dart';
 
 /// One real theme: a design family (shape, elevation, app bar, density,
 /// background character) in one of its two colour variants.
@@ -267,52 +268,89 @@ class AppTheme {
   static List<String> get families =>
       presets.map((p) => p.family).toSet().toList();
 
-  static ThemeData _theme(
-      ThemePreset preset, Brightness brightness, FontChoice font) {
+  static ThemeData _theme(ThemePreset preset, Brightness brightness,
+      FontChoice font, [UiStyle? style]) {
+    final st = style ?? UiStyle.byId(null);
     final effective =
-        preset.forceDark ? Brightness.dark : brightness;
-    var scheme =
-        ColorScheme.fromSeed(seedColor: preset.seed, brightness: effective);
-    final background = effective == Brightness.dark
-        ? preset.darkBackground
-        : preset.lightBackground;
-    final cardColor =
+        (preset.forceDark || st.forceDark) ? Brightness.dark : brightness;
+    var scheme = ColorScheme.fromSeed(
+        seedColor: st.mono ? const Color(0xFF616161) : preset.seed,
+        brightness: effective);
+    if (st.mono) {
+      // True black/white/grey: strip the seed tint from accents too.
+      final dark = effective == Brightness.dark;
+      scheme = scheme.copyWith(
+        primary: dark ? const Color(0xFFE0E0E0) : const Color(0xFF212121),
+        onPrimary: dark ? const Color(0xFF212121) : Colors.white,
+        secondary: dark ? const Color(0xFFBDBDBD) : const Color(0xFF424242),
+        tertiary: dark ? const Color(0xFF9E9E9E) : const Color(0xFF616161),
+        primaryContainer:
+            dark ? const Color(0xFF424242) : const Color(0xFFE0E0E0),
+        onPrimaryContainer:
+            dark ? Colors.white : const Color(0xFF212121),
+      );
+    }
+    var background = effective == Brightness.dark
+        ? (st.darkBackground ?? preset.darkBackground)
+        : (st.lightBackground ?? preset.lightBackground);
+    var cardColor =
         effective == Brightness.dark ? preset.darkCard : preset.lightCard;
+    // Style shape/surface overrides; null keeps the colour theme's.
+    final cardRadius = st.cardRadius ?? preset.cardRadius;
+    final cardElevation = st.cardElevation ?? preset.cardElevation;
+    final cardBorderWidth = st.cardBorderWidth ?? preset.cardBorderWidth;
+    final buttonRadius = st.buttonRadius ?? preset.buttonRadius;
+    final inputRadius = st.inputRadius ?? preset.inputRadius;
+    final coloredAppBar = st.coloredAppBar ?? preset.coloredAppBar;
+    final filledInputs = st.filledInputs ?? preset.filledInputs;
+    if (st.sameSurfaceCards) {
+      background ??= scheme.surface;
+      cardColor = background;
+    }
+    if (st.cardAlpha != null) {
+      cardColor = (cardColor ?? scheme.surfaceContainerLow)
+          .withValues(alpha: st.cardAlpha!);
+    }
     if (background != null) {
       scheme = scheme.copyWith(surface: background);
     }
     final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(preset.cardRadius),
-      side: preset.cardBorderWidth > 0
+      borderRadius: BorderRadius.circular(cardRadius),
+      side: cardBorderWidth > 0
           ? BorderSide(
-              color: preset.forceDark
-                  ? scheme.primary.withValues(alpha: 0.45)
-                  : scheme.outlineVariant,
-              width: preset.cardBorderWidth)
+              color: st.hardBorder
+                  ? (effective == Brightness.dark
+                      ? Colors.white
+                      : Colors.black)
+                  : (preset.forceDark
+                      ? scheme.primary.withValues(alpha: 0.45)
+                      : scheme.outlineVariant),
+              width: cardBorderWidth)
           : BorderSide.none,
     );
     final buttonShape = RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(preset.buttonRadius));
+        borderRadius: BorderRadius.circular(buttonRadius));
     final base = ThemeData(
       useMaterial3: true,
       brightness: effective,
       colorScheme: scheme,
-      visualDensity: preset.density,
+      visualDensity: st.density ?? preset.density,
     );
     return base.copyWith(
-      scaffoldBackgroundColor: background ?? scheme.surface,
+      scaffoldBackgroundColor:
+          st.gradientBackground ? Colors.transparent : (background ?? scheme.surface),
       cardTheme: CardThemeData(
-        elevation: preset.cardElevation,
+        elevation: cardElevation,
         color: cardColor,
         shape: cardShape,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       ),
       appBarTheme: AppBarTheme(
-        elevation: preset.coloredAppBar ? 0 : 0,
+        elevation: coloredAppBar ? 0 : 0,
         backgroundColor:
-            preset.coloredAppBar ? scheme.primary : (background ?? scheme.surface),
+            coloredAppBar ? scheme.primary : (background ?? scheme.surface),
         foregroundColor:
-            preset.coloredAppBar ? scheme.onPrimary : scheme.onSurface,
+            coloredAppBar ? scheme.onPrimary : scheme.onSurface,
         centerTitle: false,
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -324,7 +362,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           shape: buttonShape,
-          elevation: preset.cardElevation,
+          elevation: cardElevation,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
       ),
@@ -333,7 +371,7 @@ class AppTheme {
           shape: buttonShape,
           side: BorderSide(
               color: scheme.primary,
-              width: preset.cardBorderWidth > 0 ? 1.5 : 1),
+              width: cardBorderWidth > 0 ? 1.5 : 1),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
       ),
@@ -341,64 +379,98 @@ class AppTheme {
         style: TextButton.styleFrom(shape: buttonShape),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: preset.filledInputs,
-        fillColor: preset.filledInputs
+        filled: filledInputs,
+        fillColor: filledInputs
             ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
             : null,
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(preset.inputRadius)),
+            borderRadius: BorderRadius.circular(inputRadius)),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderRadius: BorderRadius.circular(inputRadius),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderRadius: BorderRadius.circular(inputRadius),
           borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
       ),
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(
             borderRadius:
-                BorderRadius.circular(preset.buttonRadius >= 999 ? 999 : preset.inputRadius)),
+                BorderRadius.circular(buttonRadius >= 999 ? 999 : inputRadius)),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
-                preset.buttonRadius >= 999 ? 999 : preset.cardRadius)),
+                buttonRadius >= 999 ? 999 : cardRadius)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: cardColor ?? scheme.surfaceContainer,
         indicatorColor: scheme.primaryContainer,
         indicatorShape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
-                preset.buttonRadius >= 999 ? 999 : preset.inputRadius)),
+                buttonRadius >= 999 ? 999 : inputRadius)),
       ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(preset.cardRadius)),
+            borderRadius: BorderRadius.circular(cardRadius)),
       ),
       dialogTheme: DialogThemeData(
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(preset.cardRadius + 4)),
+            borderRadius: BorderRadius.circular(cardRadius + 4)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-              top: Radius.circular(preset.cardRadius + 8)),
+              top: Radius.circular(cardRadius + 8)),
         ),
       ),
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant,
-        thickness: preset.cardBorderWidth > 0 ? 1 : 0.6,
+        thickness: cardBorderWidth > 0 ? 1 : 0.6,
       ),
       textTheme: AppFonts.textTheme(font, base.textTheme),
       primaryTextTheme: AppFonts.textTheme(font, base.primaryTextTheme),
     );
   }
 
-  static ThemeData light([ThemePreset? preset, FontChoice? font]) => _theme(
-      preset ?? presets.first, Brightness.light, font ?? AppFonts.choices.first);
-  static ThemeData dark([ThemePreset? preset, FontChoice? font]) => _theme(
-      preset ?? presets.first, Brightness.dark, font ?? AppFonts.choices.first);
+  static ThemeData light(
+          [ThemePreset? preset, FontChoice? font, UiStyle? style]) =>
+      _theme(preset ?? presets.first, Brightness.light,
+          font ?? AppFonts.choices.first, style);
+  static ThemeData dark(
+          [ThemePreset? preset, FontChoice? font, UiStyle? style]) =>
+      _theme(preset ?? presets.first, Brightness.dark,
+          font ?? AppFonts.choices.first, style);
+
+  /// Gradient painted behind the app for gradient UI styles
+  /// (Aurora / Glass / Spatial / Clay), derived from the colour theme.
+  static BoxDecoration? backgroundDecoration(
+      ThemePreset preset, Brightness brightness, UiStyle style) {
+    if (!style.gradientBackground) return null;
+    final dark = preset.forceDark || style.forceDark ||
+        brightness == Brightness.dark;
+    final scheme = ColorScheme.fromSeed(
+        seedColor: preset.seed,
+        brightness: dark ? Brightness.dark : Brightness.light);
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: dark
+            ? [
+                scheme.primary.withValues(alpha: 0.55),
+                scheme.surface,
+                scheme.tertiary.withValues(alpha: 0.45),
+              ]
+            : [
+                scheme.primaryContainer,
+                scheme.surface,
+                scheme.tertiaryContainer,
+              ],
+        stops: const [0, 0.55, 1],
+      ),
+    );
+  }
 }
