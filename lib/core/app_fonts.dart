@@ -40,39 +40,39 @@ class AppFonts {
   /// the 4 Latin display fonts rely on the fallback chain for
   /// Hindi/Gujarati words (they still render, in system font).
   static const choices = <FontChoice>[
-    FontChoice('poppins', 'Poppins', 'Saaf gol, sabse popular',
+    FontChoice('poppins', 'Poppins', 'Clean and rounded, most popular',
         devanagari: true),
-    FontChoice('hind', 'Hind', 'Hindi ke liye bana, saaf',
+    FontChoice('hind', 'Hind', 'Clean, made for Hindi',
         devanagari: true),
-    FontChoice('mukta', 'Mukta', 'Patla stylish', devanagari: true),
-    FontChoice('baloo2', 'Baloo 2', 'Gol-gol naram, bachcho jaisa pyaara',
+    FontChoice('mukta', 'Mukta', 'Slim and stylish', devanagari: true),
+    FontChoice('baloo2', 'Baloo 2', 'Soft and rounded',
         devanagari: true),
-    FontChoice('rajdhani', 'Rajdhani', 'Chaukor takneeki look',
+    FontChoice('rajdhani', 'Rajdhani', 'Squared, technical look',
         devanagari: true),
-    FontChoice('teko', 'Teko', 'Lamba patla, poster jaisa',
+    FontChoice('teko', 'Teko', 'Tall and slim, poster style',
         devanagari: true),
-    FontChoice('yantramanav', 'Yantramanav', 'Saada seedha, daftar jaisa',
+    FontChoice('yantramanav', 'Yantramanav', 'Simple and formal',
         devanagari: true),
-    FontChoice('martel', 'Martel', 'Kitab jaisa serif', devanagari: true),
+    FontChoice('martel', 'Martel', 'Book-style serif', devanagari: true),
     FontChoice('tiro_hindi', 'Tiro Devanagari Hindi',
-        'Purani kitab wala Hindi serif', devanagari: true),
-    FontChoice('yatra_one', 'Yatra One', 'Truck-art wala sajawati',
+        'Classic Hindi book serif', devanagari: true),
+    FontChoice('yatra_one', 'Yatra One', 'Decorative truck-art style',
         devanagari: true),
-    FontChoice('rozha_one', 'Rozha One', 'Mota shaahi serif',
+    FontChoice('rozha_one', 'Rozha One', 'Bold royal serif',
         devanagari: true),
-    FontChoice('kumar_one', 'Kumar One', 'Gujarati sajawati mota akshar',
+    FontChoice('kumar_one', 'Kumar One', 'Decorative bold Gujarati',
         gujarati: true),
-    FontChoice('rasa', 'Rasa', 'Gujarati kitab serif', gujarati: true),
-    FontChoice('hind_vadodara', 'Hind Vadodara', 'Gujarati ke liye saaf',
+    FontChoice('rasa', 'Rasa', 'Gujarati book serif', gujarati: true),
+    FontChoice('hind_vadodara', 'Hind Vadodara', 'Clean, made for Gujarati',
         gujarati: true),
-    FontChoice('mukta_vaani', 'Mukta Vaani', 'Gujarati patla stylish',
+    FontChoice('mukta_vaani', 'Mukta Vaani', 'Slim, stylish Gujarati',
         gujarati: true),
-    FontChoice('shrikhand', 'Shrikhand', 'Gujarati poster jaisa mota',
+    FontChoice('shrikhand', 'Shrikhand', 'Bold Gujarati poster style',
         gujarati: true),
-    FontChoice('nunito', 'Nunito', 'Naram gol English'),
-    FontChoice('inter', 'Inter', 'Modern app wala saaf'),
-    FontChoice('playfair', 'Playfair Display', 'Shaahi English serif'),
-    FontChoice('caveat', 'Caveat', 'Haath ki likhawat jaisa'),
+    FontChoice('nunito', 'Nunito', 'Soft, rounded English'),
+    FontChoice('inter', 'Inter', 'Clean, modern app style'),
+    FontChoice('playfair', 'Playfair Display', 'Elegant English serif'),
+    FontChoice('caveat', 'Caveat', 'Handwriting style'),
   ];
 
   static FontChoice byId(String? id) =>
@@ -81,9 +81,7 @@ class AppFonts {
   /// Text theme in the chosen font, with Hindi/Gujarati fallback on
   /// every style so mixed-script text never breaks.
   static TextTheme textTheme(FontChoice font, TextTheme base) {
-    if (!GoogleFonts.config.allowRuntimeFetching)
- return base.apply(fontFamily: font.family, fontFamilyFallback: fallbackChain);
-        final themed = GoogleFonts.getTextTheme(font.family, base);
+    final themed = GoogleFonts.getTextTheme(font.family, base);
     return themed.apply(fontFamilyFallback: fallbackChain);
   }
 

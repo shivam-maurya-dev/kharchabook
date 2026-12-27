@@ -8,7 +8,7 @@ class AppStrings {
   static const _maps = <String, Map<String, String>>{
     'en': {
       'allFeatures': 'All Features', 'books': 'Books', 'trash': 'Trash', 'forecast': 'Forecast', 'statementImport': 'Statement Import', 'encryptedBackup': 'Encrypted Backup', 'monthLock': 'Month Lock', 'envelopes': 'Envelopes', 'savedViews': 'Saved Views', 'subcategories': 'Subcategories', 'reconcile': 'Reconcile', 'travelBook': 'Travel Book', 'taxDocs': 'Tax Documents', 'debts': 'Debts', 'gst': 'GST', 'caExport': 'CA Export', 'lakhFormat': 'Lakh Format', 'largeText': 'Large Text', 'autoBackup': 'Auto Backup', 'historyLog': 'Edit History',
-      'moreFeatures': 'More Features', 'udhaar': 'Udhaar Ledger', 'split': 'Split with Friends', 'cardsEmi': 'Cards, EMI & Net Worth', 'calendar': 'Calendar', 'templates': 'Templates', 'safeToSpend': 'Safe to spend today',
+      'moreFeatures': 'More Features', 'udhaar': 'Lent & Borrowed', 'split': 'Split with Friends', 'cardsEmi': 'Cards, EMI & Net Worth', 'calendar': 'Calendar', 'templates': 'Templates', 'safeToSpend': 'Safe to spend today',
       'home': 'Home', 'history': 'History', 'reports': 'Reports',
       'settings': 'Settings', 'add': 'Add', 'income': 'Income',
       'expense': 'Expense', 'transfer': 'Transfer', 'saved': 'Saved',
