@@ -885,7 +885,6 @@ class GoalStepperDialogState extends State<GoalStepperDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      scrollable: true,
       title: const Text('New goal'),
       content: SizedBox(
         width: double.maxFinite,
