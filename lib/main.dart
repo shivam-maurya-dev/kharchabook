@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/app_theme.dart';
+import 'core/ui_style.dart';
 import 'core/bill_parser.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'data/ocr_service.dart';
@@ -51,6 +52,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
   bool _unlocked = false;
   bool _pinRequired = false;
   final _navigatorKey = GlobalKey<NavigatorState>();
+  int _restartCount = 0;
   StreamSubscription<List<SharedMediaFile>>? _shareSub;
   bool _handlingShare = false;
   // kharchabook://add|voice deep link (widget / QS tile) that arrived
@@ -288,24 +290,46 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     }
   }
 
+  /// Recreate the whole app root so a newly picked UI style applies
+  /// everywhere at once. Data/state object is kept; navigation and
+  /// screens rebuild from scratch, like a fresh launch.
+  void _restartApp() {
+    setState(() {
+      _restartCount++;
+      if (_pinRequired) _unlocked = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return AppRestart(
+      restart: _restartApp,
+      child: MaterialApp(
+      key: ValueKey(_restartCount),
       navigatorKey: _navigatorKey,
       title: 'KharchaBook',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(_state.themePreset, _state.font),
-      darkTheme: AppTheme.dark(_state.themePreset, _state.font),
+      theme: AppTheme.light(_state.themePreset, _state.font, _state.uiStyle),
+      darkTheme: AppTheme.dark(_state.themePreset, _state.font, _state.uiStyle),
       themeMode: _state.darkMode ? ThemeMode.dark : ThemeMode.light,
       // Large-text setting: scale text 1.25x on top of the system
       // text scaler; untouched when off.
       builder: (context, child) {
-        if (child == null || !_state.largeText) return child ?? const SizedBox();
+        Widget result = child ?? const SizedBox();
+        // Gradient UI styles paint behind the (transparent) scaffold.
+        final decoration = AppTheme.backgroundDecoration(
+            _state.themePreset,
+            _state.darkMode ? Brightness.dark : Brightness.light,
+            _state.uiStyle);
+        if (decoration != null) {
+          result = DecoratedBox(decoration: decoration, child: result);
+        }
+        if (!_state.largeText) return result;
         final mq = MediaQuery.of(context);
         final base = mq.textScaler.scale(10) / 10;
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(base * 1.25)),
-          child: child,
+          child: result,
         );
       },
       // kharchabook://add|voice deep links (widget / QS tile) arrive
@@ -320,6 +344,7 @@ class _KharchaBookAppState extends State<KharchaBookApp>
         return null;
       },
       home: _home(),
+      ),
     );
   }
 
