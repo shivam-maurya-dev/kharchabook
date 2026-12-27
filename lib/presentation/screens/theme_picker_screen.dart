@@ -21,8 +21,7 @@ class ThemePickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            '20 themes — 10 design, har design ke 2 rang. '
-            'Tap karte hi poori app badal jayegi.',
+            '20 themes — 10 designs, 2 colours each. Tap one to apply it across the whole app.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -195,8 +194,7 @@ class FontPickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            '20 text design — tap karte hi poori app ka text badal '
-            'jayega. Hindi aur Gujarati har font me sahi dikhega.',
+            '20 text designs — tap one to apply it across the whole app. Hindi and Gujarati render correctly in every font.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),

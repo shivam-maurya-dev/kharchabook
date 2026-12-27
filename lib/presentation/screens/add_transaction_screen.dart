@@ -442,7 +442,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Scan karke form khud bhar jayega — phir kuch bhi badal sakte ho.',
+              'Scanning fills this form automatically — you can edit anything afterwards.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

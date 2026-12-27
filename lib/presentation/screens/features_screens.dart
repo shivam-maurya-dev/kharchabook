@@ -121,7 +121,7 @@ class UdhaarScreen extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: const Text('Add'),
         onPressed: () async {
-          final f = await _form(context, 'Udhaar entry', [
+          final f = await _form(context, 'Entry', [
             ('person', 'Person name', false),
             ('amount', 'Amount', true),
             ('lent', 'Lent? (yes = I gave, no = I took)', false),
@@ -138,14 +138,14 @@ class UdhaarScreen extends StatelessWidget {
             'note': f['note'],
           });
           if (context.mounted) {
-            AppToast.success(context, 'Udhaar entry added');
+            AppToast.success(context, 'Entry added');
           }
         },
       ),
       body: people.isEmpty
           ? const EmptyState(
               icon: Icons.people_outline,
-              title: 'No udhaar yet',
+              title: 'No entries yet',
               subtitle: 'Add money you gave or took from someone.')
           : ListView(padding: EdgeInsets.only(bottom: bottomClearance(context) + 64), children: [
               for (final entry in people.entries) ...[
@@ -179,7 +179,7 @@ class UdhaarScreen extends StatelessWidget {
                     final ok = await confirmDialog(
                         context,
                         'Delete ${entry.key}?',
-                        'All ${entry.value.length} udhaar entries for ${entry.key} will be removed. You can undo for a few seconds.');
+                        'All ${entry.value.length} entries for ${entry.key} will be removed. You can undo for a few seconds.');
                     if (!ok || !context.mounted) return;
                     final snapshot = [for (final r in entry.value) {...r}];
                     for (final r in snapshot) {
@@ -261,7 +261,7 @@ class UdhaarScreen extends StatelessWidget {
                           }
                         } else if (v == 'whatsapp') {
                           await Share.share(
-                              'Hi ${entry.key}, udhaar hisab: ${bal >= 0 ? 'you will give me ${state.moneyRaw(bal)}' : 'I will give you ${state.moneyRaw(-bal)}'}. - via KharchaBook');
+                              'Hi ${entry.key}, balance summary: ${bal >= 0 ? 'you will give me ${state.moneyRaw(bal)}' : 'I will give you ${state.moneyRaw(-bal)}'}. - via KharchaBook');
                         } else if (v == 'upi') {
                           final upi = await SettingsService.upiId();
                           if (upi.isEmpty) {
@@ -273,7 +273,7 @@ class UdhaarScreen extends StatelessWidget {
                           }
                           final link = FeatureLogic.upiSettleLink(
                               upiId: upi, name: 'KharchaBook', amount: bal.abs());
-                          await Share.share('Pay udhaar: $link');
+                          await Share.share('Payment link: $link');
                           await launchUrl(Uri.parse(link),
                               mode: LaunchMode.externalApplication);
                         }
@@ -293,7 +293,7 @@ class UdhaarScreen extends StatelessWidget {
                         context,
                         state,
                         'udhaar',
-                        'Edit udhaar entry',
+                        'Edit entry',
                         [
                           ('person', 'Person name', false),
                           ('amount', 'Amount', true),
@@ -313,7 +313,7 @@ class UdhaarScreen extends StatelessWidget {
                             },
                         {'lent': r['lent'] == 1 ? 'yes' : 'no'});
                     void del() =>
-                        _deleteRow(context, state, 'udhaar', r, 'Udhaar entry');
+                        _deleteRow(context, state, 'udhaar', r, 'Entry');
                     void view() => showDetailSheet(context,
                         title:
                             '${r['lent'] == 1 ? 'Gave' : 'Took'} ${state.money(_num(r['amount']))}',

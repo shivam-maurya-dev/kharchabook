@@ -248,9 +248,9 @@ class SettingsScreen extends StatelessWidget {
         ),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.14.0'),
+          title: Text('KharchaBook v2.15.0'),
           subtitle: Text(
-              'Offline-first expense tracker by Shivam Maurya, Surat.\n'
+              'Offline-first expense tracker.\n'
               'Your data never leaves this phone.'),
         ),
       ]),

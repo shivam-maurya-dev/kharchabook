@@ -756,7 +756,7 @@ List<_Module> _modules() => [
       _Module('Reconciliation',
           'Match real balances, clear entries, lock months and trash',
           Icons.fact_check_outlined, (s) => _ReconcileScreen(state: s)),
-      _Module('Udhaar & Split Pro',
+      _Module('Lent, Borrowed & Split Pro',
           'Unequal and itemised splits, multi-payer settle, UPI requests',
           Icons.groups_outlined, (s) => _SplitProScreen(state: s)),
       _Module('Books & GST',
@@ -3500,7 +3500,7 @@ class _SplitProScreenState extends State<_SplitProScreen> {
     final s = widget.state;
     return _MegaScaffold(
       state: s,
-      title: 'Udhaar & Split Pro',
+      title: 'Lent, Borrowed & Split Pro',
       children: (context) {
         final balances = _balances;
         final transfers = FeatureLogic.simplifyDebts(balances);

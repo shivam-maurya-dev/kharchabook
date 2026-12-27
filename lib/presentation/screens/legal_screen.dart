@@ -27,17 +27,16 @@ class _LegalDoc {
 
 const _privacy = _LegalDoc(
   'Privacy Policy',
-  'Effective 27 December 2026 • Shivam Maurya, Surat, Gujarat, India\n'
-      'Contact: Shivam Maurya — [add your contact email here before publishing]',
+  'Effective 27 December 2026',
   Icons.privacy_tip_outlined,
   [
     _Section('1. The short version',
         '• No account. No server. No ads. No tracking.\n'
-        '• Your money data (transactions, wallets, budgets, goals, udhaar, splits, books, and everything else you enter) is stored only on your phone in a local SQLite database.\n'
+        '• Your money data (transactions, wallets, budgets, goals, lent/borrowed records, splits, books, and everything else you enter) is stored only on your phone in a local SQLite database.\n'
         '• We do not collect, sell, rent, or share your personal or financial data. We cannot see it — there is no KharchaBook server to send it to.\n'
         '• Data leaves your phone only when you choose: when you share/export a backup, report, or file; when you use online voice recognition (Section 4); or when a font or OCR model is downloaded once (Section 6).'),
     _Section('2. Data stored on your device',
-        'Everything you enter stays in the app\'s private storage on your phone: transactions, wallets and balances; budgets, goals, bill reminders, recurring entries and templates; udhaar records, split-expense groups and people names you type in; cards/EMI/subscription details you enter, books, travel books, debts, envelopes, saved views, merchant rules and learned categories; bill/receipt photos and attachments you add; app settings (theme, font, language, currency, salary day, etc.); and your PIN — stored only as a salted hash, never as plain text.\n\n'
+        'Everything you enter stays in the app\'s private storage on your phone: transactions, wallets and balances; budgets, goals, bill reminders, recurring entries and templates; lent/borrowed records, split-expense groups and people names you type in; cards/EMI/subscription details you enter, books, travel books, debts, envelopes, saved views, merchant rules and learned categories; bill/receipt photos and attachments you add; app settings (theme, font, language, currency, salary day, etc.); and your PIN — stored only as a salted hash, never as plain text.\n\n'
         'This data is not uploaded anywhere by the app. If you uninstall the app without making a backup, this data is deleted with the app.'),
     _Section('3. No account, no analytics, no advertising',
         'KharchaBook does not ask you to create an account or sign in. The app contains no advertising SDKs, no analytics SDKs, and no third-party trackers. We do not build a profile of you and we do not sell data to anyone.'),
@@ -45,7 +44,7 @@ const _privacy = _LegalDoc(
         'Voice entry is optional and starts only when you tap the mic button. The app asks for microphone permission only for voice entry. Audio is not recorded to a file and not saved by KharchaBook.\n\n'
         'Speech is converted to text by your phone\'s speech-recognition service (on Android, usually Google\'s recognizer):\n'
         '• Online recognition (default): your spoken audio may be sent to Google\'s speech service over the internet so it can be converted to text. That processing is governed by Google\'s own privacy policy, not by us. We never receive the audio or the transcript on any server.\n'
-        '• "Offline pehle try karo" (try offline first): if you turn this on and your phone has an offline language pack, recognition happens on the phone and audio does not leave the device. If no offline pack is available, the app tells you and automatically tries online recognition instead.\n\n'
+        '• "Try offline first": if you turn this on and your phone has an offline language pack, recognition happens on the phone and audio does not leave the device. If no offline pack is available, the app tells you and automatically tries online recognition instead.\n\n'
         'The recognised text is parsed on your phone to prepare entries, and nothing is saved until you review the preview and tap Save. You can deny the microphone permission and still use every other feature, including typing entries in the quick-add box.'),
     _Section('5. Bill scanning and photos (OCR)',
         'When you scan a bill or attach a UPI screenshot, the photo is read on your phone using Google ML Kit on-device text recognition. The image is not uploaded to us or to any KharchaBook server.\n\n'
@@ -82,12 +81,6 @@ const _privacy = _LegalDoc(
         'Data is kept in the app\'s private (sandboxed) storage on Android. PIN is stored as a salted hash, with attempt lockout. Optional fingerprint unlock and hide-balances are available. Encrypted backups use password-based encryption (PBKDF2 key derivation with authenticated encryption). No system is perfectly secure: keep your phone locked, keep backups in a safe place, and use a strong backup password.'),
     _Section('15. Changes to this policy',
         'If this policy changes, the updated version will be published with the app (in Settings → Privacy Policy and in the project repository) with a new effective date. Material changes will be noted in the app\'s changelog/release notes.'),
-    _Section('16. Contact',
-        'Questions about this policy or the app:\n\n'
-        'Shivam Maurya (developer), Surat, Gujarat, India\n'
-        'Email: [add your contact email here before publishing]\n'
-        'GitHub: https://github.com/shivam-maurya-dev/kharchabook\n\n'
-        'KharchaBook is a personal expense-tracking tool. It does not provide banking, lending, payment, tax, or investment services or advice.'),
   ],
   [
     Icons.lock_outline,
@@ -105,20 +98,18 @@ const _privacy = _LegalDoc(
     Icons.tune_outlined,
     Icons.shield_outlined,
     Icons.update_outlined,
-    Icons.mail_outline,
   ],
 );
 
 const _terms = _LegalDoc(
   'Terms and Conditions',
-  'Effective 27 December 2026 • Shivam Maurya, Surat, Gujarat, India\n'
-      'Contact: Shivam Maurya — [add your contact email here before publishing]',
+  'Effective 27 December 2026',
   Icons.description_outlined,
   [
     _Section('Agreement',
         'By installing or using KharchaBook ("the app"), you agree to these Terms and Conditions. If you do not agree, please do not use the app.'),
     _Section('1. What KharchaBook is',
-        'KharchaBook is an offline-first personal expense-tracking tool. It helps you record income, expenses, budgets, goals, udhaar, splits, and similar personal records on your own phone.\n\n'
+        'KharchaBook is an offline-first personal expense-tracking tool. It helps you record income, expenses, budgets, goals, lent/borrowed records, splits, and similar personal records on your own phone.\n\n'
         'KharchaBook is not a bank, wallet, payment service, lender, accounting firm, or tax/investment adviser. The app does not hold, move, lend, or invest your money, and it does not connect to your bank accounts.'),
     _Section('2. No financial, tax, or legal advice',
         'Reports, forecasts, safe-to-spend figures, insights, debt-planner calculations, GST summaries, and any other numbers shown by the app are estimates based only on the data you entered. They are for your personal information only.\n\n'
@@ -128,8 +119,8 @@ const _terms = _LegalDoc(
         'Backups are your responsibility. If your phone is lost, damaged, reset, or the app is uninstalled without a backup, your data cannot be recovered by us — we never had it. If you set a password on an encrypted backup, keep it safe. We cannot recover or reset it.\n\n'
         'You are responsible for the accuracy of the entries you make, including amounts read by bill scanning or voice entry. Always check the preview before saving; scanning and speech recognition can make mistakes. When you share/export a backup, report, or statement, you choose the destination and are responsible for who receives it.'),
     _Section('4. Licence to use the app',
-        'KharchaBook is proprietary software, Copyright (c) 2026 Shivam Maurya. All Rights Reserved — see the LICENSE file in the project repository.\n\n'
-        'You may install and use the official release of the app for your personal use. You may not: copy, modify, distribute, sell, or share the app or its source code; reverse engineer, decompile, or extract the code/design; use the code or design to train AI models, or give it to any AI tool to recreate/clone the app; or remove or alter the licence or copyright notices — except with the prior written permission of Shivam Maurya. Unauthorised use may result in legal action.'),
+        'KharchaBook is proprietary software, Copyright (c) 2026. All Rights Reserved — see the LICENSE file in the project repository.\n\n'
+        'You may install and use the official release of the app for your personal use. You may not: copy, modify, distribute, sell, or share the app or its source code; reverse engineer, decompile, or extract the code/design; use the code or design to train AI models, or give it to any AI tool to recreate/clone the app; or remove or alter the licence or copyright notices — except with the prior written permission of the developer. Unauthorised use may result in legal action.'),
     _Section('5. Acceptable use',
         'You agree to use the app only for lawful personal record-keeping. You must not use the app to store or share unlawful content, or to misrepresent records to any person or authority. Records you create are your own statements; the app does not verify them.'),
     _Section('6. Voice, scanning, and third-party services',
@@ -140,7 +131,7 @@ const _terms = _LegalDoc(
     _Section('8. Disclaimer of warranties',
         'To the maximum extent permitted by law, KharchaBook is provided "AS IS" and "AS WITH ALL FAULTS", without warranties of any kind, express or implied, including fitness for a particular purpose and accuracy of calculations, scanning, or speech recognition.'),
     _Section('9. Limitation of liability',
-        'To the maximum extent permitted by law, Shivam Maurya shall not be liable for any loss or damage arising from use of, or inability to use, the app — including lost data, missed reminders, wrong entries, calculation or recognition errors, or decisions taken based on figures shown by the app. Your sole remedy for dissatisfaction with the app is to stop using it and uninstall it.\n\n'
+        'To the maximum extent permitted by law, the developer shall not be liable for any loss or damage arising from use of, or inability to use, the app — including lost data, missed reminders, wrong entries, calculation or recognition errors, or decisions taken based on figures shown by the app. Your sole remedy for dissatisfaction with the app is to stop using it and uninstall it.\n\n'
         'Nothing in these terms limits liability that cannot be limited under applicable Indian law.'),
     _Section('10. Privacy',
         'Your use of the app is also governed by the Privacy Policy (Settings → Privacy Policy), which explains that your data stays on your phone and when anything can leave it.'),
@@ -148,10 +139,6 @@ const _terms = _LegalDoc(
         'These terms may be updated with a new effective date, published in the app (Settings → Terms and Conditions) and in the project repository. Continuing to use the app after an update means you accept the updated terms.'),
     _Section('12. Governing law',
         'These terms are governed by the laws of India. Any dispute shall be subject to the jurisdiction of the courts of Surat, Gujarat, India.'),
-    _Section('13. Contact',
-        'Shivam Maurya (developer), Surat, Gujarat, India\n'
-        'Email: [add your contact email here before publishing]\n'
-        'GitHub: https://github.com/shivam-maurya-dev/kharchabook'),
   ],
   [
     Icons.handshake_outlined,
@@ -167,7 +154,6 @@ const _terms = _LegalDoc(
     Icons.privacy_tip_outlined,
     Icons.update_outlined,
     Icons.balance_outlined,
-    Icons.mail_outline,
   ],
 );
 
@@ -191,11 +177,27 @@ class _LegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(doc.title)),
-      body: ListView(
+      body: _LegalDocView(doc: doc),
+    );
+  }
+}
+
+/// Scrollable legal document: animated gradient hero + staggered
+/// section cards. Shared by Settings screens and the first-launch
+/// Terms gate (which passes its own [controller] to detect the end).
+class _LegalDocView extends StatelessWidget {
+  final _LegalDoc doc;
+  final ScrollController? controller;
+  const _LegalDocView({required this.doc, this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListView(
+        controller: controller,
         physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics()),
         padding: EdgeInsets.fromLTRB(
@@ -277,7 +279,118 @@ class _LegalScreen extends StatelessWidget {
               ),
             ),
         ],
+      );
+  }
+}
+
+/// First-launch gate: Terms and Conditions only. The single checkbox
+/// stays disabled until the user has scrolled to the very end;
+/// Agree stays disabled until the box is ticked. Cancel exits.
+class TermsGateScreen extends StatefulWidget {
+  final VoidCallback onAgree;
+  final VoidCallback onCancel;
+  const TermsGateScreen(
+      {super.key, required this.onAgree, required this.onCancel});
+
+  @override
+  State<TermsGateScreen> createState() => _TermsGateScreenState();
+}
+
+class _TermsGateScreenState extends State<TermsGateScreen> {
+  final _scroll = ScrollController();
+  bool _reachedEnd = false;
+  bool _checked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_checkEnd);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkEnd());
+  }
+
+  void _checkEnd() {
+    if (!_scroll.hasClients || _reachedEnd) return;
+    final pos = _scroll.position;
+    // No scrolling needed (short screen content fits) also counts.
+    if (pos.maxScrollExtent <= 0 || pos.pixels >= pos.maxScrollExtent - 24) {
+      setState(() => _reachedEnd = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('Terms and Conditions'),
       ),
+      body: Column(children: [
+        Expanded(child: _LegalDocView(doc: _terms, controller: _scroll)),
+        SafeArea(
+          top: false,
+          child: Material(
+            color: scheme.surface,
+            elevation: 8,
+            child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                child: _reachedEnd
+                    ? const SizedBox.shrink(key: ValueKey('done'))
+                    : Padding(
+                        key: const ValueKey('hint'),
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.arrow_downward,
+                                  size: 16, color: scheme.primary),
+                              const SizedBox(width: 6),
+                              Text('Please scroll to the end to continue',
+                                  style: TextStyle(color: scheme.primary)),
+                            ]),
+                      ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _checked,
+                onChanged: _reachedEnd
+                    ? (v) => setState(() => _checked = v ?? false)
+                    : null,
+                title: const Text(
+                    'I have read and agree to the Terms and Conditions'),
+              ),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: widget.onCancel,
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _checked ? widget.onAgree : null,
+                    child: const Text('Agree'),
+                  ),
+                ),
+              ]),
+            ]),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
