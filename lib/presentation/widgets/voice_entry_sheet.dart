@@ -488,6 +488,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> {
                     child: _draftCard(context, drafts[i], i),
                   ),
               ],
+            ],
                 ),
               ),
             ),
