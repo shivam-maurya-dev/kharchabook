@@ -18,6 +18,7 @@ import '../widgets/swipe_actions.dart';
 import '../widgets/domino_pin.dart';
 import 'legal_screen.dart';
 import 'theme_picker_screen.dart';
+import 'ui_style_picker_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
@@ -99,6 +100,16 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => Navigator.push(context,
               MaterialPageRoute(
                   builder: (_) => ThemePickerScreen(state: state))),
+        ),
+        ListTile(
+          leading: Icon(Icons.style,
+              color: Theme.of(context).colorScheme.primary),
+          title: const Text('UI style'),
+          subtitle: Text('${state.uiStyle.name} • 14 styles'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(
+                  builder: (_) => UiStylePickerScreen(state: state))),
         ),
         ListTile(
           leading: Icon(Icons.text_fields,
@@ -194,6 +205,7 @@ class SettingsScreen extends StatelessWidget {
                   'language': state.language, 'hideBalances': state.hideBalances, 'salaryDay': state.salaryDay,
                   'themePreset': state.themePresetId,
                   'fontId': state.fontId,
+                  'uiStyle': state.uiStyleId,
                 },
                 featureRows: state.features,
               );
@@ -248,7 +260,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.15.0'),
+          title: Text('KharchaBook v2.16.0'),
           subtitle: Text(
               'Offline-first expense tracker.\n'
               'Your data never leaves this phone.'),
@@ -464,6 +476,9 @@ Future<void> _pinDialog(BuildContext context) async {
       }
       if (st['fontId'] is String) {
         await state.setFont(st['fontId'] as String);
+      }
+      if (st['uiStyle'] is String) {
+        await state.setUiStyle(st['uiStyle'] as String);
       }
       await state.refresh();
       if (context.mounted) {
