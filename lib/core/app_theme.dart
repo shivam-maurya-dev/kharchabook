@@ -345,7 +345,7 @@ class AppTheme {
       'skeuomorphism' => 6.0,
       'neumorphism' => 4.0,
       'retro_os' => 2.0,
-      _ => preset.cardElevation > 0 ? preset.cardElevation : 2.0,
+      'material' || 'dark_mode' => preset.cardElevation,        _ => preset.cardElevation > 0 ? preset.cardElevation : 2.0,
     };
     final blur = switch (id) {
       'glass' || 'spatial' => 18.0,
