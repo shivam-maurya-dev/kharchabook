@@ -13,8 +13,8 @@ import '../widgets/swipe_actions.dart';
 /// changes surfaces/shapes/shadows/borders/background through
 /// ThemeData, never logic or animations. Picking a style saves it
 /// and shows the animated "Restart to apply this UI" popup (only a
-/// Restart button, no Cancel); the app root is then recreated with
-/// the new style applied everywhere at once.
+/// Restart button, no Cancel); the app then actually closes and
+/// relaunches to Home with the new style applied everywhere.
 class UiStylePickerScreen extends StatelessWidget {
   final AppState state;
   const UiStylePickerScreen({super.key, required this.state});
@@ -29,9 +29,12 @@ class UiStylePickerScreen extends StatelessWidget {
       barrierDismissible: false,
       builder: (dialogContext) => _RestartPopup(
         style: style,
-        onRestart: () {
-          Navigator.of(dialogContext).pop();
-          restart?.call();
+        onRestart: () async {
+          // Native restart closes the process and reopens the app
+          // on Home, so this dialog simply goes away with it. The
+          // pop only matters for the in-process fallback path.
+          await restart?.call();
+          if (dialogContext.mounted) Navigator.of(dialogContext).pop();
         },
       ),
     );
