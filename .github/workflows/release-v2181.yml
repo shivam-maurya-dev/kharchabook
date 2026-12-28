@@ -1,0 +1,42 @@
+name: Release v2.18.1
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK from CI run
+        uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-apk
+          run-id: 52264557168
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Rename APK
+        run: |
+          ls -R
+          f=$(find . -name '*.apk' | head -1)
+          echo "Found: $f"
+          cp "$f" KharchaBook-v2.18.1.apk
+          ls -lh KharchaBook-v2.18.1.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.18.1
+          name: KharchaBook v2.18.1
+          files: KharchaBook-v2.18.1.apk
+          body: |
+            ## What's new in v2.18.1
+
+            - Default UI style now restores the exact original pre-UI-styles look (plain seed colour scheme, preset shape only, Material 3 component defaults, original liquid-glass tab bar, toast, drawer and round mic) instead of the refreshed style-engine look. The other 14 styles are unchanged and isolated.
+            - Font Default is the original Poppins font again; Theme Default remains the original Kharcha Teal preset.
+
+            ### Install
+            Download **KharchaBook-v2.18.1.apk** below and install it (allow "install from unknown sources" if Android asks). Your existing data is kept when updating.
