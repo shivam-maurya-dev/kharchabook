@@ -187,17 +187,45 @@ class _StyleCard extends StatelessWidget {
                               color: scheme.onSurface
                                   .withValues(alpha: 0.4)),
                           const Spacer(),
-                          Container(
-                            height: 18,
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(
-                                  style.buttonRadius ??
-                                      state.themePreset.buttonRadius),
-                              border: style.hardBorder
-                                  ? Border.all(
-                                      color: borderColor, width: 2)
-                                  : null,
+                          // Real components in this style's theme, so
+                          // the preview shows the actual button /
+                          // switch / chip the app will use.
+                          Theme(
+                            data: theme,
+                            child: IgnorePointer(
+                              child: Row(children: [
+                                SizedBox(
+                                  height: 26,
+                                  child: FilledButton(
+                                    onPressed: () {},
+                                    style: FilledButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap),
+                                    child: const Text('Add',
+                                        style: TextStyle(fontSize: 10)),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Transform.scale(
+                                  scale: .62,
+                                  child: Switch(
+                                      value: true, onChanged: (_) {}),
+                                ),
+                                const Spacer(),
+                                SizedBox(
+                                  height: 22,
+                                  child: Chip(
+                                    label: const Text('Food',
+                                        style: TextStyle(fontSize: 9)),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ]),
                             ),
                           ),
                         ],
