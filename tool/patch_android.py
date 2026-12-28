@@ -622,3 +622,99 @@ for _app_gradle in (root / "android/app/build.gradle.kts",
         _t = re.sub(r'(?<!\w)compileSdk\s*=?\s*\d+', 'compileSdk = 37', _t)
         _app_gradle.write_text(_t)
         print("app compileSdk = 37 confirmed in " + _app_gradle.name)
+
+# ---- v2.18.2 real app restart (UI style Restart button) ----
+# MainActivity registers the kharchabook/app_restart method channel.
+# restartApp queues a fresh launch intent (makeRestartActivityTask
+# clears the task, so the app reopens on Home / PIN gate), finishes
+# this activity and exits the process: the app actually closes and
+# auto-reopens. The generated MainActivity has no custom code beyond
+# the FlutterFragmentActivity base (local_auth), so it is rewritten
+# deterministically each run; idempotent.
+acts = glob.glob(str(root / "android/app/src/main/kotlin/**/MainActivity.kt"),
+                 recursive=True)
+if acts:
+    act = pathlib.Path(acts[0])
+    pkg = re.search(r"package\s+([\w.]+)", act.read_text()).group(1)
+    kotlin_main = '''package __PKG__
+
+import android.content.Intent
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlin.system.exitProcess
+
+class MainActivity : FlutterFragmentActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "kharchabook/app_restart").setMethodCallHandler { call, result ->
+            if (call.method == "restartApp") {
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                val component = launch?.component
+                if (component == null) {
+                    result.error("NO_LAUNCH_INTENT",
+                        "No launch intent for $packageName", null)
+                } else {
+                    // Queue the relaunch first (system holds it, so it
+                    // survives the process exit), then close for real.
+                    val restart = Intent.makeRestartActivityTask(component)
+                    startActivity(restart)
+                    finishAffinity()
+                    result.success(true)
+                    exitProcess(0)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+}
+'''
+    act.write_text(kotlin_main.replace("__PKG__", pkg))
+    print("MainActivity: FlutterFragmentActivity + app_restart channel OK")
+
+# Java MainActivity variant (flutter create --no-kotlin): same channel.
+for java_act in glob.glob(
+        str(root / "android/app/src/main/java/**/MainActivity.java"),
+        recursive=True):
+    jp = pathlib.Path(java_act)
+    pkg = re.search(r"package\s+([\w.]+);", jp.read_text()).group(1)
+    java_main = '''package __PKG__;
+
+import android.content.ComponentName;
+import android.content.Intent;
+import androidx.annotation.NonNull;
+import io.flutter.embedding.android.FlutterFragmentActivity;
+import io.flutter.embedding.engine.FlutterEngine;
+import io.flutter.plugin.common.MethodChannel;
+
+public class MainActivity extends FlutterFragmentActivity {
+    @Override
+    public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
+        super.configureFlutterEngine(flutterEngine);
+        new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(),
+                "kharchabook/app_restart").setMethodCallHandler((call, result) -> {
+            if (call.method.equals("restartApp")) {
+                Intent launch =
+                    getPackageManager().getLaunchIntentForPackage(getPackageName());
+                ComponentName component = launch == null ? null : launch.getComponent();
+                if (component == null) {
+                    result.error("NO_LAUNCH_INTENT",
+                        "No launch intent for " + getPackageName(), null);
+                } else {
+                    startActivity(Intent.makeRestartActivityTask(component));
+                    finishAffinity();
+                    result.success(true);
+                    System.exit(0);
+                }
+            } else {
+                result.notImplemented();
+            }
+        });
+    }
+}
+'''
+    jp.write_text(java_main.replace("__PKG__", pkg))
+    print("MainActivity.java: FlutterFragmentActivity + app_restart channel OK")
+print("v2.18.2 real-restart patch done")
