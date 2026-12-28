@@ -127,7 +127,7 @@ class _StyleCard extends StatelessWidget {
           children: [
             // Mini app mock in this style.
             Container(
-              height: 104,
+              height: 140,
               padding: const EdgeInsets.all(8),
               decoration: decoration ??
                   BoxDecoration(
