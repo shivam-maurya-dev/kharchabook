@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/app_restart_service.dart';
 import 'core/app_theme.dart';
 import 'core/ui_style.dart';
 import 'core/bill_parser.dart';
@@ -290,10 +291,14 @@ class _KharchaBookAppState extends State<KharchaBookApp>
     }
   }
 
-  /// Recreate the whole app root so a newly picked UI style applies
-  /// everywhere at once. Data/state object is kept; navigation and
-  /// screens rebuild from scratch, like a fresh launch.
-  void _restartApp() {
+  /// Actually restart the app so a newly picked UI style applies:
+  /// Android closes the process and relaunches to Home (PIN gate
+  /// first if a PIN is set), like a fresh launch. Only if the
+  /// native restart is unavailable (non-Android / old build) fall
+  /// back to recreating the app root in-process.
+  Future<void> _restartApp() async {
+    if (await AppRestartService.restartApp()) return;
+    if (!mounted) return;
     setState(() {
       _restartCount++;
       if (_pinRequired) _unlocked = false;
