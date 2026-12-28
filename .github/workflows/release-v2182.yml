@@ -16,10 +16,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: kharchabook-release-apk
+          name: kharchabook-apk
           run-id: 52271115367
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: mv app-release.apk KharchaBook-v2.18.2.apk
+      - run: mv "$(find . -name '*.apk' | head -1)" KharchaBook-v2.18.2.apk
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
