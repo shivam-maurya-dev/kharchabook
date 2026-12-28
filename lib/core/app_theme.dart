@@ -577,7 +577,7 @@ class AppTheme {
         backgroundColor: btnBg,
         foregroundColor: btnFg,
         shape: buttonRadius >= 999
-            ? const CircleBorder()
+            ? shape(buttonRadius)
             : shape(buttonRadius),
       ),
       chipTheme: ChipThemeData(
