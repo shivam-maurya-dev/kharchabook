@@ -28,8 +28,10 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run tests
         run: flutter test
-      - name: Build APK
-        run: flutter build apk --release
+      - name: Build APK (arm64 only, smaller upload)
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: kharchabook-apk
