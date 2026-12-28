@@ -1,0 +1,29 @@
+name: Release v2.18.0
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-release-apk
+          run-id: 52230385217
+          github-token: ${{ github.token }}
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la
+          cat > notes.md <<'EOF'
+          KharchaBook v2.18.0
+
+          - UI styles rebuilt isolated: each of the 14 styles has its own complete design-token file, only the chosen style applies, no conflict/override between styles.
+          - Invisible text fixed everywhere (incl. filter chips): every text/icon colour is contrast-checked (WCAG AA) against its surface for every style x theme x light/dark.
+          - Default option first in all three pickers: Theme Default (original), Font Default (system font), UI Style Default (original look). 15 UI style options total.
+
+          Install: download kharchabook-v2.18.0.apk below and allow installs from your browser/file manager. Your existing data is preserved on upgrade.
+          EOF
+          gh release create v2.18.0 --repo "$GITHUB_REPOSITORY" --title "KharchaBook v2.18.0" --notes-file notes.md kharchabook-v2.18.0.apk
