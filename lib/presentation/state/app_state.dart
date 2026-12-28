@@ -25,12 +25,12 @@ class AppState extends ChangeNotifier {
   bool loading = true;
   String? error;
   bool darkMode = false;
-  String themePresetId = AppTheme.presets.first.id;
+  String themePresetId = 'default';
   ThemePreset get themePreset => AppTheme.presetById(themePresetId);
-  String fontId = AppFonts.choices.first.id;
+  String fontId = AppFonts.defaultChoice.id;
   FontChoice get font => AppFonts.byId(fontId);
-  String uiStyleId = UiStyle.byId(null).id;
-  UiStyle get uiStyle => UiStyle.byId(uiStyleId);
+  String uiStyleId = UiStyles.byId(null).id;
+  UiStyle get uiStyle => UiStyles.byId(uiStyleId);
   AppCurrency currency = currencies.first;
   String language = 'en';
   /// Non-trashed transactions, all books. Every existing screen and
@@ -144,11 +144,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       darkMode = await SettingsService.darkMode();
-      themePresetId = AppTheme.presetById(
-              await SettingsService.themePresetId())
-          .id;
+      final savedTheme = await SettingsService.themePresetId();
+      themePresetId =
+          savedTheme == 'default' ? 'default' : AppTheme.presetById(savedTheme).id;
       fontId = AppFonts.byId(await SettingsService.fontId()).id;
-      uiStyleId = UiStyle.byId(await SettingsService.uiStyleId()).id;
+      uiStyleId = UiStyles.byId(await SettingsService.uiStyleId()).id;
       currency = currencyByCode(await SettingsService.currencyCode());
       language = await SettingsService.languageCode();
       hideBalances = await SettingsService.hideBalances();
@@ -269,7 +269,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setThemePreset(String id) async {
-    themePresetId = AppTheme.presetById(id).id;
+    themePresetId = id == 'default' ? 'default' : AppTheme.presetById(id).id;
     await SettingsService.setThemePresetId(themePresetId);
     notifyListeners();
   }
@@ -284,7 +284,7 @@ class AppState extends ChangeNotifier {
   /// only when the app restarts (picker shows the restart popup),
   /// so nothing changes under the user's finger mid-flow.
   Future<void> setUiStyle(String id) async {
-    uiStyleId = UiStyle.byId(id).id;
+    uiStyleId = UiStyles.byId(id).id;
     await SettingsService.setUiStyleId(uiStyleId);
   }
 
