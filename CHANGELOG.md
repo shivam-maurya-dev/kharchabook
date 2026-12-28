@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.18.0] - 2026-12-28
+
+- UI styles rebuilt isolated: each of the 14 styles has its own
+  complete design-token file (like separate CSS), only the chosen
+  style applies, no conflict/override between styles.
+- Invisible text fixed everywhere (incl. filter chips): every
+  text/icon colour is contrast-checked (WCAG AA) against its
+  surface for every style x theme x light/dark.
+- Default option first in all three pickers: Theme Default
+  (original), Font Default (system font), UI Style Default
+  (original look). 15 UI style options total.
+
 ## [2.17.0] - 2026-12-28
 ### Changed
 - The 14 UI styles now transform every component, not just colour:
