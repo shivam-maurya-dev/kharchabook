@@ -98,7 +98,7 @@ class _AppDrawerState extends State<AppDrawer> {
         boxShadow: ext.shadows(scheme, strong: true),
       ),
       clipBehavior: Clip.antiAlias,
-      child: SafeArea(
+      child: Material(type: MaterialType.transparency, child: SafeArea(
         child: Column(children: [
           Appear(
             child: Container(
@@ -215,6 +215,7 @@ class _AppDrawerState extends State<AppDrawer> {
         ]),
       ),
       ),
+        ),
     );
   }
 }
