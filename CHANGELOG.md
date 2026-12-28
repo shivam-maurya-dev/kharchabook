@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.17.0] - 2026-12-28
+### Changed
+- The 14 UI styles now transform every component, not just colour:
+  buttons, switches, checkboxes, radio, inputs, search, chips,
+  cards, list tiles, dialogs, bottom sheets, drawer, tab bar,
+  app bar, sliders, progress, toast, speed dial and mic all take
+  the style's shape, border, elevation and shadow character
+  (Flat no shadow, Neumorphism dual soft shadow, Glass translucent
+  blur, Clay puffy, Skeuomorphism bevel, Brutalist square thick
+  border, Bento boxed tiles, Retro OS grey bevel, Neubrutalism
+  hard offset shadow, Aurora gradient glass, Spatial floating
+  glass). Logic, flow and animations are unchanged; the 20 colour
+  themes and 20 fonts still combine with every style. The style
+  picker preview now shows real button/switch/chip components.
+
 ## [2.16.0] - 2026-12-27
 - UI style picker in Settings: 14 styles (Flat, Material, Neumorphism,
   Glass morphism, Clay morphism, Skeuomorphism, Brutalist, Bento grid,
