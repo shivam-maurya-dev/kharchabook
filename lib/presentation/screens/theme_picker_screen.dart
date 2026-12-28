@@ -21,10 +21,22 @@ class ThemePickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            '20 themes — 10 designs, 2 colours each. Tap one to apply it across the whole app.',
+            'Default (original) + 20 themes — 10 designs, 2 colours each. Tap one to apply it across the whole app.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+                child: _ThemeCard(
+                    preset: AppTheme.presets.first,
+                    brightness: brightness,
+                    selected: state.themePresetId == 'default',
+                    label: 'Default',
+                    onTap: () => state.setThemePreset('default'))),
+            const SizedBox(width: 12),
+            const Expanded(child: SizedBox()),
+          ]),
+          const SizedBox(height: 20),
           for (final family in AppTheme.families) ...[
             Text(family,
                 style: Theme.of(context)
@@ -59,11 +71,13 @@ class _ThemeCard extends StatelessWidget {
   final Brightness brightness;
   final bool selected;
   final VoidCallback onTap;
+  final String? label;
   const _ThemeCard(
       {required this.preset,
       required this.brightness,
       required this.selected,
-      required this.onTap});
+      required this.onTap,
+      this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +174,7 @@ class _ThemeCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(preset.variant,
+                  child: Text(label ?? preset.variant,
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight:
@@ -194,7 +208,7 @@ class FontPickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            '20 text designs — tap one to apply it across the whole app. Hindi and Gujarati render correctly in every font.',
+            'Default (system font) + 20 text designs — tap one to apply it across the whole app. Hindi and Gujarati render correctly in every font.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),

@@ -45,32 +45,32 @@ class UiStylePickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            '14 UI styles. Your colour theme and font stay as they are — '
+            'Default + 14 UI styles. Your colour theme and font stay as they are — '
             'the style changes the shape and surface of the whole app. '
             'The app restarts to apply it.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
-          for (var i = 0; i < UiStyle.styles.length; i += 2) ...[
+          for (var i = 0; i < UiStyles.all.length; i += 2) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                     child: _StyleCard(
                         state: state,
-                        style: UiStyle.styles[i],
-                        selected: state.uiStyleId == UiStyle.styles[i].id,
-                        onTap: () => _pick(context, UiStyle.styles[i]))),
+                        style: UiStyles.all[i],
+                        selected: state.uiStyleId == UiStyles.all[i].id,
+                        onTap: () => _pick(context, UiStyles.all[i]))),
                 const SizedBox(width: 12),
-                if (i + 1 < UiStyle.styles.length)
+                if (i + 1 < UiStyles.all.length)
                   Expanded(
                       child: _StyleCard(
                           state: state,
-                          style: UiStyle.styles[i + 1],
+                          style: UiStyles.all[i + 1],
                           selected:
-                              state.uiStyleId == UiStyle.styles[i + 1].id,
+                              state.uiStyleId == UiStyles.all[i + 1].id,
                           onTap: () =>
-                              _pick(context, UiStyle.styles[i + 1])))
+                              _pick(context, UiStyles.all[i + 1])))
                 else
                   const Expanded(child: SizedBox()),
               ],
@@ -105,9 +105,11 @@ class _StyleCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final decoration =
         AppTheme.backgroundDecoration(state.themePreset, brightness, style);
-    final radius = style.cardRadius ?? state.themePreset.cardRadius;
-    final borderWidth =
-        style.cardBorderWidth ?? state.themePreset.cardBorderWidth;
+    final radius =
+        style.usePreset ? state.themePreset.cardRadius : style.cardRadius;
+    final borderWidth = style.usePreset
+        ? state.themePreset.cardBorderWidth
+        : style.borderWidth;
     final borderColor = style.hardBorder
         ? (theme.brightness == Brightness.dark ? Colors.white : Colors.black)
         : scheme.outlineVariant;
@@ -139,12 +141,13 @@ class _StyleCard extends StatelessWidget {
                   Container(
                     height: 16,
                     decoration: BoxDecoration(
-                      color: (style.coloredAppBar ??
-                              state.themePreset.coloredAppBar)
+                      color: (style.usePreset
+                              ? state.themePreset.coloredAppBar
+                              : style.coloredAppBar)
                           ? scheme.primary
                           : scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(
-                          (style.buttonRadius ?? 12).clamp(0, 12)),
+                          ((style.usePreset ? state.themePreset.buttonRadius : style.buttonRadius).clamp(0, 12))),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -158,8 +161,9 @@ class _StyleCard extends StatelessWidget {
                             ? Border.all(
                                 color: borderColor, width: borderWidth)
                             : null,
-                        boxShadow: (style.cardElevation ??
-                                    state.themePreset.cardElevation) >
+                        boxShadow: (style.usePreset
+                                    ? state.themePreset.cardElevation
+                                    : style.elevation) >
                                 0
                             ? [
                                 BoxShadow(

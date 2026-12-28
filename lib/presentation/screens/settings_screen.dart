@@ -89,8 +89,9 @@ class SettingsScreen extends StatelessWidget {
           leading: Icon(Icons.palette,
               color: Theme.of(context).colorScheme.primary),
           title: const Text('App theme'),
-          subtitle: Text('${state.themePreset.name} • '
-              '${AppTheme.presets.length} themes, 10 design x 2 rang'),
+          subtitle: Text(
+              '${state.themePresetId == 'default' ? 'Default' : state.themePreset.name} • '
+              'Default + ${AppTheme.presets.length} themes'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             CircleAvatar(
                 radius: 12, backgroundColor: state.themePreset.seed),
@@ -105,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
           leading: Icon(Icons.style,
               color: Theme.of(context).colorScheme.primary),
           title: const Text('UI style'),
-          subtitle: Text('${state.uiStyle.name} • 14 styles'),
+          subtitle: Text('${state.uiStyle.name} • Default + 14 styles'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(
@@ -115,7 +116,7 @@ class SettingsScreen extends StatelessWidget {
           leading: Icon(Icons.text_fields,
               color: Theme.of(context).colorScheme.primary),
           title: const Text('Text design (font)'),
-          subtitle: Text('${state.font.family} • 20 text design'),
+          subtitle: Text('${state.font.family} • Default + 20 text designs'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(
@@ -260,7 +261,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.17.0'),
+          title: Text('KharchaBook v2.18.0'),
           subtitle: Text(
               'Offline-first expense tracker.\n'
               'Your data never leaves this phone.'),
