@@ -11,15 +11,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
-  test('14 styles, unique ids, material is the default', () {
-    expect(UiStyle.styles.length, 14);
-    expect(UiStyle.styles.map((s) => s.id).toSet().length, 14);
-    expect(UiStyle.byId(null).id, 'material');
-    expect(UiStyle.byId('bogus').id, 'material');
+  test('15 options: Default first + 14 styles, unique ids', () {
+    expect(UiStyles.all.length, 15);
+    expect(UiStyles.all.first.id, 'default');
+    expect(UiStyles.all.first.name, 'Default');
+    expect(UiStyles.all.map((s) => s.id).toSet().length, 15);
+    expect(UiStyles.byId(null).id, 'default');
+    expect(UiStyles.byId('bogus').id, 'default');
     expect(
-        UiStyle.styles.map((s) => s.name),
+        UiStyles.all.map((s) => s.name),
         containsAll([
-          'Flat', 'Material', 'Neumorphism', 'Glass morphism',
+          'Default', 'Flat', 'Material', 'Neumorphism', 'Glass morphism',
           'Clay morphism', 'Skeuomorphism', 'Brutalist UI', 'Bento grid',
           'Dark mode', 'Minimal mono', 'Retro OS', 'Neubrutalism',
           'Aurora gradient UI', 'Spatial UI',
@@ -27,11 +29,11 @@ void main() {
   });
 
   test('every style combines with every theme family and font', () {
-    for (final style in UiStyle.styles) {
+    for (final style in UiStyles.all) {
       for (final preset in AppTheme.presets) {
         final light =
             AppTheme.light(preset, AppFonts.choices.first, style);
-        final dark = AppTheme.dark(preset, AppFonts.choices.last, style);
+        final dark = AppTheme.dark(preset, AppFonts.defaultChoice, style);
         expect(light.colorScheme, isNotNull);
         expect(dark.colorScheme, isNotNull);
         if (style.forceDark) {
@@ -52,22 +54,23 @@ void main() {
   test('styles visibly differ: radius, border, mono, dark', () {
     final preset = AppTheme.presets.first;
     double radiusOf(String id) =>
-        ((AppTheme.light(preset, null, UiStyle.byId(id)).cardTheme.shape
+        ((AppTheme.light(preset, null, UiStyles.byId(id)).cardTheme.shape
                 as RoundedRectangleBorder)
             .borderRadius as BorderRadius)
             .topLeft
             .x;
     expect(radiusOf('brutalist'), 0);
     expect(radiusOf('clay'), 32);
-    expect(radiusOf('material'), preset.cardRadius);
-    final brutal = AppTheme.light(preset, null, UiStyle.byId('brutalist'));
+    expect(radiusOf('material'), 16);
+    expect(radiusOf('default'), preset.cardRadius);
+    final brutal = AppTheme.light(preset, null, UiStyles.byId('brutalist'));
     final shape = brutal.cardTheme.shape as RoundedRectangleBorder;
     expect(shape.side.width, 2);
     expect(shape.side.color, Colors.black);
-    final mono = AppTheme.light(preset, null, UiStyle.byId('minimal_mono'));
+    final mono = AppTheme.light(preset, null, UiStyles.byId('minimal_mono'));
     final p = mono.colorScheme.primary;
     expect((p.r - p.g).abs() < 0.05 && (p.g - p.b).abs() < 0.05, isTrue);
-    expect(AppTheme.light(preset, null, UiStyle.byId('dark_mode')).brightness,
+    expect(AppTheme.light(preset, null, UiStyles.byId('dark_mode')).brightness,
         Brightness.dark);
   });
 
@@ -99,10 +102,10 @@ void main() {
     expect(find.text('Restart to apply this UI'), findsNothing);
   });
 
-  test('v2.17 every component transforms per style, not just colour', () {
+  test('every component transforms per style, not just colour', () {
     final preset = AppTheme.presets.first;
     ThemeData t(String id) =>
-        AppTheme.light(preset, null, UiStyle.byId(id));
+        AppTheme.light(preset, null, UiStyles.byId(id));
     double btnRadius(ThemeData th) =>
         ((th.filledButtonTheme.style!.shape!.resolve({})!
                 as RoundedRectangleBorder)
@@ -144,7 +147,7 @@ void main() {
             .topLeft
             .x,
         4);
-    expect(t('glass').bottomSheetTheme.backgroundColor!.a, lessThan(1));
+    expect(t('glass').bottomSheetTheme.backgroundColor!.a, 1);
     expect(t('retro_os').drawerTheme.backgroundColor,
         const Color(0xFFD4D0C8));
     // Extension: shadow character per style for custom surfaces.
@@ -163,7 +166,7 @@ void main() {
     expect(ext('clay').surfaceGradient, isNotNull);
     expect(ext('spatial').shadowKind, UiShadowKind.floating);
     // All 14 styles give a distinct component signature.
-    final sigs = UiStyle.styles.map((s) {
+    final sigs = UiStyles.all.map((s) {
       final th = t(s.id);
       return '${btnRadius(th)}|${btnBorder(th)}|${btnElev(th)}|'
           '${th.cardTheme.elevation}|${ext(s.id).shadowKind}|'
@@ -172,5 +175,156 @@ void main() {
     }).toSet();
     expect(sigs.length, greaterThanOrEqualTo(12),
         reason: 'styles must not collapse to colour-only variants');
+  });
+
+  test('v2.18 contrast: every style x theme x brightness readable', () {
+    double ratio(Color a, Color b) => AppTheme.contrastRatio(a, b);
+    Color over(Color fg, Color bg) => Color.alphaBlend(fg, bg);
+    var checked = 0;
+    for (final style in UiStyles.all) {
+      for (final preset in AppTheme.presets) {
+        for (final dark in [false, true]) {
+          final th = dark
+              ? AppTheme.dark(preset, null, style)
+              : AppTheme.light(preset, null, style);
+          final sc = th.colorScheme;
+          final bg = th.colorScheme.surface;
+          final card = over(th.cardTheme.color ?? sc.surface, bg);
+          final surfaces = [bg, card, sc.surfaceContainerLow,
+            sc.surfaceContainerHighest, th.dialogTheme.backgroundColor!,
+            th.bottomSheetTheme.backgroundColor!, th.drawerTheme.backgroundColor!];
+          void check(Color fg, Color on, String what, [double min = 4.5]) {
+            checked++;
+            expect(ratio(over(fg, on), on), greaterThanOrEqualTo(min),
+                reason: '${style.id}/${preset.id}/dark=$dark $what '
+                    'fg=$fg on=$on ratio=${ratio(over(fg, on), on)}');
+          }
+          for (final on in surfaces) {
+            check(sc.onSurface, on, 'onSurface');
+            check(sc.onSurfaceVariant, on, 'onSurfaceVariant');
+            check(sc.primary, on, 'primary-as-text');
+            check(sc.error, on, 'error-as-text');
+            check(th.textTheme.bodyMedium!.color!, on, 'bodyText');
+            check(th.textTheme.titleMedium!.color!, on, 'titleText');
+          }
+          // Buttons / FAB / badge.
+          final btnBg = th.filledButtonTheme.style!.backgroundColor!.resolve({})!;
+          final btnFg = th.filledButtonTheme.style!.foregroundColor!.resolve({})!;
+          check(btnFg, over(btnBg, bg), 'filledButton');
+          check(th.floatingActionButtonTheme.foregroundColor!,
+              th.floatingActionButtonTheme.backgroundColor!, 'fab');
+          check(th.badgeTheme.textColor!, th.badgeTheme.backgroundColor!, 'badge');
+          // Filter chips: unselected + selected label (v2.17 bug).
+          check(th.chipTheme.labelStyle!.color!,
+              over(th.chipTheme.backgroundColor!, bg), 'chipLabel');
+          check(th.chipTheme.secondaryLabelStyle!.color!,
+              th.chipTheme.selectedColor!, 'chipSelectedLabel');
+          check(th.chipTheme.checkmarkColor!, th.chipTheme.selectedColor!,
+              'chipCheckmark');
+          // Inputs: text, hint, label on fill.
+          final fill = th.inputDecorationTheme.fillColor!;
+          check(sc.onSurface, fill, 'inputText');
+          check(th.inputDecorationTheme.hintStyle!.color!, fill, 'inputHint');
+          check(th.inputDecorationTheme.labelStyle!.color!, fill, 'inputLabel');
+          // App bar, tabs, nav, list tile, dialog text.
+          check(th.appBarTheme.foregroundColor!,
+              th.appBarTheme.backgroundColor!.a == 0
+                  ? bg : th.appBarTheme.backgroundColor!, 'appBar');
+          check(th.tabBarTheme.labelColor!, sc.primaryContainer, 'tabLabel');
+          check(th.tabBarTheme.unselectedLabelColor!, bg, 'tabUnselected');
+          check(th.listTileTheme.textColor!, card, 'listTile');
+          check(th.listTileTheme.subtitleTextStyle!.color!, card, 'listSubtitle');
+          check(th.dialogTheme.titleTextStyle!.color!,
+              th.dialogTheme.backgroundColor!, 'dialogTitle');
+          check(th.dialogTheme.contentTextStyle!.color!,
+              th.dialogTheme.backgroundColor!, 'dialogContent');
+          check(sc.onPrimary, sc.primary, 'onPrimary');
+          check(sc.onPrimaryContainer, sc.primaryContainer, 'onPrimaryContainer');
+          check(sc.onSecondaryContainer, sc.secondaryContainer, 'onSecondaryContainer');
+          check(sc.onTertiaryContainer, sc.tertiaryContainer, 'onTertiaryContainer');
+          // Gradient stops: body text over every stop + card over stop.
+          final deco = AppTheme.backgroundDecoration(
+              preset, dark ? Brightness.dark : Brightness.light, style);
+          if (deco?.gradient is LinearGradient) {
+            for (final stop in (deco!.gradient as LinearGradient).colors) {
+              check(sc.onSurface, stop, 'textOverGradient');
+              check(sc.onSurface, over(th.cardTheme.color ?? sc.surface, stop),
+                  'textOnCardOverGradient');
+            }
+          }
+        }
+      }
+    }
+    expect(checked, greaterThan(20000));
+  });
+
+  testWidgets('v2.18 every style renders visible text incl filter chips',
+      (tester) async {
+    for (final style in UiStyles.all) {
+      for (final dark in [false, true]) {
+        final th = dark
+            ? AppTheme.dark(null, null, style)
+            : AppTheme.light(null, null, style);
+        await tester.pumpWidget(MaterialApp(
+          theme: th,
+          home: Scaffold(
+            appBar: AppBar(title: const Text('KharchaBook')),
+            body: ListView(children: [
+              const Card(child: ListTile(
+                  title: Text('Total balance'),
+                  subtitle: Text('Cash wallet'),
+                  trailing: Text('₹12,500'))),
+              Wrap(spacing: 8, children: [
+                ChoiceChip(label: const Text('All'), selected: true,
+                    onSelected: (_) {}),
+                ChoiceChip(label: const Text('Today'), selected: false,
+                    onSelected: (_) {}),
+                const Chip(label: Text('Food')),
+              ]),
+              FilledButton(onPressed: () {}, child: const Text('Save entry')),
+              OutlinedButton(onPressed: () {}, child: const Text('Cancel')),
+              const TextField(decoration: InputDecoration(
+                  labelText: 'Amount', hintText: 'Enter amount')),
+              SwitchListTile(title: const Text('Dark mode'), value: true,
+                  onChanged: (_) {}),
+              CheckboxListTile(title: const Text('Agree'), value: true,
+                  onChanged: (_) {}),
+            ]),
+            bottomNavigationBar: NavigationBar(destinations: const [
+              NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+              NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
+            ]),
+          ),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull,
+            reason: '${style.id} dark=$dark render');
+        for (final label in ['KharchaBook', 'Total balance', 'All', 'Today',
+            'Food', 'Save entry', 'Cancel', 'Amount', 'Dark mode', 'Agree',
+            'Home', 'Settings']) {
+          expect(find.text(label), findsWidgets,
+              reason: '${style.id} dark=$dark missing $label');
+        }
+        // Effective chip label colours must be readable (not transparent
+        // or same-as-background).
+        final chip = th.chipTheme;
+        expect(chip.labelStyle!.color!.a, 1);
+        expect(chip.secondaryLabelStyle!.color!.a, 1);
+        expect(
+            AppTheme.contrastRatio(chip.secondaryLabelStyle!.color!,
+                chip.selectedColor!),
+            greaterThanOrEqualTo(4.5),
+            reason: '${style.id} dark=$dark selected filter chip');
+      }
+    }
+  });
+
+  test('Default first in theme and font pickers data', () {
+    expect(AppTheme.presetById('default').id, AppTheme.presets.first.id);
+    expect(AppFonts.choices.first.id, 'default');
+    expect(AppFonts.byId(null).id, 'default');
+    expect(AppFonts.byId('bogus').id, 'default');
+    expect(AppFonts.choices.length, 21); // Default + 20
+    expect(AppFonts.defaultChoice.family, 'Default');
   });
 }

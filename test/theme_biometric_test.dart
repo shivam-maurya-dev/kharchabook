@@ -6,8 +6,8 @@ import 'package:kharchabook/core/app_theme.dart';
 import 'package:kharchabook/data/platform_services.dart';
 
 void main() {
-  // Fonts download at runtime on a real phone; tests must not fetch.
   TestWidgetsFlutterBinding.ensureInitialized();
+  // Fonts download at runtime on a real phone; tests must not fetch.
   GoogleFonts.config.allowRuntimeFetching = false;
   group('real themes (v2.2.0)', () {
     test('20 themes = 10 families x 2 variants, unique ids', () {
@@ -45,11 +45,8 @@ void main() {
       expect(paper.scaffoldBackgroundColor, const Color(0xFFFBF6EC));
       expect(colorful.cardTheme.elevation, 3);
       expect(paper.cardTheme.elevation, 0);
-      expect(
-          (colorful.floatingActionButtonTheme.shape
-                  as RoundedRectangleBorder)
-              .borderRadius,
-          BorderRadius.circular(999));
+      expect(colorful.floatingActionButtonTheme.shape,
+          isA<CircleBorder>()); // pill button family
     });
 
     test('Dark Premium and Neon stay dark in light mode too', () {
@@ -80,10 +77,11 @@ void main() {
   });
 
   group('text designs / fonts (v2.2.0)', () {
-    test('20 fonts, unique ids and families', () {
-      expect(AppFonts.choices.length, 20);
-      expect(AppFonts.choices.map((f) => f.id).toSet().length, 20);
-      expect(AppFonts.choices.map((f) => f.family).toSet().length, 20);
+    test('Default + 20 fonts, unique ids and families', () {
+      expect(AppFonts.choices.length, 21);
+      expect(AppFonts.choices.first.id, 'default');
+      expect(AppFonts.choices.map((f) => f.id).toSet().length, 21);
+      expect(AppFonts.choices.map((f) => f.family).toSet().length, 21);
     });
 
     test('most fonts carry Hindi or Gujarati glyphs', () {
