@@ -80,7 +80,7 @@ void main() {
     final state = AppState();
     var restarted = false;
     await tester.pumpWidget(AppRestart(
-      restart: () => restarted = true,
+      restart: () async => restarted = true,
       child: MaterialApp(home: UiStylePickerScreen(state: state)),
     ));
     await tester.pumpAndSettle();
