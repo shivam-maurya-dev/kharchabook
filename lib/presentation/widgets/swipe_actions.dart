@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui_style.dart';
+
 /// v2.8.0: partial-swipe actions + date-range filter + entrance helper.
 /// Theme-aware: every colour comes from the active ColorScheme.
 
@@ -161,13 +163,15 @@ class _SwipeActionRowState extends State<SwipeActionRow>
               ..scaleByDouble(0.6 + 0.4 * eased, 0.6 + 0.4 * eased, 1, 1),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              child: Material(
-                color: action.background,
-                borderRadius: BorderRadius.circular(16),
-                elevation: 6 * t,
-                shadowColor: action.background.withValues(alpha: .55),
+              child: Container(
+                decoration: UiStyleTheme.of(context).decoration(
+                    Theme.of(context).colorScheme,
+                    color: action.background,
+                    radius: UiStyleTheme.of(context).inputRadius),
+                clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(
+                      UiStyleTheme.of(context).inputRadius),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     _settle(false);
@@ -380,18 +384,19 @@ void showDetailSheet(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius:
+                    BorderRadius.circular(UiStyleTheme.of(c).cardRadius),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [scheme.primaryContainer, scheme.secondaryContainer],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                      color: scheme.primary.withValues(alpha: .35),
-                      blurRadius: 24,
-                      offset: const Offset(0, 12)),
-                ],
+                border: UiStyleTheme.of(c).borderWidth > 0
+                    ? Border.all(
+                        color: UiStyleTheme.of(c).borderColor,
+                        width: UiStyleTheme.of(c).borderWidth)
+                    : null,
+                boxShadow: UiStyleTheme.of(c).shadows(scheme, strong: true),
               ),
               child: Column(children: [
                 Text(title,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../domain/category.dart';
+import '../../core/ui_style.dart';
 import '../../domain/transaction.dart';
 import 'app_toast.dart';
 
@@ -117,11 +118,12 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
           child: SingleChildScrollView(
             child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Material(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(28),
-              elevation: 18,
-              shadowColor: accent.withValues(alpha: .45),
+            child: Container(
+              decoration: UiStyleTheme.of(c).decoration(scheme,
+                  color: scheme.surface,
+                  radius: UiStyleTheme.of(c).cardRadius + 4,
+                  strong: true),
+              clipBehavior: Clip.antiAlias,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [

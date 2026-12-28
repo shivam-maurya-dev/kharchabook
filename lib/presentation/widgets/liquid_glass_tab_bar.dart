@@ -4,6 +4,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/ui_style.dart';
+
 /// Liquid Glass bottom tab bar (v2.7.0, original implementation).
 ///
 /// A floating frosted-glass pill: the content scrolls underneath it and
@@ -120,7 +122,11 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(34);
+    final ext = UiStyleTheme.of(context);
+    // Bar shape follows the UI style: square for Brutalist/Retro,
+    // pill for Glass/Clay/Spatial, boxed for Bento, etc.
+    final radius = BorderRadius.circular(
+        ext.buttonRadius >= 999 ? 34 : ext.cardRadius.clamp(0.0, 34.0));
 
     // Frosted glass tint: mostly the theme surface, kept translucent so
     // the blurred content underneath reads through it.
@@ -140,34 +146,34 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-              BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.10),
-                blurRadius: 32,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: ext.shadows(scheme, strong: true),
           ),
           child: ClipRRect(
             borderRadius: radius,
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              filter: ImageFilter.blur(sigmaX: ext.blurSigma, sigmaY: ext.blurSigma),
               child: Container(
                 height: kLiquidGlassBarHeight,
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [glassTop, glassBottom],
-                  ),
-                  border: Border.all(color: edgeShade, width: 0.8),
-                ),
+                decoration: ext.isGlassLike || ext.surfaceGradient != null
+                    ? ext.decoration(scheme,
+                        radius: radius.topLeft.x)
+                    : BoxDecoration(
+                        borderRadius: radius,
+                        gradient: ext.id == 'material' || ext.id == 'dark_mode'
+                            ? LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [glassTop, glassBottom],
+                              )
+                            : null,
+                        color: ext.id == 'material' || ext.id == 'dark_mode'
+                            ? null
+                            : ext.raisedColor,
+                        border: ext.borderWidth > 0
+                            ? Border.all(
+                                color: ext.borderColor, width: ext.borderWidth)
+                            : Border.all(color: edgeShade, width: 0.8),
+                      ),
                 child: Stack(
                   children: [
                     // Specular highlight along the top edge of the glass.
@@ -206,7 +212,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
                                 top: (kLiquidGlassBarHeight - bubbleHeight) / 2,
                                 width: bubbleWidth,
                                 height: bubbleHeight,
-                                child: _GlassBubble(scheme: scheme, dark: dark),
+                                child: _GlassBubble(scheme: scheme, dark: dark, ext: ext),
                               ),
                               Row(
                                 children: [
@@ -293,11 +299,13 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
 class _GlassBubble extends StatelessWidget {
   final ColorScheme scheme;
   final bool dark;
-  const _GlassBubble({required this.scheme, required this.dark});
+  final UiStyleTheme ext;
+  const _GlassBubble(
+      {required this.scheme, required this.dark, required this.ext});
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(27);
+    final radius = BorderRadius.circular(ext.buttonRadius >= 999 ? 27 : ext.inputRadius.clamp(0.0, 27.0));
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -310,16 +318,12 @@ class _GlassBubble extends StatelessWidget {
           ],
         ),
         border: Border.all(
-          color: scheme.primary.withValues(alpha: dark ? 0.45 : 0.35),
-          width: 0.8,
+          color: ext.borderWidth > 0
+              ? ext.borderColor
+              : scheme.primary.withValues(alpha: dark ? 0.45 : 0.35),
+          width: ext.borderWidth > 0 ? ext.borderWidth : 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.22),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: ext.shadows(scheme),
       ),
       child: Stack(
         children: [

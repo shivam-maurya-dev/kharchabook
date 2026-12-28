@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/ui_style.dart';
+
 /// Kind of toast message. Each kind has its own icon and accent colour.
 enum ToastType { success, error, warning, info }
 
@@ -311,11 +313,14 @@ class _ToastCardState extends State<_ToastCard>
         child: Semantics(
           liveRegion: true,
           label: widget.data.message,
-          child: Material(
-            color: scheme.surfaceContainerHigh,
-            elevation: 10,
-            shadowColor: style.accent.withValues(alpha: .35),
-            borderRadius: BorderRadius.circular(16),
+          child: Container(
+            decoration: (theme.extension<UiStyleTheme>() ??
+                    UiStyleTheme.of(context))
+                .decoration(scheme,
+                    color: scheme.surfaceContainerHigh,
+                    radius: (theme.extension<UiStyleTheme>()?.cardRadius ?? 16)
+                        .clamp(0.0, 28.0),
+                    strong: true),
             clipBehavior: Clip.antiAlias,
             child: Column(
               mainAxisSize: MainAxisSize.min,

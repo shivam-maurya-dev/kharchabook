@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/ui_style.dart';
+
 /// Mobile UI patterns added in v2.6.0: skeleton loading placeholders
 /// and an expanding speed-dial FAB. All colours come from the active
 /// theme's ColorScheme, so every one of the 20 themes works unchanged.
@@ -217,10 +219,10 @@ class _SpeedDialFabState extends State<SpeedDialFab>
                 );
               },
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Material(
-                  color: scheme.surfaceContainerHigh,
-                  elevation: 2,
-                  borderRadius: BorderRadius.circular(8),
+                Container(
+                  decoration: UiStyleTheme.of(context).decoration(scheme,
+                      color: scheme.surfaceContainerHigh,
+                      radius: UiStyleTheme.of(context).inputRadius),
                   child: Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

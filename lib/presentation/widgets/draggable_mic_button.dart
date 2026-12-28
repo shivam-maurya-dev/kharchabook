@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../core/ui_style.dart';
 import '../../data/settings_service.dart';
 
 /// Mic button the user can drag smoothly anywhere on the Home screen.
@@ -252,11 +253,14 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
                 duration: disableAnimations
                     ? Duration.zero
                     : const Duration(milliseconds: 150),
-                child: Material(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  shape: const CircleBorder(),
-                  elevation: _dragging ? 10 : 6,
-                  shadowColor: Colors.black45,
+                child: Container(
+                  decoration: UiStyleTheme.of(context).decoration(
+                      Theme.of(context).colorScheme,
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      radius: UiStyleTheme.of(context).buttonRadius >= 999
+                          ? 999
+                          : UiStyleTheme.of(context).buttonRadius,
+                      strong: _dragging),
                   child: SizedBox(
                     width: DraggableMicButton.size,
                     height: DraggableMicButton.size,
