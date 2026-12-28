@@ -220,9 +220,20 @@ class _SpeedDialFabState extends State<SpeedDialFab>
               },
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  decoration: UiStyleTheme.of(context).decoration(scheme,
-                      color: scheme.surfaceContainerHigh,
-                      radius: UiStyleTheme.of(context).inputRadius),
+                  decoration: UiStyleTheme.of(context).isOriginal
+                      ? BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withValues(alpha: .15),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4))
+                          ],
+                        )
+                      : UiStyleTheme.of(context).decoration(scheme,
+                          color: scheme.surfaceContainerHigh,
+                          radius: UiStyleTheme.of(context).inputRadius),
                   child: Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

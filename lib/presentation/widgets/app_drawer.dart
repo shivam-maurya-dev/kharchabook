@@ -85,18 +85,24 @@ class _AppDrawerState extends State<AppDrawer> {
     return SizedBox(
       width: widget.width,
       child: Container(
-      decoration: BoxDecoration(
-        color: ext.surfaceGradient == null ? ext.surfaceColor : null,
-        gradient: ext.surfaceGradient,
-        borderRadius:
-            BorderRadius.horizontal(right: Radius.circular(ext.cardRadius)),
-        border: ext.borderWidth > 0
-            ? Border(
-                right: BorderSide(
-                    color: ext.borderColor, width: ext.borderWidth))
-            : null,
-        boxShadow: ext.shadows(scheme, strong: true),
-      ),
+      decoration: ext.isOriginal
+          ? BoxDecoration(
+              color: scheme.surface,
+              borderRadius:
+                  const BorderRadius.horizontal(right: Radius.circular(24)),
+            )
+          : BoxDecoration(
+              color: ext.surfaceGradient == null ? ext.surfaceColor : null,
+              gradient: ext.surfaceGradient,
+              borderRadius: BorderRadius.horizontal(
+                  right: Radius.circular(ext.cardRadius)),
+              border: ext.borderWidth > 0
+                  ? Border(
+                      right: BorderSide(
+                          color: ext.borderColor, width: ext.borderWidth))
+                  : null,
+              boxShadow: ext.shadows(scheme, strong: true),
+            ),
       clipBehavior: Clip.antiAlias,
       child: Material(
         type: MaterialType.transparency,
@@ -112,13 +118,13 @@ class _AppDrawerState extends State<AppDrawer> {
                   colors: [scheme.primaryContainer, scheme.secondaryContainer],
                 ),
                 borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(ext.cardRadius)),
-                border: ext.borderWidth > 0
+                    bottom: Radius.circular(ext.isOriginal ? 24 : ext.cardRadius)),
+                border: !ext.isOriginal && ext.borderWidth > 0
                     ? Border(
                         bottom: BorderSide(
                             color: ext.borderColor, width: ext.borderWidth))
                     : null,
-                boxShadow: ext.shadows(scheme),
+                boxShadow: ext.isOriginal ? null : ext.shadows(scheme),
               ),
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
               child: Column(
@@ -207,7 +213,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
               Flexible(
-                child: Text('KharchaBook v2.18.0',
+                child: Text('KharchaBook v2.18.1',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),

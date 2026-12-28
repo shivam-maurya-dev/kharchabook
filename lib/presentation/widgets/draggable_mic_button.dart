@@ -254,13 +254,30 @@ class _DraggableMicButtonState extends State<DraggableMicButton>
                     ? Duration.zero
                     : const Duration(milliseconds: 150),
                 child: Container(
-                  decoration: UiStyleTheme.of(context).decoration(
-                      Theme.of(context).colorScheme,
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      radius: UiStyleTheme.of(context).buttonRadius >= 999
-                          ? 999
-                          : UiStyleTheme.of(context).buttonRadius,
-                      strong: _dragging),
+                  decoration: UiStyleTheme.of(context).isOriginal
+                      ? BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primaryContainer,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: _dragging ? .5 : .35),
+                                blurRadius: _dragging ? 20 : 14,
+                                offset: const Offset(0, 6))
+                          ],
+                        )
+                      : UiStyleTheme.of(context).decoration(
+                          Theme.of(context).colorScheme,
+                          color:
+                              Theme.of(context).colorScheme.primaryContainer,
+                          radius: UiStyleTheme.of(context).buttonRadius >= 999
+                              ? 999
+                              : UiStyleTheme.of(context).buttonRadius,
+                          strong: _dragging),
                   child: SizedBox(
                     width: DraggableMicButton.size,
                     height: DraggableMicButton.size,

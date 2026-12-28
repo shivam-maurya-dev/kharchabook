@@ -119,10 +119,21 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
             child: Padding(
             padding: const EdgeInsets.all(24),
             child: Container(
-              decoration: UiStyleTheme.of(c).decoration(scheme,
-                  color: scheme.surface,
-                  radius: UiStyleTheme.of(c).cardRadius + 4,
-                  strong: true),
+              decoration: UiStyleTheme.of(c).isOriginal
+                  ? BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withValues(alpha: .25),
+                            blurRadius: 30,
+                            offset: const Offset(0, 12))
+                      ],
+                    )
+                  : UiStyleTheme.of(c).decoration(scheme,
+                      color: scheme.surface,
+                      radius: UiStyleTheme.of(c).cardRadius + 4,
+                      strong: true),
               clipBehavior: Clip.antiAlias,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),

@@ -164,14 +164,21 @@ class _SwipeActionRowState extends State<SwipeActionRow>
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               child: Container(
-                decoration: UiStyleTheme.of(context).decoration(
-                    Theme.of(context).colorScheme,
-                    color: action.background,
-                    radius: UiStyleTheme.of(context).inputRadius),
+                decoration: UiStyleTheme.of(context).isOriginal
+                    ? BoxDecoration(
+                        color: action.background,
+                        borderRadius: BorderRadius.circular(14),
+                      )
+                    : UiStyleTheme.of(context).decoration(
+                        Theme.of(context).colorScheme,
+                        color: action.background,
+                        radius: UiStyleTheme.of(context).inputRadius),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(
-                      UiStyleTheme.of(context).inputRadius),
+                      UiStyleTheme.of(context).isOriginal
+                          ? 14
+                          : UiStyleTheme.of(context).inputRadius),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     _settle(false);
@@ -384,19 +391,29 @@ void showDetailSheet(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                borderRadius:
-                    BorderRadius.circular(UiStyleTheme.of(c).cardRadius),
+                borderRadius: BorderRadius.circular(
+                    UiStyleTheme.of(c).isOriginal
+                        ? 20
+                        : UiStyleTheme.of(c).cardRadius),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [scheme.primaryContainer, scheme.secondaryContainer],
                 ),
-                border: UiStyleTheme.of(c).borderWidth > 0
+                border: !UiStyleTheme.of(c).isOriginal &&
+                        UiStyleTheme.of(c).borderWidth > 0
                     ? Border.all(
                         color: UiStyleTheme.of(c).borderColor,
                         width: UiStyleTheme.of(c).borderWidth)
                     : null,
-                boxShadow: UiStyleTheme.of(c).shadows(scheme, strong: true),
+                boxShadow: UiStyleTheme.of(c).isOriginal
+                    ? [
+                        BoxShadow(
+                            color: scheme.primary.withValues(alpha: .25),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8))
+                      ]
+                    : UiStyleTheme.of(c).shadows(scheme, strong: true),
               ),
               child: Column(children: [
                 Text(title,

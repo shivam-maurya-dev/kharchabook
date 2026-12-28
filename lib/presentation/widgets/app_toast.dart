@@ -314,13 +314,27 @@ class _ToastCardState extends State<_ToastCard>
           liveRegion: true,
           label: widget.data.message,
           child: Container(
-            decoration: (theme.extension<UiStyleTheme>() ??
-                    UiStyleTheme.of(context))
-                .decoration(scheme,
+            decoration: (theme.extension<UiStyleTheme>()?.isOriginal ?? true)
+                ? BoxDecoration(
                     color: scheme.surfaceContainerHigh,
-                    radius: (theme.extension<UiStyleTheme>()?.cardRadius ?? 16)
-                        .clamp(0.0, 28.0),
-                    strong: true),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: .5)),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: .18),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6))
+                    ],
+                  )
+                : (theme.extension<UiStyleTheme>() ??
+                        UiStyleTheme.of(context))
+                    .decoration(scheme,
+                        color: scheme.surfaceContainerHigh,
+                        radius:
+                            (theme.extension<UiStyleTheme>()?.cardRadius ?? 16)
+                                .clamp(0.0, 28.0),
+                        strong: true),
             clipBehavior: Clip.antiAlias,
             child: Column(
               mainAxisSize: MainAxisSize.min,
