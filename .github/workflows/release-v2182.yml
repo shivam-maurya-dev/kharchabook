@@ -1,0 +1,27 @@
+name: Release v2.18.2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/release-v2182.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-release-apk
+          run-id: 52271115367
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: mv app-release.apk KharchaBook-v2.18.2.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.18.2 KharchaBook-v2.18.2.apk --repo "$GITHUB_REPOSITORY" --title "KharchaBook v2.18.2" --notes "Real app restart when UI style changes: process-level restart via MethodChannel and Android relaunch, graceful in-app fallback, immediate apply in picker and settings, drawer header refresh, plus tests. Version 2.18.2+31."
