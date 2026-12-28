@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.18.1] - 2026-12-28
+- Default UI style now restores the exact original pre-UI-styles
+  look (plain seed colour scheme, preset shape only, Material 3
+  component defaults, original liquid-glass tab bar, toast, drawer
+  and round mic) instead of the refreshed style-engine look.
+  The other 14 styles are unchanged and isolated.
+- Font Default is the original Poppins font again; Theme Default
+  remains the original Kharcha Teal preset.
+
 ## [2.18.0] - 2026-12-28
 
 - UI styles rebuilt isolated: each of the 14 styles has its own
