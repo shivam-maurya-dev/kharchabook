@@ -11,15 +11,15 @@ class SettingsService {
   static Future<bool> darkMode() async => (await _p).getBool('dark') ?? false;
   static Future<void> setDarkMode(bool v) async => (await _p).setBool('dark', v);
   static Future<String> themePresetId() async =>
-      (await _p).getString('themePreset') ?? 'kharcha_teal';
+      (await _p).getString('themePreset') ?? 'default';
   static Future<void> setThemePresetId(String v) async =>
       (await _p).setString('themePreset', v);
   static Future<String> fontId() async =>
-      (await _p).getString('fontId') ?? 'poppins';
+      (await _p).getString('fontId') ?? 'default';
   static Future<void> setFontId(String v) async =>
       (await _p).setString('fontId', v);
   static Future<String> uiStyleId() async =>
-      (await _p).getString('uiStyle') ?? 'material';
+      (await _p).getString('uiStyle') ?? 'default';
   static Future<void> setUiStyleId(String v) async =>
       (await _p).setString('uiStyle', v);
   static Future<String> currencyCode() async => (await _p).getString('currency') ?? 'INR';
