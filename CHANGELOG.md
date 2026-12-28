@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.18.2] - 2026-12-28
+- UI style Restart now actually restarts the app: Android closes
+  the process and auto-reopens on Home (PIN gate first if a PIN is
+  set) with the new style applied, instead of only rebuilding the
+  widget root in the same process.
+
 ## [2.18.1] - 2026-12-28
 - Default UI style now restores the exact original pre-UI-styles
   look (plain seed colour scheme, preset shape only, Material 3
