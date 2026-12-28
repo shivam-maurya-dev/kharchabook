@@ -92,7 +92,7 @@ class AppFonts {
   /// every style so mixed-script text never breaks.
   static TextTheme textTheme(FontChoice font, TextTheme base) {
     if (font.isSystem || !GoogleFonts.config.allowRuntimeFetching) {
-      return base.apply(fontFamilyFallback: fallbackChain);
+      return base.apply(fontFamily: font.isSystem ? null : font.family, fontFamilyFallback: fallbackChain);
     }
     final themed = GoogleFonts.getTextTheme(font.family, base);
     return themed.apply(fontFamilyFallback: fallbackChain);
