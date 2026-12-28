@@ -1,0 +1,23 @@
+name: Release v2.17.0
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-apk
+          run-id: 52214850666
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -R
+          APK=$(find . -name '*.apk' | head -1)
+          echo "APK=$APK"
+          cp "$APK" KharchaBook-v2.17.0.apk
+          gh release create v2.17.0 KharchaBook-v2.17.0.apk --repo ${{ github.repository }} --title "KharchaBook v2.17.0" --notes "UI style system: Material, Glass, Neumorphism, Brutalism, Liquid Glass, Claymorphism and Soft styles, with live previews in Settings. Includes liquid-glass tab bar, app drawer, toasts, swipe actions and draggable mic button. See CHANGELOG.md."
