@@ -1,196 +1,54 @@
 import 'package:flutter/material.dart';
+import 'ui_style_tokens.dart';
+import 'ui_styles/aurora.dart';
+import 'ui_styles/bento.dart';
+import 'ui_styles/brutalist.dart';
+import 'ui_styles/clay.dart';
+import 'ui_styles/dark_mode.dart';
+import 'ui_styles/default.dart';
+import 'ui_styles/flat.dart';
+import 'ui_styles/glass.dart';
+import 'ui_styles/material.dart';
+import 'ui_styles/minimal_mono.dart';
+import 'ui_styles/neubrutalism.dart';
+import 'ui_styles/neumorphism.dart';
+import 'ui_styles/retro_os.dart';
+import 'ui_styles/skeuomorphism.dart';
+import 'ui_styles/spatial.dart';
 
-/// One of the 14 UI styles (reel list). A style only changes how the
-/// app looks — surfaces, cards, buttons, inputs, app bar, background,
-/// shadows, borders and corner radius — through ThemeData. It never
-/// touches logic, methods, flow or animations, and it combines with
-/// the 20 colour themes and 20 fonts: theme gives the colour, font
-/// gives the text, style gives the shape/surface character.
-///
-/// Null fields mean "keep whatever the colour theme preset says", so
-/// the default Material style preserves the pre-v2.16 look exactly.
-class UiStyle {
-  final String id;
-  final String name;
-  final String tagline;
+export 'ui_style_tokens.dart';
 
-  final double? cardRadius;
-  final double? cardElevation;
-  final double? cardBorderWidth;
-
-  /// Border painted in near-black instead of the outline colour
-  /// (Brutalist / Neubrutalism / Retro OS hard outlines).
-  final bool hardBorder;
-
-  final double? buttonRadius;
-  final double? inputRadius;
-  final bool? coloredAppBar;
-  final bool? filledInputs;
-  final VisualDensity? density;
-
-  /// Style is dark by design in both light and dark mode.
-  final bool forceDark;
-
-  /// Colour scheme desaturated to greys (Minimal mono / Brutalist).
-  final bool mono;
-
-  /// Cards the same colour as the background, separated only by
-  /// soft shadow (Neumorphism).
-  final bool sameSurfaceCards;
-
-  /// Card colour made translucent so the background shows through
-  /// (Glass morphism / Spatial UI).
-  final double? cardAlpha;
-
-  /// Gradient painted behind the whole app (Aurora / Glass / Spatial
-  /// / Clay). Colours derive from the active colour theme.
-  final bool gradientBackground;
-
-  /// Fixed background override (light / dark), e.g. Retro OS grey.
-  final Color? lightBackground;
-  final Color? darkBackground;
-
-  const UiStyle({
-    required this.id,
-    required this.name,
-    required this.tagline,
-    this.cardRadius,
-    this.cardElevation,
-    this.cardBorderWidth,
-    this.hardBorder = false,
-    this.buttonRadius,
-    this.inputRadius,
-    this.coloredAppBar,
-    this.filledInputs,
-    this.density,
-    this.forceDark = false,
-    this.mono = false,
-    this.sameSurfaceCards = false,
-    this.cardAlpha,
-    this.gradientBackground = false,
-    this.lightBackground,
-    this.darkBackground,
-  });
-
-  static const styles = <UiStyle>[
-    UiStyle(
-      id: 'flat', name: 'Flat', tagline: 'Clean, no shadows, solid colours',
-      cardRadius: 10, cardElevation: 0, cardBorderWidth: 0,
-      buttonRadius: 8, inputRadius: 8, filledInputs: true,
-    ),
-    UiStyle(
-      id: 'material', name: 'Material',
-      tagline: 'The classic KharchaBook look',
-    ),
-    UiStyle(
-      id: 'neumorphism', name: 'Neumorphism',
-      tagline: 'Soft raised surfaces, gentle shadows',
-      cardRadius: 24, cardElevation: 3, cardBorderWidth: 0,
-      buttonRadius: 18, inputRadius: 18, filledInputs: true,
-      sameSurfaceCards: true,
-    ),
-    UiStyle(
-      id: 'glass', name: 'Glass morphism',
-      tagline: 'Frosted translucent panels over colour',
-      cardRadius: 24, cardElevation: 0, cardBorderWidth: 1,
-      buttonRadius: 999, inputRadius: 18, filledInputs: true,
-      cardAlpha: 0.55, gradientBackground: true,
-    ),
-    UiStyle(
-      id: 'clay', name: 'Clay morphism',
-      tagline: 'Puffy rounded shapes, pastel feel',
-      cardRadius: 32, cardElevation: 4, cardBorderWidth: 0,
-      buttonRadius: 999, inputRadius: 24, filledInputs: true,
-      gradientBackground: true,
-    ),
-    UiStyle(
-      id: 'skeuomorphism', name: 'Skeuomorphism',
-      tagline: 'Real-world depth, bevels and texture feel',
-      cardRadius: 12, cardElevation: 5, cardBorderWidth: 1,
-      buttonRadius: 10, inputRadius: 8, coloredAppBar: true,
-    ),
-    UiStyle(
-      id: 'brutalist', name: 'Brutalist UI',
-      tagline: 'Raw, square, black outlines, no decoration',
-      cardRadius: 0, cardElevation: 0, cardBorderWidth: 2,
-      hardBorder: true, buttonRadius: 0, inputRadius: 0,
-      filledInputs: false, mono: true,
-      density: VisualDensity.compact,
-    ),
-    UiStyle(
-      id: 'bento', name: 'Bento grid',
-      tagline: 'Neat boxed tiles with clear gaps',
-      cardRadius: 20, cardElevation: 0, cardBorderWidth: 1,
-      buttonRadius: 14, inputRadius: 14, filledInputs: true,
-    ),
-    UiStyle(
-      id: 'dark_mode', name: 'Dark mode',
-      tagline: 'Always dark, easy on the eyes',
-      forceDark: true,
-    ),
-    UiStyle(
-      id: 'minimal_mono', name: 'Minimal mono',
-      tagline: 'Black, white and greys only',
-      cardRadius: 8, cardElevation: 0, cardBorderWidth: 1,
-      buttonRadius: 8, inputRadius: 8, mono: true,
-      density: VisualDensity.compact,
-    ),
-    UiStyle(
-      id: 'retro_os', name: 'Retro OS',
-      tagline: 'Old computer windows, grey and square',
-      cardRadius: 2, cardElevation: 2, cardBorderWidth: 2,
-      hardBorder: true, buttonRadius: 2, inputRadius: 2,
-      filledInputs: false, coloredAppBar: true,
-      density: VisualDensity.compact,
-      lightBackground: Color(0xFFC0C0C0), darkBackground: Color(0xFF2B2B2B),
-    ),
-    UiStyle(
-      id: 'neubrutalism', name: 'Neubrutalism',
-      tagline: 'Bold colours, thick black borders, hard shadows',
-      cardRadius: 6, cardElevation: 4, cardBorderWidth: 2.5,
-      hardBorder: true, buttonRadius: 6, inputRadius: 6,
-      filledInputs: true,
-    ),
-    UiStyle(
-      id: 'aurora', name: 'Aurora gradient UI',
-      tagline: 'Flowing colour gradient behind everything',
-      cardRadius: 24, cardElevation: 0, cardBorderWidth: 1,
-      buttonRadius: 999, inputRadius: 18, filledInputs: true,
-      cardAlpha: 0.82, gradientBackground: true,
-    ),
-    UiStyle(
-      id: 'spatial', name: 'Spatial UI',
-      tagline: 'Floating dark glass, depth and space',
-      cardRadius: 28, cardElevation: 0, cardBorderWidth: 1,
-      buttonRadius: 999, inputRadius: 20, filledInputs: true,
-      forceDark: true, cardAlpha: 0.6, gradientBackground: true,
-    ),
+/// The 15 UI style options: Default (original look) first, then the
+/// 14 reel styles. Each style's complete tokens live in its own
+/// file under `ui_styles/`; only the chosen one is ever applied.
+class UiStyles {
+  static const all = <UiStyle>[
+    defaultStyle,
+    flatStyle,
+    materialStyle,
+    neumorphismStyle,
+    glassStyle,
+    clayStyle,
+    skeuomorphismStyle,
+    brutalistStyle,
+    bentoStyle,
+    darkModeStyle,
+    minimalMonoStyle,
+    retroOsStyle,
+    neubrutalismStyle,
+    auroraStyle,
+    spatialStyle,
   ];
 
-  static UiStyle byId(String? id) => styles.firstWhere((s) => s.id == id,
-      orElse: () => styles[1]); // material = original look
-}
-
-/// How a style casts its shadow. Material elevation alone cannot
-/// express most of these (hard offset, dual soft, bevel, inner clay),
-/// so custom surfaces (tab bar, toast, drawer, speed-dial labels,
-/// swipe actions, mic, confirm dialog) read them from [UiStyleTheme]
-/// while stock widgets get the closest ThemeData equivalent.
-enum UiShadowKind {
-  none, // Flat / Brutalist / Minimal mono
-  material, // Material / Dark mode / Bento
-  dualSoft, // Neumorphism: light top-left + dark bottom-right
-  glass, // Glass / Aurora: soft coloured glow under translucent panel
-  clayInner, // Clay: puffy, lit from inside (gradient + soft drop)
-  bevel, // Skeuomorphism: glossy gradient + deep drop
-  hardOffset, // Neubrutalism: solid black offset, no blur
-  retroBevel, // Retro OS: white/black bevel edges
-  floating, // Spatial: deep soft shadow, panel floats
+  /// Unknown / missing id falls back to Default (original look).
+  static UiStyle byId(String? id) =>
+      all.firstWhere((s) => s.id == id, orElse: () => defaultStyle);
 }
 
 /// Resolved per-style component character, built by AppTheme from the
-/// active colour theme and carried as a ThemeExtension so every
-/// custom widget transforms with the style, not just stock widgets.
+/// chosen style's tokens + colour theme, carried as a ThemeExtension
+/// so custom widgets transform with the style too. Colours here are
+/// already contrast-checked by AppTheme.
 class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
   final String id;
   final double cardRadius;
@@ -200,6 +58,9 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
   final Color borderColor;
   final Color surfaceColor;
   final Color raisedColor;
+
+  /// Readable text colour on [surfaceColor] / background.
+  final Color onSurfaceColor;
   final UiShadowKind shadowKind;
   final double blurSigma;
   final Gradient? surfaceGradient;
@@ -214,6 +75,7 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
     required this.borderColor,
     required this.surfaceColor,
     required this.raisedColor,
+    required this.onSurfaceColor,
     required this.shadowKind,
     this.blurSigma = 0,
     this.surfaceGradient,
@@ -223,9 +85,10 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
   static UiStyleTheme of(BuildContext context) =>
       Theme.of(context).extension<UiStyleTheme>() ??
       const UiStyleTheme(
-        id: 'material', cardRadius: 16, buttonRadius: 12, inputRadius: 12,
+        id: 'default', cardRadius: 16, buttonRadius: 12, inputRadius: 12,
         borderWidth: 0, borderColor: Colors.transparent,
         surfaceColor: Colors.white, raisedColor: Colors.white,
+        onSurfaceColor: Colors.black,
         shadowKind: UiShadowKind.material,
       );
 
@@ -295,8 +158,6 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
     };
   }
 
-  /// Full surface decoration in this style: colour/gradient, border
-  /// and the style's own shadow. [selected] paints the accent border.
   BoxDecoration decoration(ColorScheme scheme,
       {Color? color, double? radius, bool selected = false, bool strong = false}) {
     final r = radius ?? cardRadius;
@@ -319,9 +180,9 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
         cardRadius: cardRadius, buttonRadius: buttonRadius,
         inputRadius: inputRadius, borderWidth: borderWidth,
         borderColor: borderColor, surfaceColor: surfaceColor,
-        raisedColor: raisedColor, shadowKind: shadowKind,
-        blurSigma: blurSigma, surfaceGradient: surfaceGradient,
-        buttonGradient: buttonGradient,
+        raisedColor: raisedColor, onSurfaceColor: onSurfaceColor,
+        shadowKind: shadowKind, blurSigma: blurSigma,
+        surfaceGradient: surfaceGradient, buttonGradient: buttonGradient,
       );
 
   @override

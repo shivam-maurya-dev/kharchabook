@@ -25,6 +25,9 @@ class FontChoice {
 
   const FontChoice(this.id, this.family, this.style,
       {this.devanagari = false, this.gujarati = false});
+
+  /// Default choice: the phone's own system font.
+  bool get isSystem => id == 'default';
 }
 
 class AppFonts {
@@ -39,7 +42,13 @@ class AppFonts {
   /// 20 text designs. 16 carry Hindi or Gujarati glyphs themselves;
   /// the 4 Latin display fonts rely on the fallback chain for
   /// Hindi/Gujarati words (they still render, in system font).
+  /// Default = the phone's own system font (original look).
+  static const defaultChoice =
+      FontChoice('default', 'Default', 'System font, original look',
+          devanagari: true, gujarati: true);
+
   static const choices = <FontChoice>[
+    defaultChoice,
     FontChoice('poppins', 'Poppins', 'Clean and rounded, most popular',
         devanagari: true),
     FontChoice('hind', 'Hind', 'Clean, made for Hindi',
@@ -76,12 +85,15 @@ class AppFonts {
   ];
 
   static FontChoice byId(String? id) =>
-      choices.firstWhere((f) => f.id == id, orElse: () => choices.first);
+      choices.firstWhere((f) => f.id == id, orElse: () => defaultChoice);
+
 
   /// Text theme in the chosen font, with Hindi/Gujarati fallback on
   /// every style so mixed-script text never breaks.
   static TextTheme textTheme(FontChoice font, TextTheme base) {
-    if (!GoogleFonts.config.allowRuntimeFetching) return base.apply(fontFamily: font.family, fontFamilyFallback: fallbackChain);
+    if (font.isSystem) {
+      return base.apply(fontFamilyFallback: fallbackChain);
+    }
     final themed = GoogleFonts.getTextTheme(font.family, base);
     return themed.apply(fontFamilyFallback: fallbackChain);
   }
@@ -89,6 +101,11 @@ class AppFonts {
   /// Single style in the chosen font (picker previews).
   static TextStyle style(FontChoice font,
       {double? fontSize, FontWeight? fontWeight, Color? color}) {
+    if (font.isSystem) {
+      return TextStyle(
+              fontSize: fontSize, fontWeight: fontWeight, color: color)
+          .copyWith(fontFamilyFallback: fallbackChain);
+    }
     return GoogleFonts.getFont(
       font.family,
       fontSize: fontSize,
