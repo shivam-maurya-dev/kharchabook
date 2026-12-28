@@ -171,6 +171,164 @@ class UiStyle {
       orElse: () => styles[1]); // material = original look
 }
 
+/// How a style casts its shadow. Material elevation alone cannot
+/// express most of these (hard offset, dual soft, bevel, inner clay),
+/// so custom surfaces (tab bar, toast, drawer, speed-dial labels,
+/// swipe actions, mic, confirm dialog) read them from [UiStyleTheme]
+/// while stock widgets get the closest ThemeData equivalent.
+enum UiShadowKind {
+  none, // Flat / Brutalist / Minimal mono
+  material, // Material / Dark mode / Bento
+  dualSoft, // Neumorphism: light top-left + dark bottom-right
+  glass, // Glass / Aurora: soft coloured glow under translucent panel
+  clayInner, // Clay: puffy, lit from inside (gradient + soft drop)
+  bevel, // Skeuomorphism: glossy gradient + deep drop
+  hardOffset, // Neubrutalism: solid black offset, no blur
+  retroBevel, // Retro OS: white/black bevel edges
+  floating, // Spatial: deep soft shadow, panel floats
+}
+
+/// Resolved per-style component character, built by AppTheme from the
+/// active colour theme and carried as a ThemeExtension so every
+/// custom widget transforms with the style, not just stock widgets.
+class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
+  final String id;
+  final double cardRadius;
+  final double buttonRadius;
+  final double inputRadius;
+  final double borderWidth;
+  final Color borderColor;
+  final Color surfaceColor;
+  final Color raisedColor;
+  final UiShadowKind shadowKind;
+  final double blurSigma;
+  final Gradient? surfaceGradient;
+  final Gradient? buttonGradient;
+
+  const UiStyleTheme({
+    required this.id,
+    required this.cardRadius,
+    required this.buttonRadius,
+    required this.inputRadius,
+    required this.borderWidth,
+    required this.borderColor,
+    required this.surfaceColor,
+    required this.raisedColor,
+    required this.shadowKind,
+    this.blurSigma = 0,
+    this.surfaceGradient,
+    this.buttonGradient,
+  });
+
+  static UiStyleTheme of(BuildContext context) =>
+      Theme.of(context).extension<UiStyleTheme>() ??
+      const UiStyleTheme(
+        id: 'material', cardRadius: 16, buttonRadius: 12, inputRadius: 12,
+        borderWidth: 0, borderColor: Colors.transparent,
+        surfaceColor: Colors.white, raisedColor: Colors.white,
+        shadowKind: UiShadowKind.material,
+      );
+
+  bool get isGlassLike => blurSigma > 0;
+
+  List<BoxShadow> shadows(ColorScheme scheme, {bool strong = false}) {
+    final dark = scheme.brightness == Brightness.dark;
+    return switch (shadowKind) {
+      UiShadowKind.none => const [],
+      UiShadowKind.material => [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? .4 : .16),
+              blurRadius: strong ? 18 : 10,
+              offset: Offset(0, strong ? 8 : 4)),
+        ],
+      UiShadowKind.dualSoft => [
+          BoxShadow(
+              color: Colors.white.withValues(alpha: dark ? .08 : .9),
+              blurRadius: 12,
+              offset: const Offset(-6, -6)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? .55 : .22),
+              blurRadius: 12,
+              offset: const Offset(6, 6)),
+        ],
+      UiShadowKind.glass => [
+          BoxShadow(
+              color: scheme.primary.withValues(alpha: .28),
+              blurRadius: 26,
+              offset: const Offset(0, 10)),
+        ],
+      UiShadowKind.clayInner => [
+          BoxShadow(
+              color: scheme.primary.withValues(alpha: .32),
+              blurRadius: 18,
+              offset: const Offset(0, 10)),
+          BoxShadow(
+              color: Colors.white.withValues(alpha: dark ? .06 : .55),
+              blurRadius: 8,
+              offset: const Offset(-4, -4)),
+        ],
+      UiShadowKind.bevel => [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? .6 : .35),
+              blurRadius: 14,
+              offset: const Offset(0, 7)),
+        ],
+      UiShadowKind.hardOffset => [
+          BoxShadow(
+              color: dark ? Colors.white : Colors.black,
+              offset: Offset(strong ? 6 : 4, strong ? 6 : 4)),
+        ],
+      UiShadowKind.retroBevel => const [
+          BoxShadow(color: Colors.white, offset: Offset(-1.5, -1.5)),
+          BoxShadow(color: Color(0xFF404040), offset: Offset(1.5, 1.5)),
+        ],
+      UiShadowKind.floating => [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: .5),
+              blurRadius: 34,
+              offset: const Offset(0, 16)),
+          BoxShadow(
+              color: scheme.primary.withValues(alpha: .25),
+              blurRadius: 24,
+              offset: const Offset(0, 6)),
+        ],
+    };
+  }
+
+  /// Full surface decoration in this style: colour/gradient, border
+  /// and the style's own shadow. [selected] paints the accent border.
+  BoxDecoration decoration(ColorScheme scheme,
+      {Color? color, double? radius, bool selected = false, bool strong = false}) {
+    final r = radius ?? cardRadius;
+    return BoxDecoration(
+      color: surfaceGradient == null ? (color ?? surfaceColor) : null,
+      gradient: surfaceGradient,
+      borderRadius: BorderRadius.circular(r),
+      border: (borderWidth > 0 || selected)
+          ? Border.all(
+              color: selected ? scheme.primary : borderColor,
+              width: selected && borderWidth < 2 ? 2 : borderWidth)
+          : null,
+      boxShadow: shadows(scheme, strong: strong),
+    );
+  }
+
+  @override
+  UiStyleTheme copyWith({String? id}) => UiStyleTheme(
+        id: id ?? this.id,
+        cardRadius: cardRadius, buttonRadius: buttonRadius,
+        inputRadius: inputRadius, borderWidth: borderWidth,
+        borderColor: borderColor, surfaceColor: surfaceColor,
+        raisedColor: raisedColor, shadowKind: shadowKind,
+        blurSigma: blurSigma, surfaceGradient: surfaceGradient,
+        buttonGradient: buttonGradient,
+      );
+
+  @override
+  UiStyleTheme lerp(ThemeExtension<UiStyleTheme>? other, double t) =>
+      t < .5 ? this : (other as UiStyleTheme? ?? this);
+}
+
 /// Lets any screen restart the app root (used after picking a UI
 /// style): the MaterialApp is recreated with the new style applied.
 class AppRestart extends InheritedWidget {

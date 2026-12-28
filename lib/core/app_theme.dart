@@ -271,14 +271,14 @@ class AppTheme {
   static ThemeData _theme(ThemePreset preset, Brightness brightness,
       FontChoice font, [UiStyle? style]) {
     final st = style ?? UiStyle.byId(null);
+    final id = st.id;
     final effective =
         (preset.forceDark || st.forceDark) ? Brightness.dark : brightness;
+    final dark = effective == Brightness.dark;
     var scheme = ColorScheme.fromSeed(
         seedColor: st.mono ? const Color(0xFF616161) : preset.seed,
         brightness: effective);
     if (st.mono) {
-      // True black/white/grey: strip the seed tint from accents too.
-      final dark = effective == Brightness.dark;
       scheme = scheme.copyWith(
         primary: dark ? const Color(0xFFE0E0E0) : const Color(0xFF212121),
         onPrimary: dark ? const Color(0xFF212121) : Colors.white,
@@ -286,23 +286,17 @@ class AppTheme {
         tertiary: dark ? const Color(0xFF9E9E9E) : const Color(0xFF616161),
         primaryContainer:
             dark ? const Color(0xFF424242) : const Color(0xFFE0E0E0),
-        onPrimaryContainer:
-            dark ? Colors.white : const Color(0xFF212121),
+        onPrimaryContainer: dark ? Colors.white : const Color(0xFF212121),
       );
     }
-    var background = effective == Brightness.dark
+    var background = dark
         ? (st.darkBackground ?? preset.darkBackground)
         : (st.lightBackground ?? preset.lightBackground);
-    var cardColor =
-        effective == Brightness.dark ? preset.darkCard : preset.lightCard;
-    // Style shape/surface overrides; null keeps the colour theme's.
+    var cardColor = dark ? preset.darkCard : preset.lightCard;
     final cardRadius = st.cardRadius ?? preset.cardRadius;
-    final cardElevation = st.cardElevation ?? preset.cardElevation;
-    final cardBorderWidth = st.cardBorderWidth ?? preset.cardBorderWidth;
     final buttonRadius = st.buttonRadius ?? preset.buttonRadius;
     final inputRadius = st.inputRadius ?? preset.inputRadius;
     final coloredAppBar = st.coloredAppBar ?? preset.coloredAppBar;
-    final filledInputs = st.filledInputs ?? preset.filledInputs;
     if (st.sameSurfaceCards) {
       background ??= scheme.surface;
       cardColor = background;
@@ -311,124 +305,535 @@ class AppTheme {
       cardColor = (cardColor ?? scheme.surfaceContainerLow)
           .withValues(alpha: st.cardAlpha!);
     }
-    if (background != null) {
-      scheme = scheme.copyWith(surface: background);
+    if (background != null) scheme = scheme.copyWith(surface: background);
+    final bg = background ?? scheme.surface;
+    final hard = dark ? Colors.white : Colors.black;
+
+    // ---- Per-style component character (v2.17: every component) ----
+    final shadowKind = switch (id) {
+      'flat' || 'brutalist' || 'minimal_mono' => UiShadowKind.none,
+      'neumorphism' => UiShadowKind.dualSoft,
+      'glass' || 'aurora' => UiShadowKind.glass,
+      'clay' => UiShadowKind.clayInner,
+      'skeuomorphism' => UiShadowKind.bevel,
+      'neubrutalism' => UiShadowKind.hardOffset,
+      'retro_os' => UiShadowKind.retroBevel,
+      'spatial' => UiShadowKind.floating,
+      _ => UiShadowKind.material,
+    };
+    final borderWidth = switch (id) {
+      'brutalist' => 2.0,
+      'neubrutalism' => 2.5,
+      'retro_os' => 2.0,
+      'glass' || 'aurora' || 'spatial' => 1.2,
+      'bento' || 'minimal_mono' || 'skeuomorphism' => 1.0,
+      'material' || 'dark_mode' => preset.cardBorderWidth,
+      _ => 0.0,
+    };
+    final borderColor = switch (id) {
+      'brutalist' || 'neubrutalism' || 'retro_os' => hard,
+      'glass' || 'aurora' || 'spatial' =>
+        Colors.white.withValues(alpha: dark ? .35 : .75),
+      'neumorphism' => Colors.white.withValues(alpha: dark ? .12 : .8),
+      _ => scheme.outlineVariant,
+    };
+    final elevation = switch (id) {
+      'flat' || 'brutalist' || 'minimal_mono' || 'neubrutalism' ||
+      'glass' || 'aurora' || 'spatial' || 'bento' =>
+        0.0,
+      'clay' => 6.0,
+      'skeuomorphism' => 6.0,
+      'neumorphism' => 4.0,
+      'retro_os' => 2.0,
+      _ => preset.cardElevation > 0 ? preset.cardElevation : 2.0,
+    };
+    final blur = switch (id) {
+      'glass' || 'spatial' => 18.0,
+      'aurora' => 12.0,
+      _ => 0.0,
+    };
+    // Surface / raised colours per style.
+    final surfaceColor = cardColor ??
+        switch (id) {
+          'neumorphism' => bg,
+          'bento' => scheme.surfaceContainerLow,
+          'retro_os' => dark ? const Color(0xFF3A3A3A) : const Color(0xFFD4D0C8),
+          'minimal_mono' => dark ? const Color(0xFF161616) : Colors.white,
+          _ => scheme.surfaceContainerLow,
+        };
+    final raisedColor = switch (id) {
+      'neumorphism' => bg,
+      'glass' || 'aurora' || 'spatial' =>
+        scheme.surface.withValues(alpha: .55),
+      'clay' => scheme.primaryContainer,
+      'retro_os' => dark ? const Color(0xFF4A4A4A) : const Color(0xFFC0C0C0),
+      _ => scheme.surfaceContainerHigh,
+    };
+    Gradient? surfaceGradient;
+    Gradient? buttonGradient;
+    if (id == 'clay' || id == 'skeuomorphism') {
+      surfaceGradient = LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [
+          Color.lerp(surfaceColor, Colors.white, dark ? .10 : .35)!,
+          surfaceColor,
+          Color.lerp(surfaceColor, Colors.black, dark ? .25 : .10)!,
+        ],
+      );
+      buttonGradient = LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [
+          Color.lerp(scheme.primary, Colors.white, .35)!,
+          scheme.primary,
+          Color.lerp(scheme.primary, Colors.black, .22)!,
+        ],
+      );
+    } else if (id == 'glass' || id == 'aurora' || id == 'spatial') {
+      surfaceGradient = LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [
+          Colors.white.withValues(alpha: dark ? .16 : .55),
+          scheme.primary.withValues(alpha: dark ? .18 : .12),
+        ],
+      );
     }
-    final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(cardRadius),
-      side: cardBorderWidth > 0
-          ? BorderSide(
-              color: st.hardBorder
-                  ? (effective == Brightness.dark
-                      ? Colors.white
-                      : Colors.black)
-                  : (preset.forceDark
-                      ? scheme.primary.withValues(alpha: 0.45)
-                      : scheme.outlineVariant),
-              width: cardBorderWidth)
-          : BorderSide.none,
+    final ext = UiStyleTheme(
+      id: id, cardRadius: cardRadius, buttonRadius: buttonRadius,
+      inputRadius: inputRadius, borderWidth: borderWidth,
+      borderColor: borderColor, surfaceColor: surfaceColor,
+      raisedColor: raisedColor, shadowKind: shadowKind, blurSigma: blur,
+      surfaceGradient: surfaceGradient, buttonGradient: buttonGradient,
     );
-    final buttonShape = RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(buttonRadius));
+
+    RoundedRectangleBorder shape(double r, {double? bw, Color? bc}) =>
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(r),
+          side: (bw ?? borderWidth) > 0
+              ? BorderSide(color: bc ?? borderColor, width: bw ?? borderWidth)
+              : BorderSide.none,
+        );
+    final cardShape = shape(cardRadius);
+    final buttonShape = shape(buttonRadius);
+    // Filled button colours: neumorphism/retro buttons are raised
+    // surface, brutalist is black-on-white, glass is translucent.
+    final (btnBg, btnFg) = switch (id) {
+      'neumorphism' => (bg, scheme.primary),
+      'retro_os' => (
+          dark ? const Color(0xFF4A4A4A) : const Color(0xFFC0C0C0),
+          dark ? Colors.white : Colors.black),
+      'brutalist' => (hard, dark ? Colors.black : Colors.white),
+      'glass' || 'aurora' || 'spatial' =>
+        (scheme.primary.withValues(alpha: .8), scheme.onPrimary),
+      _ => (scheme.primary, scheme.onPrimary),
+    };
+    final btnPadding = switch (id) {
+      'clay' => const EdgeInsets.symmetric(horizontal: 24, vertical: 17),
+      'brutalist' || 'retro_os' || 'minimal_mono' =>
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      _ => const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    };
+    final labelWeight = switch (id) {
+      'brutalist' || 'neubrutalism' || 'retro_os' => FontWeight.w800,
+      'clay' || 'bento' => FontWeight.w700,
+      _ => FontWeight.w600,
+    };
+    ButtonStyle btnStyle({required bool filled}) => ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.disabled)) {
+              return scheme.onSurface.withValues(alpha: .12);
+            }
+            final base = filled ? btnBg : Colors.transparent;
+            if (s.contains(WidgetState.pressed)) {
+              return Color.lerp(base, Colors.black, .14);
+            }
+            return base;
+          }),
+          foregroundColor: WidgetStateProperty.all(
+              filled ? btnFg : (id == 'retro_os' || id == 'brutalist' ? hard : scheme.primary)),
+          elevation: WidgetStateProperty.resolveWith((s) =>
+              s.contains(WidgetState.pressed) ? elevation / 3 : elevation),
+          shadowColor: WidgetStateProperty.all(
+              id == 'neubrutalism' ? hard : scheme.primary.withValues(alpha: .4)),
+          side: WidgetStateProperty.all(
+              borderWidth > 0
+                  ? BorderSide(color: borderColor, width: borderWidth)
+                  : (filled
+                      ? BorderSide.none
+                      : BorderSide(color: scheme.primary, width: 1.2))),
+          shape: WidgetStateProperty.all(buttonShape),
+          padding: WidgetStateProperty.all(btnPadding),
+          textStyle: WidgetStateProperty.all(TextStyle(
+              fontWeight: labelWeight,
+              letterSpacing: id == 'brutalist' ? 1.1 : 0)),
+          overlayColor: WidgetStateProperty.all(
+              scheme.primary.withValues(alpha: .12)),
+        );
+
+    final inputFill = switch (id) {
+      'neumorphism' => bg,
+      'retro_os' || 'neubrutalism' || 'brutalist' =>
+        dark ? const Color(0xFF1E1E1E) : Colors.white,
+      'glass' || 'aurora' || 'spatial' =>
+        Colors.white.withValues(alpha: dark ? .10 : .45),
+      'clay' => scheme.primaryContainer.withValues(alpha: .55),
+      _ => scheme.surfaceContainerHighest.withValues(alpha: .55),
+    };
+    OutlineInputBorder inputBorder(Color c, double w) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(inputRadius),
+        borderSide: BorderSide(color: c, width: w));
+    final dialogColor = switch (id) {
+      'glass' || 'aurora' || 'spatial' =>
+        scheme.surface.withValues(alpha: .92),
+      'retro_os' => dark ? const Color(0xFF3A3A3A) : const Color(0xFFD4D0C8),
+      'neumorphism' => bg,
+      _ => scheme.surface,
+    };
+
     final base = ThemeData(
       useMaterial3: true,
       brightness: effective,
       colorScheme: scheme,
       visualDensity: st.density ?? preset.density,
+      extensions: [ext],
     );
     return base.copyWith(
       scaffoldBackgroundColor:
-          st.gradientBackground ? Colors.transparent : (background ?? scheme.surface),
+          st.gradientBackground ? Colors.transparent : bg,
       cardTheme: CardThemeData(
-        elevation: cardElevation,
-        color: cardColor,
+        elevation: elevation,
+        color: surfaceColor,
+        shadowColor: id == 'neubrutalism'
+            ? hard
+            : scheme.primary.withValues(alpha: .35),
         shape: cardShape,
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        margin: id == 'bento'
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 5)
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       ),
       appBarTheme: AppBarTheme(
-        elevation: coloredAppBar ? 0 : 0,
-        backgroundColor:
-            coloredAppBar ? scheme.primary : (background ?? scheme.surface),
-        foregroundColor:
-            coloredAppBar ? scheme.onPrimary : scheme.onSurface,
+        elevation: id == 'skeuomorphism' || id == 'clay' ? 4 : 0,
+        scrolledUnderElevation: elevation,
+        shadowColor: scheme.primary.withValues(alpha: .35),
+        backgroundColor: coloredAppBar
+            ? scheme.primary
+            : (id == 'glass' || id == 'aurora' || id == 'spatial'
+                ? Colors.transparent
+                : bg),
+        foregroundColor: coloredAppBar ? scheme.onPrimary : scheme.onSurface,
         centerTitle: false,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: buttonShape,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          shape: buttonShape,
-          elevation: cardElevation,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: buttonShape,
-          side: BorderSide(
-              color: scheme.primary,
-              width: cardBorderWidth > 0 ? 1.5 : 1),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: buttonShape),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: filledInputs,
-        fillColor: filledInputs
-            ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
+        shape: borderWidth > 0
+            ? Border(bottom: BorderSide(color: borderColor, width: borderWidth))
             : null,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(inputRadius)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(inputRadius),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(inputRadius),
-          borderSide: BorderSide(color: scheme.primary, width: 2),
+        titleTextStyle: TextStyle(
+            fontSize: 20, fontWeight: labelWeight,
+            letterSpacing: id == 'brutalist' ? 1.2 : 0,
+            color: coloredAppBar ? scheme.onPrimary : scheme.onSurface),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: btnStyle(filled: true)),
+      elevatedButtonTheme:
+          ElevatedButtonThemeData(style: btnStyle(filled: true)),
+      outlinedButtonTheme:
+          OutlinedButtonThemeData(style: btnStyle(filled: false)),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.all(
+              id == 'brutalist' || id == 'retro_os' ? hard : scheme.primary),
+          shape: WidgetStateProperty.all(buttonShape),
+          textStyle: WidgetStateProperty.all(
+              TextStyle(fontWeight: labelWeight)),
+          overlayColor: WidgetStateProperty.all(
+              scheme.primary.withValues(alpha: .12)),
         ),
       ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(buttonRadius >= 999 ? 999 : inputRadius)),
-        side: BorderSide(color: scheme.outlineVariant),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStateProperty.all(buttonShape),
+          side: WidgetStateProperty.all(borderWidth > 0
+              ? BorderSide(color: borderColor, width: borderWidth)
+              : BorderSide.none),
+          backgroundColor: WidgetStateProperty.resolveWith((s) =>
+              s.contains(WidgetState.selected)
+                  ? scheme.primaryContainer
+                  : Colors.transparent),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStateProperty.all(buttonShape),
+          side: WidgetStateProperty.all(BorderSide(
+              color: borderWidth > 0 ? borderColor : scheme.outline,
+              width: borderWidth > 0 ? borderWidth : 1)),
+          backgroundColor: WidgetStateProperty.resolveWith((s) =>
+              s.contains(WidgetState.selected)
+                  ? scheme.primaryContainer
+                  : Colors.transparent),
+          textStyle: WidgetStateProperty.all(
+              TextStyle(fontWeight: labelWeight)),
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
+        elevation: elevation == 0 && id != 'flat' ? 0 : (elevation + 2),
+        highlightElevation: elevation + 4,
+        backgroundColor: btnBg,
+        foregroundColor: btnFg,
+        shape: buttonRadius >= 999
+            ? const CircleBorder()
+            : shape(buttonRadius),
+      ),
+      chipTheme: ChipThemeData(
+        elevation: id == 'clay' || id == 'skeuomorphism' ? 3 : 0,
+        pressElevation: 1,
+        backgroundColor: switch (id) {
+          'neumorphism' => bg,
+          'glass' || 'aurora' || 'spatial' =>
+            Colors.white.withValues(alpha: dark ? .12 : .5),
+          'retro_os' => dark ? const Color(0xFF4A4A4A) : const Color(0xFFC0C0C0),
+          _ => scheme.surfaceContainerLow,
+        },
+        selectedColor: scheme.primaryContainer,
+        checkmarkColor: scheme.onPrimaryContainer,
+        labelStyle: TextStyle(fontWeight: labelWeight),
+        shape: shape(buttonRadius >= 999 ? 999 : inputRadius),
+        side: BorderSide(
+            color: borderWidth > 0 ? borderColor : scheme.outlineVariant,
+            width: borderWidth > 0 ? borderWidth : 1),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: inputFill,
+        border: inputBorder(borderWidth > 0 ? borderColor : scheme.outline,
+            borderWidth > 0 ? borderWidth : 1),
+        enabledBorder: inputBorder(
+            borderWidth > 0 ? borderColor : scheme.outlineVariant,
+            borderWidth > 0 ? borderWidth : 1),
+        focusedBorder: inputBorder(
+            id == 'brutalist' || id == 'neubrutalism' || id == 'retro_os'
+                ? hard
+                : scheme.primary,
+            borderWidth > 0 ? borderWidth + .5 : 2),
+        errorBorder: inputBorder(scheme.error, borderWidth > 0 ? borderWidth : 1.5),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+      searchBarTheme: SearchBarThemeData(
+        elevation: WidgetStateProperty.all(elevation),
+        backgroundColor: WidgetStateProperty.all(inputFill),
+        shape: WidgetStateProperty.all(shape(inputRadius)),
+        side: WidgetStateProperty.all(borderWidth > 0
+            ? BorderSide(color: borderColor, width: borderWidth)
+            : BorderSide.none),
+      ),
+      searchViewTheme: SearchViewThemeData(
+        backgroundColor: dialogColor,
+        shape: shape(cardRadius),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? (id == 'neumorphism' ? scheme.primary : Colors.white)
+                : (id == 'retro_os' ? hard : scheme.outline)),
+        trackColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? (id == 'neumorphism'
+                    ? scheme.primaryContainer
+                    : scheme.primary)
+                : (id == 'neumorphism'
+                    ? bg
+                    : scheme.surfaceContainerHighest)),
+        trackOutlineColor: WidgetStateProperty.all(
+            borderWidth > 0 ? borderColor : scheme.outline),
+        trackOutlineWidth:
+            WidgetStateProperty.all(borderWidth > 0 ? borderWidth : 1),
+        thumbIcon: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? Icon(Icons.check, size: 14, color: scheme.primary)
+                : null),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? scheme.primary
+                : Colors.transparent),
+        checkColor: WidgetStateProperty.all(scheme.onPrimary),
+        side: BorderSide(
+            color: borderWidth > 0 ? borderColor : scheme.outline,
+            width: borderWidth > 0 ? borderWidth : 1.6),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
-                buttonRadius >= 999 ? 999 : cardRadius)),
+                id == 'clay' || id == 'glass' || id == 'spatial' ? 7 : 2)),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: cardColor ?? scheme.surfaceContainer,
-        indicatorColor: scheme.primaryContainer,
-        indicatorShape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(
-                buttonRadius >= 999 ? 999 : inputRadius)),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? scheme.primary
+                : (borderWidth > 0 ? borderColor : scheme.outline)),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: scheme.primary,
+        inactiveTrackColor: scheme.surfaceContainerHighest,
+        thumbColor: id == 'neubrutalism' || id == 'brutalist'
+            ? hard
+            : scheme.primary,
+        overlayColor: scheme.primary.withValues(alpha: .15),
+        trackHeight: switch (id) {
+          'clay' || 'skeuomorphism' => 8,
+          'brutalist' || 'retro_os' => 3,
+          'minimal_mono' || 'flat' => 2,
+          _ => 4,
+        },
+        thumbShape: RoundSliderThumbShape(
+            enabledThumbRadius: id == 'clay' ? 13 : 10,
+            elevation: elevation),
+        valueIndicatorColor: scheme.primary,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: scheme.primary,
+        linearTrackColor: scheme.surfaceContainerHighest,
+        circularTrackColor: scheme.surfaceContainerHighest,
+        linearMinHeight: switch (id) {
+          'clay' || 'skeuomorphism' => 9,
+          'brutalist' || 'retro_os' || 'minimal_mono' => 4,
+          _ => 6,
+        },
+        borderRadius: BorderRadius.circular(
+            id == 'brutalist' || id == 'retro_os' ? 0 : 999),
       ),
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(cardRadius)),
+        tileColor: id == 'bento' ? surfaceColor : null,
+        selectedTileColor: scheme.primaryContainer.withValues(
+            alpha: id == 'glass' || id == 'spatial' ? .5 : 1),
+        selectedColor: scheme.onPrimaryContainer,
+        iconColor: scheme.primary,
+        shape: shape(cardRadius),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        shape: shape(cardRadius),
+        collapsedShape: shape(cardRadius),
+        backgroundColor: surfaceColor,
+        collapsedBackgroundColor: surfaceColor,
+        iconColor: scheme.primary,
       ),
       dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(cardRadius + 4)),
+        elevation: elevation + 8,
+        backgroundColor: dialogColor,
+        surfaceTintColor: Colors.transparent,
+        shape: shape(cardRadius + 4),
       ),
       bottomSheetTheme: BottomSheetThemeData(
+        elevation: elevation + 6,
+        backgroundColor: dialogColor,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-              top: Radius.circular(cardRadius + 8)),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(cardRadius + 8)),
+          side: borderWidth > 0
+              ? BorderSide(color: borderColor, width: borderWidth)
+              : BorderSide.none,
+        ),
+        showDragHandle: true,
+        dragHandleColor: scheme.outline,
+      ),
+      drawerTheme: DrawerThemeData(
+        elevation: elevation + 8,
+        backgroundColor: dialogColor,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.horizontal(right: Radius.circular(cardRadius)),
+          side: borderWidth > 0
+              ? BorderSide(color: borderColor, width: borderWidth)
+              : BorderSide.none,
         ),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        elevation: elevation,
+        backgroundColor: raisedColor,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.primaryContainer,
+        indicatorShape: shape(buttonRadius >= 999 ? 999 : inputRadius),
+        labelTextStyle: WidgetStateProperty.all(
+            TextStyle(fontWeight: labelWeight, fontSize: 12)),
+      ),
+      tabBarTheme: TabBarThemeData(
+        indicator: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(buttonRadius),
+          border: borderWidth > 0
+              ? Border.all(color: borderColor, width: borderWidth)
+              : null,
+        ),
+        labelColor: scheme.onPrimaryContainer,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        labelStyle: TextStyle(fontWeight: labelWeight),
+        dividerColor: borderWidth > 0 ? borderColor : scheme.outlineVariant,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        elevation: elevation + 6,
+        color: dialogColor,
+        surfaceTintColor: Colors.transparent,
+        shape: shape(cardRadius),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true, fillColor: inputFill,
+          border: inputBorder(
+              borderWidth > 0 ? borderColor : scheme.outline,
+              borderWidth > 0 ? borderWidth : 1),
+        ),
+        menuStyle: MenuStyle(
+          elevation: WidgetStateProperty.all(elevation + 6),
+          backgroundColor: WidgetStateProperty.all(dialogColor),
+          shape: WidgetStateProperty.all(shape(cardRadius)),
+          side: WidgetStateProperty.all(borderWidth > 0
+              ? BorderSide(color: borderColor, width: borderWidth)
+              : BorderSide.none),
+        ),
+      ),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          elevation: WidgetStateProperty.all(elevation + 6),
+          backgroundColor: WidgetStateProperty.all(dialogColor),
+          shape: WidgetStateProperty.all(shape(cardRadius)),
+          side: WidgetStateProperty.all(borderWidth > 0
+              ? BorderSide(color: borderColor, width: borderWidth)
+              : BorderSide.none),
+        ),
+      ),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: scheme.primary,
+        textColor: scheme.onPrimary,
+        textStyle: TextStyle(fontWeight: labelWeight, fontSize: 11),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: hard.withValues(alpha: .92),
+          borderRadius: BorderRadius.circular(
+              id == 'brutalist' || id == 'retro_os' ? 0 : 8),
+          border: borderWidth > 0
+              ? Border.all(color: borderColor, width: borderWidth)
+              : null,
+        ),
+        textStyle: TextStyle(
+            color: dark ? Colors.black : Colors.white,
+            fontWeight: labelWeight),
+      ),
       dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant,
-        thickness: cardBorderWidth > 0 ? 1 : 0.6,
+        color: borderWidth > 0 ? borderColor : scheme.outlineVariant,
+        thickness: borderWidth > 0 ? borderWidth : .6,
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStateProperty.all(
+            scheme.primary.withValues(alpha: .55)),
+        radius: Radius.circular(id == 'brutalist' ? 0 : 999),
+        thickness: WidgetStateProperty.all(id == 'retro_os' ? 10 : 5),
+      ),
+      bottomAppBarTheme: BottomAppBarThemeData(
+        elevation: elevation,
+        color: raisedColor,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: borderWidth > 0 ? borderColor : null,
       ),
       textTheme: AppFonts.textTheme(font, base.textTheme),
       primaryTextTheme: AppFonts.textTheme(font, base.primaryTextTheme),
@@ -454,22 +859,29 @@ class AppTheme {
     final scheme = ColorScheme.fromSeed(
         seedColor: preset.seed,
         brightness: dark ? Brightness.dark : Brightness.light);
+    // Aurora flows through several hues; glass/spatial stay calmer
+    // so the frosted panels read; clay is a soft pastel wash.
+    final colors = switch (style.id) {
+      'aurora' => [
+          scheme.primary, scheme.secondary, scheme.tertiary,
+          scheme.primaryContainer,
+        ],
+      'clay' => dark
+          ? [scheme.primaryContainer, scheme.surface, scheme.secondaryContainer]
+          : [scheme.primaryContainer, scheme.surface, scheme.tertiaryContainer],
+      _ => dark
+          ? [
+              scheme.primary.withValues(alpha: 0.65),
+              scheme.surface,
+              scheme.tertiary.withValues(alpha: 0.55),
+            ]
+          : [scheme.primaryContainer, scheme.surface, scheme.tertiaryContainer],
+    };
     return BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: dark
-            ? [
-                scheme.primary.withValues(alpha: 0.55),
-                scheme.surface,
-                scheme.tertiary.withValues(alpha: 0.45),
-              ]
-            : [
-                scheme.primaryContainer,
-                scheme.surface,
-                scheme.tertiaryContainer,
-              ],
-        stops: const [0, 0.55, 1],
+        colors: colors,
       ),
     );
   }
