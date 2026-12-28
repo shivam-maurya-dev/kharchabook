@@ -166,7 +166,7 @@ void main() {
     expect(ext('clay').surfaceGradient, isNotNull);
     expect(ext('spatial').shadowKind, UiShadowKind.floating);
     // All 14 styles give a distinct component signature.
-    final sigs = UiStyles.all.map((s) {
+    final sigs = UiStyles.all.where((s) => s.id != 'default').map((s) {
       final th = t(s.id);
       return '${btnRadius(th)}|${btnBorder(th)}|${btnElev(th)}|'
           '${th.cardTheme.elevation}|${ext(s.id).shadowKind}|'
@@ -181,7 +181,7 @@ void main() {
     double ratio(Color a, Color b) => AppTheme.contrastRatio(a, b);
     Color over(Color fg, Color bg) => Color.alphaBlend(fg, bg);
     var checked = 0;
-    for (final style in UiStyles.all) {
+    for (final style in UiStyles.all.where((s) => s.id != 'default')) {
       for (final preset in AppTheme.presets) {
         for (final dark in [false, true]) {
           final th = dark
@@ -255,7 +255,7 @@ void main() {
         }
       }
     }
-    expect(checked, greaterThan(20000));
+    expect(checked, greaterThan(18000));
   });
 
   testWidgets('v2.18 every style renders visible text incl filter chips',
@@ -319,12 +319,64 @@ void main() {
     }
   });
 
+
+  test('v2.18.1 Default = exact original pre-styles look', () {
+    final preset = AppTheme.presets.first; // Kharcha Teal
+    final th = AppTheme.light(preset, null, UiStyles.byId('default'));
+    final scheme =
+        ColorScheme.fromSeed(seedColor: preset.seed, brightness: Brightness.light);
+    // Plain seed scheme: no contrast shifting, no tinted containers.
+    expect(th.colorScheme.primary, scheme.primary);
+    expect(th.colorScheme.onSurface, scheme.onSurface);
+    expect(th.colorScheme.surfaceContainer, scheme.surfaceContainer);
+    expect(th.colorScheme.primaryContainer, scheme.primaryContainer);
+    // Preset background/card/shape only.
+    expect(th.scaffoldBackgroundColor, preset.lightBackground);
+    expect(th.cardTheme.color, preset.lightCard);
+    expect(th.cardTheme.elevation, preset.cardElevation);
+    expect(
+        ((th.cardTheme.shape as RoundedRectangleBorder).borderRadius
+                as BorderRadius)
+            .topLeft
+            .x,
+        preset.cardRadius);
+    expect(th.visualDensity, preset.density);
+    // Inputs outline-only for this preset (not filled tint).
+    expect(th.inputDecorationTheme.filled, preset.filledInputs);
+    // Material 3 defaults restored for other components.
+    expect(th.switchTheme.trackOutlineWidth, isNull);
+    expect(th.sliderTheme.trackHeight, isNull);
+    expect(th.dialogTheme.backgroundColor, isNull);
+    expect(th.bottomSheetTheme.backgroundColor, isNull);
+    expect(th.drawerTheme.backgroundColor, isNull);
+    expect(th.listTileTheme.textColor, isNull);
+    expect(th.appBarTheme.titleTextStyle, isNull);
+    // Extension marks original so tab bar/toast/drawer/mic use
+    // their original hardcoded decorations.
+    final ext = th.extension<UiStyleTheme>()!;
+    expect(ext.isOriginal, isTrue);
+    expect(ext.cardRadius, preset.cardRadius);
+    expect(ext.buttonRadius, preset.buttonRadius);
+    expect(ext.blurSigma, 0);
+    expect(ext.surfaceGradient, isNull);
+    // Dark original too.
+    final darkTh = AppTheme.dark(preset, null, UiStyles.byId('default'));
+    final darkScheme =
+        ColorScheme.fromSeed(seedColor: preset.seed, brightness: Brightness.dark);
+    expect(darkTh.colorScheme.primary, darkScheme.primary);
+    expect(darkTh.scaffoldBackgroundColor, darkScheme.surface);
+    // Theme Default + Font Default are the originals.
+    expect(AppTheme.presetById('default').seed, AppTheme.seed);
+    expect(AppFonts.defaultChoice.family, 'Poppins');
+    expect(AppFonts.byId('default').family, 'Poppins');
+  });
+
   test('Default first in theme and font pickers data', () {
     expect(AppTheme.presetById('default').id, AppTheme.presets.first.id);
     expect(AppFonts.choices.first.id, 'default');
     expect(AppFonts.byId(null).id, 'default');
     expect(AppFonts.byId('bogus').id, 'default');
     expect(AppFonts.choices.length, 21); // Default + 20
-    expect(AppFonts.defaultChoice.family, 'Default');
+    expect(AppFonts.defaultChoice.family, 'Poppins'); // original font
   });
 }

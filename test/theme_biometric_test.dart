@@ -81,7 +81,9 @@ void main() {
       expect(AppFonts.choices.length, 21);
       expect(AppFonts.choices.first.id, 'default');
       expect(AppFonts.choices.map((f) => f.id).toSet().length, 21);
-      expect(AppFonts.choices.map((f) => f.family).toSet().length, 21);
+      // Default is original Poppins, so 20 unique families.
+      expect(AppFonts.choices.map((f) => f.family).toSet().length, 20);
+      expect(AppFonts.defaultChoice.family, 'Poppins');
     });
 
     test('most fonts carry Hindi or Gujarati glyphs', () {
