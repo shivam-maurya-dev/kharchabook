@@ -85,7 +85,7 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
   static UiStyleTheme of(BuildContext context) =>
       Theme.of(context).extension<UiStyleTheme>() ??
       const UiStyleTheme(
-        id: 'default', cardRadius: 16, buttonRadius: 12, inputRadius: 12,
+        id: 'default', cardRadius: 14, buttonRadius: 12, inputRadius: 12,
         borderWidth: 0, borderColor: Colors.transparent,
         surfaceColor: Colors.white, raisedColor: Colors.white,
         onSurfaceColor: Colors.black,
@@ -93,6 +93,11 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
       );
 
   bool get isGlassLike => blurSigma > 0;
+
+  /// Default style: custom widgets must render exactly as they did
+  /// before UI styles existed (v2.15 look), not through the style
+  /// decoration engine.
+  bool get isOriginal => id == 'default';
 
   List<BoxShadow> shadows(ColorScheme scheme, {bool strong = false}) {
     final dark = scheme.brightness == Brightness.dark;

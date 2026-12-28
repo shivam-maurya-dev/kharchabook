@@ -325,6 +325,120 @@ class AppTheme {
         : Colors.white;
   }
 
+
+  /// ORIGINAL pre-UI-styles theme (v2.15 era), used only for the
+  /// Default UI style. This deliberately bypasses the v2.17/v2.18
+  /// component-theme + contrast engine: colours are the plain
+  /// ColorScheme.fromSeed scheme (no contrast shifting, no tinted
+  /// containers), inputs/buttons/cards use the preset shape only,
+  /// and every other component keeps its Material 3 default, exactly
+  /// as the app looked before UI styles existed. Picking Default
+  /// must feel like nothing ever changed.
+  static ThemeData _originalTheme(
+      ThemePreset preset, Brightness brightness, FontChoice font) {
+    final effective = preset.forceDark ? Brightness.dark : brightness;
+    final dark = effective == Brightness.dark;
+    final scheme =
+        ColorScheme.fromSeed(seedColor: preset.seed, brightness: effective);
+    final bg = (dark ? preset.darkBackground : preset.lightBackground) ??
+        scheme.surface;
+    final card =
+        (dark ? preset.darkCard : preset.lightCard) ?? scheme.surfaceContainerLow;
+    final ext = UiStyleTheme(
+      id: 'default',
+      cardRadius: preset.cardRadius,
+      buttonRadius: preset.buttonRadius,
+      inputRadius: preset.inputRadius,
+      borderWidth: preset.cardBorderWidth,
+      borderColor: scheme.outlineVariant,
+      surfaceColor: card,
+      raisedColor: scheme.surfaceContainer,
+      onSurfaceColor: scheme.onSurface,
+      shadowKind: UiShadowKind.material,
+    );
+    RoundedRectangleBorder shape(double r, {bool border = false}) =>
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(r),
+          side: border && preset.cardBorderWidth > 0
+              ? BorderSide(
+                  color: scheme.outlineVariant,
+                  width: preset.cardBorderWidth)
+              : BorderSide.none,
+        );
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: effective,
+      colorScheme: scheme,
+      visualDensity: preset.density,
+      extensions: [ext],
+    );
+    return base.copyWith(
+      scaffoldBackgroundColor: bg,
+      textTheme: AppFonts.textTheme(font, base.textTheme),
+      cardTheme: CardThemeData(
+        elevation: preset.cardElevation,
+        color: card,
+        shape: shape(preset.cardRadius, border: true),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      ),
+      appBarTheme: AppBarTheme(
+        elevation: 0,
+        backgroundColor: preset.coloredAppBar ? scheme.primary : bg,
+        foregroundColor:
+            preset.coloredAppBar ? scheme.onPrimary : scheme.onSurface,
+        centerTitle: false,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: shape(preset.buttonRadius)),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(shape: shape(preset.buttonRadius)),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: shape(preset.buttonRadius)),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: shape(preset.buttonRadius)),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        shape: preset.buttonRadius >= 999
+            ? const CircleBorder()
+            : shape(preset.buttonRadius),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        selectedColor: scheme.primaryContainer,
+        secondarySelectedColor: scheme.primaryContainer,
+        checkmarkColor: scheme.onPrimaryContainer,
+        labelStyle: TextStyle(color: scheme.onSurface),
+        secondaryLabelStyle: TextStyle(color: scheme.onPrimaryContainer),
+        shape: shape(preset.inputRadius),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: preset.filledInputs,
+        fillColor: scheme.surfaceContainerHighest,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderSide: BorderSide(color: scheme.outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderSide: BorderSide(color: scheme.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(preset.inputRadius),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+      ),
+      // Everything else (switch, checkbox, radio, slider, progress,
+      // dialog, bottom sheet, drawer, list tile, navigation bar,
+      // tab bar, menus, badge, tooltip, divider, scrollbar, search)
+      // intentionally keeps the Material 3 default: that is the
+      // original look.
+    );
+  }
+
   /// Applies ONE style's complete tokens (its own file under
   /// ui_styles/) over ONE colour theme preset + font. No per-style
   /// branching lives here: every shape/surface decision comes from
@@ -333,6 +447,7 @@ class AppTheme {
   static ThemeData _theme(ThemePreset preset, Brightness brightness,
       FontChoice font, [UiStyle? style]) {
     final st = style ?? UiStyles.byId(null);
+    if (st.usePreset) return _originalTheme(preset, brightness, font);
     final effective =
         (preset.forceDark || st.forceDark) ? Brightness.dark : brightness;
     final dark = effective == Brightness.dark;
