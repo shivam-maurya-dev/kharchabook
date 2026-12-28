@@ -208,7 +208,7 @@ class FontPickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            'Default (system font) + 20 text designs — tap one to apply it across the whole app. Hindi and Gujarati render correctly in every font.',
+            'Default (original font) + 20 text designs — tap one to apply it across the whole app. Hindi and Gujarati render correctly in every font.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
