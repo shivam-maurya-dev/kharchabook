@@ -98,7 +98,9 @@ class _AppDrawerState extends State<AppDrawer> {
         boxShadow: ext.shadows(scheme, strong: true),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Material(type: MaterialType.transparency, child: SafeArea(
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
         child: Column(children: [
           Appear(
             child: Container(
@@ -205,7 +207,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
               Flexible(
-                child: Text('KharchaBook v2.17.0',
+                child: Text('KharchaBook v2.18.0',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),
@@ -214,8 +216,8 @@ class _AppDrawerState extends State<AppDrawer> {
           ),
         ]),
       ),
-      ),
         ),
+      ),
     );
   }
 }
