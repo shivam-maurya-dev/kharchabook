@@ -195,13 +195,14 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
       t < .5 ? this : (other as UiStyleTheme? ?? this);
 }
 
-/// Lets any screen restart the app root (used after picking a UI
-/// style): the MaterialApp is recreated with the new style applied.
+/// Lets any screen restart the app (used after picking a UI
+/// style): on Android the process actually closes and relaunches
+/// to Home; the app root is only recreated as a fallback.
 class AppRestart extends InheritedWidget {
-  final VoidCallback restart;
+  final Future<void> Function() restart;
   const AppRestart({super.key, required this.restart, required super.child});
 
-  static VoidCallback? of(BuildContext context) =>
+  static Future<void> Function()? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppRestart>()?.restart;
 
   @override
