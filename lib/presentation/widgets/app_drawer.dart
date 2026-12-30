@@ -4,6 +4,7 @@ import '../screens/features_screens.dart';
 import '../screens/mega_screens.dart';
 import '../screens/more_screens.dart';
 import '../state/app_state.dart';
+import 'profile_avatar.dart';
 import 'swipe_actions.dart';
 
 /// Hamburger (3-line) side menu: every feature lives here, sliding in
@@ -131,19 +132,38 @@ class _AppDrawerState extends State<AppDrawer> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Icon(Icons.account_balance_wallet,
-                        color: scheme.onPrimaryContainer),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text('KharchaBook',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.bold)),
+                    ProfileAvatar(
+                      name: state.profileName,
+                      photoPath: state.profilePhotoPath,
+                      radius: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Hello,',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                      color: scheme.onPrimaryContainer)),
+                          Text(
+                              state.profileName.isEmpty
+                                  ? 'KharchaBook'
+                                  : state.profileName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                      color: scheme.onPrimaryContainer,
+                                      fontWeight: FontWeight.bold)),
+                        ],
+                      ),
                     ),
                   ]),
                   const SizedBox(height: 12),
@@ -213,7 +233,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   size: 16, color: scheme.outline),
               const SizedBox(width: 6),
               Flexible(
-                child: Text('KharchaBook v2.19.0',
+                child: Text('KharchaBook v2.20.0',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),
