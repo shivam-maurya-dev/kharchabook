@@ -333,73 +333,110 @@ void main() {
   });
 
 
-  test('v2.19 Soft UI: grey extruded, inset inputs, orange accent', () {
-    final preset = AppTheme.presets.first;
-    final th = AppTheme.light(preset, null, UiStyles.byId('soft_ui'));
-    // Reel background + same-colour extruded surface.
-    expect(th.scaffoldBackgroundColor, const Color(0xFFE0E5EC));
-    expect(th.cardTheme.color, const Color(0xFFE0E5EC));
+  test('v2.20 Soft UI: white reel look, orange small accent only', () {
+    const orange = Color(0xFFF97316);
+    bool isWhiteish(Color c) {
+      final channels = [c.r, c.g, c.b];
+      final spread = channels.reduce((a, b) => a > b ? a : b) -
+          channels.reduce((a, b) => a < b ? a : b);
+      return c.computeLuminance() > 0.80 && spread < 0.08;
+    }
+    bool isBrownish(Color c) {
+      final hsl = HSLColor.fromColor(c);
+      return hsl.hue >= 10 && hsl.hue <= 45 && hsl.saturation > 0.25 &&
+          hsl.lightness < 0.45;
+    }
+    // Every colour theme: Soft UI surfaces stay white/off-white,
+    // primary stays neutral, orange is exact and accent-only.
+    for (final p in AppTheme.presets) {
+      final th = AppTheme.light(p, null, UiStyles.byId('soft_ui'));
+      final sc = th.colorScheme;
+      expect(th.scaffoldBackgroundColor, const Color(0xFFF4F6F9),
+          reason: p.id);
+      expect(th.cardTheme.color, Colors.white, reason: p.id);
+      expect(isWhiteish(sc.surface), isTrue, reason: '${p.id} surface');
+      expect(isWhiteish(sc.primaryContainer), isTrue,
+          reason: '${p.id} primaryContainer ${sc.primaryContainer}');
+      expect(isWhiteish(sc.secondaryContainer), isTrue,
+          reason: '${p.id} secondaryContainer');
+      expect(isWhiteish(sc.surfaceContainerHighest), isTrue,
+          reason: '${p.id} surfaceContainerHighest');
+      for (final c in [sc.primary, sc.secondary, sc.tertiary,
+          sc.primaryContainer, sc.secondaryContainer, sc.surface,
+          th.cardTheme.color!, th.scaffoldBackgroundColor,
+          th.appBarTheme.backgroundColor!, th.dialogTheme.backgroundColor!]) {
+        expect(isBrownish(c), isFalse, reason: '${p.id} chocolate leak $c');
+      }
+      // Primary is neutral grey (readable text), not orange/brown.
+      expect(HSLColor.fromColor(sc.primary).saturation, lessThan(0.25),
+          reason: '${p.id} primary neutral');
+      // Accent states are the exact reel orange.
+      expect(th.filledButtonTheme.style!.backgroundColor!.resolve({}),
+          orange, reason: p.id);
+      expect(th.floatingActionButtonTheme.backgroundColor, orange,
+          reason: p.id);
+      expect(th.switchTheme.trackColor!.resolve({WidgetState.selected}),
+          orange, reason: p.id);
+      expect(th.sliderTheme.activeTrackColor, orange, reason: p.id);
+      expect(th.progressIndicatorTheme.color, orange, reason: p.id);
+      expect(th.chipTheme.selectedColor, orange, reason: p.id);
+      expect(th.chipTheme.backgroundColor, Colors.white, reason: p.id);
+      // Inset inputs: fill clearly darker than the white card.
+      final fill = th.inputDecorationTheme.fillColor!;
+      expect(fill.computeLuminance(),
+          lessThan(Colors.white.computeLuminance() - 0.08),
+          reason: '${p.id} inset fill');
+      expect(isBrownish(fill), isFalse, reason: '${p.id} input fill');
+    }
+    final th = AppTheme.light(
+        AppTheme.presets.first, null, UiStyles.byId('soft_ui'));
     final ext = th.extension<UiStyleTheme>()!;
     expect(ext.shadowKind, UiShadowKind.softUi);
+    expect(ext.surfaceColor, Colors.white);
     final shadows = ext.shadows(th.colorScheme);
     expect(shadows.length, 2);
-    // Light highlight top-left, grey shadow bottom-right.
-    expect(shadows[0].offset.dx, lessThan(0));
+    expect(shadows[0].offset.dx, lessThan(0)); // highlight top-left
     expect(shadows[0].offset.dy, lessThan(0));
-    expect(shadows[1].offset.dx, greaterThan(0));
+    expect(shadows[1].offset.dx, greaterThan(0)); // shadow bottom-right
     expect(shadows[1].offset.dy, greaterThan(0));
-    // Orange accent drives primary (hue kept after contrast check),
-    // regardless of the chosen colour theme.
-    for (final p in AppTheme.presets) {
-      final primary =
-          AppTheme.light(p, null, UiStyles.byId('soft_ui')).colorScheme.primary;
-      final hsl = HSLColor.fromColor(primary);
-      expect(hsl.hue, inInclusiveRange(15, 40), reason: p.id);
-      expect(hsl.saturation, greaterThan(0.5), reason: p.id);
-    }
-    // Primary button + FAB + switch + slider + progress are accent.
-    final btnBg =
-        th.filledButtonTheme.style!.backgroundColor!.resolve({})!;
-    expect(btnBg, th.colorScheme.primary);
-    expect(th.floatingActionButtonTheme.backgroundColor,
-        th.colorScheme.primary);
-    expect(th.switchTheme.trackColor!.resolve({WidgetState.selected}),
-        th.colorScheme.primary);
-    expect(th.sliderTheme.activeTrackColor, th.colorScheme.primary);
-    expect(th.progressIndicatorTheme.color, th.colorScheme.primary);
-    // Selected chip is solid accent with readable label.
-    expect(th.chipTheme.selectedColor, th.colorScheme.primary);
+    // Selected chip label readable on exact orange.
     expect(
-        AppTheme.contrastRatio(
-            th.chipTheme.secondaryLabelStyle!.color!,
+        AppTheme.contrastRatio(th.chipTheme.secondaryLabelStyle!.color!,
             th.chipTheme.selectedColor!),
         greaterThanOrEqualTo(4.5));
-    // Inputs inset: fill darker than background, light edge.
-    final fill = th.inputDecorationTheme.fillColor!;
-    expect(fill.computeLuminance(),
-        lessThan(const Color(0xFFE0E5EC).computeLuminance()));
-    final border = th.inputDecorationTheme.enabledBorder
-        as OutlineInputBorder;
+    // Inset edge lighter than fill; pressed button presses in.
+    final border =
+        th.inputDecorationTheme.enabledBorder as OutlineInputBorder;
     expect(border.borderSide.width, 1.5);
     expect(border.borderSide.color.computeLuminance(),
-        greaterThan(fill.computeLuminance()));
-    // Pressed button presses in: elevation drops to 0.
+        greaterThan(th.inputDecorationTheme.fillColor!.computeLuminance()));
     expect(
         th.filledButtonTheme.style!.elevation!
             .resolve({WidgetState.pressed}),
         0);
     expect(th.filledButtonTheme.style!.elevation!.resolve({}),
         greaterThan(0));
-    // Dark mode: soft charcoal, still orange + readable.
-    final dark = AppTheme.dark(preset, null, UiStyles.byId('soft_ui'));
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF262B33));
-    expect(
-        AppTheme.contrastRatio(dark.colorScheme.onSurface,
-            dark.scaffoldBackgroundColor),
-        greaterThanOrEqualTo(4.5));
-    // Other styles keep their theme seed (no accent leak).
-    final neu = AppTheme.light(preset, null, UiStyles.byId('neumorphism'));
-    expect(neu.scaffoldBackgroundColor, isNot(const Color(0xFFE0E5EC)));
+    // Dark mode: soft dark grey, white text, no chocolate.
+    for (final p in AppTheme.presets) {
+      final dark = AppTheme.dark(p, null, UiStyles.byId('soft_ui'));
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF22262D),
+          reason: p.id);
+      expect(dark.cardTheme.color, const Color(0xFF2B3038), reason: p.id);
+      expect(
+          AppTheme.contrastRatio(dark.colorScheme.onSurface,
+              dark.scaffoldBackgroundColor),
+          greaterThanOrEqualTo(4.5),
+          reason: p.id);
+      for (final c in [dark.colorScheme.primary,
+          dark.colorScheme.primaryContainer, dark.cardTheme.color!]) {
+        expect(isBrownish(c), isFalse, reason: '${p.id} dark chocolate $c');
+      }
+      expect(dark.sliderTheme.activeTrackColor, orange, reason: p.id);
+    }
+    // Other styles keep their theme seed (no Soft UI leak).
+    final neu = AppTheme.light(
+        AppTheme.presets.first, null, UiStyles.byId('neumorphism'));
+    expect(neu.scaffoldBackgroundColor, isNot(const Color(0xFFF4F6F9)));
   });
 
   test('v2.18.1 Default = exact original pre-styles look', () {
