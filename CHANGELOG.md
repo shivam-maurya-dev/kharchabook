@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.19.0] - 2026-12-30
+- New 15th UI style: Soft UI. Light grey background, extruded
+  soft-shadow cards and buttons, inset inputs and search, and an
+  orange accent on primary buttons, toggles, sliders, progress
+  and selected chips. It is isolated in its own token file like
+  every other style; Default and the other 14 styles, the 20
+  colour themes and 20 fonts are unchanged.
+- Release APK is a universal build again (all phones), not
+  arm64-only.
+
 ## [2.18.2] - 2026-12-28
 - UI style Restart now actually restarts the app: Android closes
   the process and auto-reopens on Home (PIN gate first if a PIN is
