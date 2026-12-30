@@ -55,6 +55,11 @@ class UiStyle {
   final Color? lightBackground;
   final Color? darkBackground;
 
+  /// Optional fixed accent seed for a style whose identity is a
+  /// specific accent colour (Soft UI orange). Null = the chosen
+  /// colour theme's seed drives the scheme, as before.
+  final Color? accentColor;
+
   const UiStyle({
     required this.id,
     required this.name,
@@ -89,6 +94,7 @@ class UiStyle {
     required this.checkboxRadius,
     required this.lightBackground,
     required this.darkBackground,
+    this.accentColor,
   });
 
   bool get gradientBackground => gradientMode != UiGradientMode.none;
@@ -108,7 +114,7 @@ enum UiSurfaceMode { preset, container, sameBg, translucent, retro, mono }
 
 enum UiButtonMode { primary, surfaceRaised, retro, hard, translucentPrimary }
 
-enum UiInputMode { container, sameBg, white, translucent, pastel }
+enum UiInputMode { container, sameBg, white, translucent, pastel, inset }
 
 enum UiDialogMode { surface, translucent, retro, sameBg }
 
@@ -126,4 +132,5 @@ enum UiShadowKind {
   hardOffset,
   retroBevel,
   floating,
+  softUi,
 }

@@ -14,12 +14,13 @@ import 'ui_styles/neubrutalism.dart';
 import 'ui_styles/neumorphism.dart';
 import 'ui_styles/retro_os.dart';
 import 'ui_styles/skeuomorphism.dart';
+import 'ui_styles/soft_ui.dart';
 import 'ui_styles/spatial.dart';
 
 export 'ui_style_tokens.dart';
 
-/// The 15 UI style options: Default (original look) first, then the
-/// 14 reel styles. Each style's complete tokens live in its own
+/// The 16 UI style options: Default (original look) first, then the
+/// 14 reel styles plus Soft UI. Each style's complete tokens live in its own
 /// file under `ui_styles/`; only the chosen one is ever applied.
 class UiStyles {
   static const all = <UiStyle>[
@@ -38,6 +39,7 @@ class UiStyles {
     neubrutalismStyle,
     auroraStyle,
     spatialStyle,
+    softUiStyle,
   ];
 
   /// Unknown / missing id falls back to Default (original look).
@@ -149,6 +151,21 @@ class UiStyleTheme extends ThemeExtension<UiStyleTheme> {
       UiShadowKind.retroBevel => const [
           BoxShadow(color: Colors.white, offset: Offset(-1.5, -1.5)),
           BoxShadow(color: Color(0xFF404040), offset: Offset(1.5, 1.5)),
+        ],
+      UiShadowKind.softUi => [
+          // Extruded Soft UI: bright highlight top-left, blue-grey
+          // shadow bottom-right, on the same-colour surface.
+          BoxShadow(
+              color: Colors.white.withValues(alpha: dark ? .10 : .95),
+              blurRadius: strong ? 20 : 16,
+              offset: Offset(strong ? -9 : -7, strong ? -9 : -7)),
+          BoxShadow(
+              color: (dark
+                      ? Colors.black
+                      : const Color(0xFFA3B1C6))
+                  .withValues(alpha: dark ? .65 : .60),
+              blurRadius: strong ? 20 : 16,
+              offset: Offset(strong ? 9 : 7, strong ? 9 : 7)),
         ],
       UiShadowKind.floating => [
           BoxShadow(

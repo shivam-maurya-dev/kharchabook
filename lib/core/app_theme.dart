@@ -452,7 +452,11 @@ class AppTheme {
         (preset.forceDark || st.forceDark) ? Brightness.dark : brightness;
     final dark = effective == Brightness.dark;
     var scheme = ColorScheme.fromSeed(
-        seedColor: st.mono ? const Color(0xFF616161) : preset.seed,
+        // A style with a fixed accent identity (Soft UI orange)
+        // seeds the scheme from its accent; every other style
+        // keeps the chosen colour theme's seed.
+        seedColor: st.accentColor ??
+            (st.mono ? const Color(0xFF616161) : preset.seed),
         brightness: effective);
     if (st.mono) {
       scheme = scheme.copyWith(
@@ -665,7 +669,11 @@ class AppTheme {
           }),
           iconColor: WidgetStateProperty.all(filled ? btnFg : primary),
           elevation: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.pressed) ? elevation / 3 : elevation),
+              s.contains(WidgetState.pressed)
+                  ? (st.shadowKind == UiShadowKind.softUi
+                      ? 0
+                      : elevation / 3)
+                  : elevation),
           shadowColor: WidgetStateProperty.all(
               st.hardBorder ? hard : primary.withValues(alpha: .4)),
           side: WidgetStateProperty.all(borderWidth > 0
@@ -688,7 +696,11 @@ class AppTheme {
       UiInputMode.white => dark ? const Color(0xFF1E1E1E) : Colors.white,
       UiInputMode.translucent => tint(0.10),
       UiInputMode.pastel => primaryContainer,
+      // Inset (Soft UI): slightly darker than the background so
+      // the field reads as pressed into the surface.
+      UiInputMode.inset => Color.lerp(bg, Colors.black, dark ? 0.22 : 0.055)!,
     };
+    final insetEdge = Color.lerp(bg, Colors.white, dark ? 0.18 : 0.75)!;
     final inputText = ensureContrast(onSurface, [inputFill]);
     final inputHint = ensureContrast(onSurfaceVariant, [inputFill]);
     OutlineInputBorder inputBorder(Color c, double w) => OutlineInputBorder(
@@ -713,7 +725,15 @@ class AppTheme {
       _ => tint(0.06),
     };
     final chipLabel = ensureContrast(onSurface, [chipBg, ...textSurfaces]);
-    final chipSelectedLabel =
+    final chipSelectedBg =
+        st.accentColor != null ? primary : primaryContainer;
+    final chipSelectedLabel = st.accentColor != null
+        ? readableOn(primary)
+        : ensureContrast(scheme.onPrimaryContainer, [primaryContainer]);
+    // Selected states that sit on primaryContainer (tabs, nav,
+    // list tiles) keep a container-readable label, distinct from
+    // the solid-accent chip label above.
+    final containerSelectedLabel =
         ensureContrast(scheme.onPrimaryContainer, [primaryContainer]);
 
     final base = ThemeData(
@@ -740,8 +760,9 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: elevation,
         color: surfaceColor,
-        shadowColor:
-            st.hardBorder ? hard : primary.withValues(alpha: .35),
+        shadowColor: st.shadowKind == UiShadowKind.softUi
+            ? const Color(0xFFA3B1C6)
+            : (st.hardBorder ? hard : primary.withValues(alpha: .35)),
         shape: cardShape,
         margin: st.id == 'bento'
             ? const EdgeInsets.symmetric(horizontal: 12, vertical: 5)
@@ -796,7 +817,7 @@ class AppTheme {
               : BorderSide.none),
           backgroundColor: WidgetStateProperty.resolveWith((s) =>
               s.contains(WidgetState.selected)
-                  ? primaryContainer
+                  ? chipSelectedBg
                   : Colors.transparent),
         ),
       ),
@@ -816,7 +837,7 @@ class AppTheme {
               width: borderWidth > 0 ? borderWidth : 1)),
           backgroundColor: WidgetStateProperty.resolveWith((s) =>
               s.contains(WidgetState.selected)
-                  ? primaryContainer
+                  ? chipSelectedBg
                   : chipBg),
           textStyle: WidgetStateProperty.all(
               TextStyle(fontWeight: labelWeight)),
@@ -836,8 +857,8 @@ class AppTheme {
         pressElevation: 1,
         backgroundColor: chipBg,
         disabledColor: chipBg,
-        selectedColor: primaryContainer,
-        secondarySelectedColor: primaryContainer,
+        selectedColor: chipSelectedBg,
+        secondarySelectedColor: chipSelectedBg,
         checkmarkColor: chipSelectedLabel,
         deleteIconColor: chipLabel,
         labelStyle: TextStyle(color: chipLabel, fontWeight: labelWeight),
@@ -860,11 +881,20 @@ class AppTheme {
         prefixIconColor: inputHint,
         suffixIconColor: inputHint,
         iconColor: inputHint,
-        border: inputBorder(borderWidth > 0 ? borderColor : scheme.outline,
-            borderWidth > 0 ? borderWidth : 1),
+        border: inputBorder(
+            st.inputMode == UiInputMode.inset
+                ? insetEdge
+                : (borderWidth > 0 ? borderColor : scheme.outline),
+            st.inputMode == UiInputMode.inset
+                ? 1.5
+                : (borderWidth > 0 ? borderWidth : 1)),
         enabledBorder: inputBorder(
-            borderWidth > 0 ? borderColor : scheme.outline,
-            borderWidth > 0 ? borderWidth : 1),
+            st.inputMode == UiInputMode.inset
+                ? insetEdge
+                : (borderWidth > 0 ? borderColor : scheme.outline),
+            st.inputMode == UiInputMode.inset
+                ? 1.5
+                : (borderWidth > 0 ? borderWidth : 1)),
         focusedBorder: inputBorder(
             st.hardBorder ? hard : primary,
             borderWidth > 0 ? borderWidth + .5 : 2),
@@ -879,9 +909,11 @@ class AppTheme {
         textStyle: WidgetStateProperty.all(TextStyle(color: inputText)),
         hintStyle: WidgetStateProperty.all(TextStyle(color: inputHint)),
         shape: WidgetStateProperty.all(shape(inputRadius)),
-        side: WidgetStateProperty.all(borderWidth > 0
-            ? BorderSide(color: borderColor, width: borderWidth)
-            : BorderSide.none),
+        side: WidgetStateProperty.all(st.inputMode == UiInputMode.inset
+            ? BorderSide(color: insetEdge, width: 1.5)
+            : (borderWidth > 0
+                ? BorderSide(color: borderColor, width: borderWidth)
+                : BorderSide.none)),
       ),
       searchViewTheme: SearchViewThemeData(
         backgroundColor: dialogColor,
@@ -943,7 +975,7 @@ class AppTheme {
         tileColor: st.id == 'bento' ? surfaceColor : null,
         textColor: onSurface,
         selectedTileColor: primaryContainer,
-        selectedColor: chipSelectedLabel,
+        selectedColor: containerSelectedLabel,
         iconColor: primary,
         shape: shape(cardRadius),
         contentPadding:
@@ -1005,7 +1037,7 @@ class AppTheme {
         indicatorShape: shape(buttonRadius >= 999 ? 999 : inputRadius),
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
             color: s.contains(WidgetState.selected)
-                ? chipSelectedLabel
+                ? containerSelectedLabel
                 : onSurfaceVariant)),
         labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
             fontWeight: labelWeight, fontSize: 12,
@@ -1021,7 +1053,7 @@ class AppTheme {
               ? Border.all(color: borderColor, width: borderWidth)
               : null,
         ),
-        labelColor: chipSelectedLabel,
+        labelColor: containerSelectedLabel,
         unselectedLabelColor: onSurfaceVariant,
         labelStyle: TextStyle(fontWeight: labelWeight),
         unselectedLabelStyle: TextStyle(fontWeight: labelWeight),
