@@ -18,6 +18,34 @@ jobs:
         run: flutter create . --project-name kharchabook --org com.shivammaurya
       - run: rm -f test/widget_test.dart
       - run: flutter pub get
+      # Permanent release signing: every APK is signed with the same
+      # key, so a new version installs OVER the old app and data
+      # stays. If any secret is missing the build FAILS here rather
+      # than silently producing a debug-signed APK that would force
+      # an uninstall (and data loss) on the phone.
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=0
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "Missing secret: $v"; missing=1; fi
+          done
+          if [ "$missing" = "1" ]; then
+            echo "Release signing secrets are required. Refusing to build a debug-signed APK."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
+          ls -lh android/app/upload-keystore.jks
       - name: Generate app icon and splash
         run: |
           dart run flutter_launcher_icons
