@@ -4,10 +4,10 @@ import '../../core/ui_style.dart';
 import '../state/app_state.dart';
 import '../widgets/swipe_actions.dart';
 
-/// UI Style picker: the 14 styles from the reel (Flat, Material,
-/// Neumorphism, Glass morphism, Clay morphism, Skeuomorphism,
-/// Brutalist, Bento grid, Dark mode, Minimal mono, Retro OS,
-/// Neubrutalism, Aurora gradient, Spatial UI).
+/// UI Style picker: Default (original look) first, then 15 styles
+/// (Flat, Material, Neumorphism, Glass morphism, Clay morphism,
+/// Skeuomorphism, Brutalist, Bento grid, Dark mode, Minimal mono,
+/// Retro OS, Neubrutalism, Aurora gradient, Spatial UI, Soft UI).
 ///
 /// Style combines with the 20 colour themes and 20 fonts — it only
 /// changes surfaces/shapes/shadows/borders/background through
@@ -48,7 +48,7 @@ class UiStylePickerScreen extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance(context)),
         children: [
           Text(
-            'Default + 14 UI styles. Your colour theme and font stay as they are — '
+            'Default + 15 UI styles. Your colour theme and font stay as they are — '
             'the style changes the shape and surface of the whole app. '
             'The app restarts to apply it.',
             style: Theme.of(context).textTheme.bodyMedium,

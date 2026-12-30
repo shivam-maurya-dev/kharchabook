@@ -106,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
           leading: Icon(Icons.style,
               color: Theme.of(context).colorScheme.primary),
           title: const Text('UI style'),
-          subtitle: Text('${state.uiStyle.name} • Default + 14 styles'),
+          subtitle: Text('${state.uiStyle.name} • Default + 15 styles'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context,
               MaterialPageRoute(
@@ -261,7 +261,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.18.2'),
+          title: Text('KharchaBook v2.19.0'),
           subtitle: Text(
               'Offline-first expense tracker.\n'
               'Your data never leaves this phone.'),
