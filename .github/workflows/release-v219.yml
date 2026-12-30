@@ -1,0 +1,27 @@
+name: Release v2.19.0
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/release-v219.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kharchabook-apk
+          run-id: 52790106460
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: mv "$(find . -name '*.apk' | head -1)" KharchaBook-v2.19.0.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.19.0 KharchaBook-v2.19.0.apk --repo "$GITHUB_REPOSITORY" --title "KharchaBook v2.19.0" --latest --notes "New Soft UI style (15th UI style): light grey neumorphic look with extruded soft-shadow cards and buttons, inset inputs, orange accent toggles, sliders, chips and progress. Default and the other 14 styles unchanged. Universal APK for all phones. Version 2.19.0+32."
