@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import '../../core/app_strings.dart';
@@ -13,6 +14,7 @@ import '../../core/mega_logic.dart';
 import '../../core/voice_parser.dart';
 import '../../data/db_helper.dart';
 import '../../data/notification_service.dart';
+import '../../data/profile_service.dart';
 import '../../data/settings_service.dart';
 import '../../domain/budget.dart';
 import '../../domain/goal.dart';
@@ -94,6 +96,10 @@ class AppState extends ChangeNotifier {
   List<String> customCategories = [];
   bool hideBalances = false;
   bool biometric = false;
+
+  /// User profile shown on Home / drawer, set only from Settings.
+  String profileName = '';
+  String? profilePhotoPath;
   int salaryDay = 1;
   bool budgetRollover = false;
   Map<String, List<Map<String, Object?>>> features = {};
@@ -160,6 +166,8 @@ class AppState extends ChangeNotifier {
       largeText = await SettingsService.largeText();
       autoBackupDays = await SettingsService.autoBackupDays();
       lastBackupAt = await SettingsService.lastBackupAt();
+      profileName = await ProfileService.name();
+      profilePhotoPath = await ProfileService.photoPath();
       await _reload();
       await _autoPostRecurring();
       // Non-blocking: notification permission/init must never delay or break startup.
@@ -324,6 +332,26 @@ class AppState extends ChangeNotifier {
       await NotificationService.instance.showBudgetAlert(
           'Budget 80% used', 'Spent ${moneyRaw(monthExpense)} of ${moneyRaw(overallBudgetLimit)}');
     }
+  }
+
+  Future<void> setProfileName(String v) async {
+    profileName = v.trim();
+    await ProfileService.setName(profileName);
+    notifyListeners();
+  }
+
+  /// Save cropped photo bytes (from the crop screen) as the
+  /// profile photo.
+  Future<void> setProfilePhoto(List<int> pngBytes) async {
+    profilePhotoPath =
+        await ProfileService.savePhoto(Uint8List.fromList(pngBytes));
+    notifyListeners();
+  }
+
+  Future<void> removeProfilePhoto() async {
+    profilePhotoPath = null;
+    await ProfileService.removePhoto();
+    notifyListeners();
   }
 
   Future<void> setHideBalances(bool v) async {
