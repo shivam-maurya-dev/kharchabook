@@ -3,3 +3,8 @@ build/
 *.iml
 .idea/
 android/local.properties
+# Release signing: never commit keystore or passwords
+*.jks
+*.keystore
+android/key.properties
+secrets.txt

@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.20.0] - 2026-12-30
+- Proper update mechanism: release APKs are now signed with one
+  permanent key, so a new version installs over the old app and
+  data stays (one last uninstall is needed when moving from a
+  debug-signed build to this one). The app checks GitHub Releases
+  on start and from Settings > Check for updates, and offers the
+  new APK download when a newer version exists. No user data is
+  sent by the update check.
+- Profile name + photo: Home top bar shows a round photo with
+  "Hello," and your name (drawer header too). Name and photo are
+  changed only from Settings > Profile; choosing a photo opens a
+  crop screen (drag + pinch, circle frame) so the face fits the
+  round avatar. Stored only on the phone; the name is included
+  in JSON backups.
+- Soft UI fixed to match its reel: white/off-white background,
+  white extruded cards and buttons, clearly sunken form inputs,
+  and orange only as a small accent (toggle, slider, progress,
+  active state). Whichever colour theme is chosen, Soft UI stays
+  white — no theme tint and no chocolate/brown. Dark mode is
+  soft dark grey with white text.
+
 ## [2.19.0] - 2026-12-30
 - New 15th UI style: Soft UI. Light grey background, extruded
   soft-shadow cards and buttons, inset inputs and search, and an
