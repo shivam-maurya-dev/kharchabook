@@ -28,9 +28,9 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run tests
         run: flutter test
-      - name: Build APK (arm64 only, smaller upload)
+      - name: Build APK (universal, all phones)
         run: |
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release
           ls -lh build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
