@@ -448,16 +448,44 @@ class AppTheme {
       FontChoice font, [UiStyle? style]) {
     final st = style ?? UiStyles.byId(null);
     if (st.usePreset) return _originalTheme(preset, brightness, font);
-    final effective =
-        (preset.forceDark || st.forceDark) ? Brightness.dark : brightness;
+    // Neutral schemes (Soft UI) also ignore a preset's forceDark:
+    // the style stays white in light mode whichever theme is picked.
+    final effective = (st.neutralScheme
+            ? st.forceDark
+            : (preset.forceDark || st.forceDark))
+        ? Brightness.dark
+        : brightness;
     final dark = effective == Brightness.dark;
     var scheme = ColorScheme.fromSeed(
-        // A style with a fixed accent identity (Soft UI orange)
-        // seeds the scheme from its accent; every other style
-        // keeps the chosen colour theme's seed.
-        seedColor: st.accentColor ??
-            (st.mono ? const Color(0xFF616161) : preset.seed),
+        // A neutral-scheme style (Soft UI) is seeded from plain
+        // grey so the chosen colour theme can never tint its
+        // white surfaces; its accent colour is applied only to
+        // small accent states below, never as the seed (seeding
+        // from orange tinted everything warm and the contrast
+        // engine darkened the orange itself into chocolate brown).
+        seedColor: st.neutralScheme
+            ? const Color(0xFF6B7280)
+            : (st.mono ? const Color(0xFF616161) : preset.seed),
         brightness: effective);
+    // Small accent states only (filled button, toggle, slider,
+    // progress, selected chip). Exact accent colour, never
+    // contrast-shifted; its label uses readableOn() instead.
+    final accent = st.accentColor;
+    if (st.neutralScheme) {
+      // Truly neutral text/icon colours: dark grey on white,
+      // white/grey on soft dark grey. No hue leak at all.
+      scheme = scheme.copyWith(
+        primary: dark ? const Color(0xFFE8EAED) : const Color(0xFF3F444B),
+        onPrimary: dark ? const Color(0xFF22262D) : Colors.white,
+        secondary: dark ? const Color(0xFFC9CDD3) : const Color(0xFF5F656D),
+        onSecondary: dark ? const Color(0xFF22262D) : Colors.white,
+        tertiary: dark ? const Color(0xFFB7BCC4) : const Color(0xFF6E747C),
+        onTertiary: dark ? const Color(0xFF22262D) : Colors.white,
+        onSurface: dark ? Colors.white : const Color(0xFF1F2328),
+        onSurfaceVariant:
+            dark ? const Color(0xFFC9CDD3) : const Color(0xFF565D66),
+      );
+    }
     if (st.mono) {
       scheme = scheme.copyWith(
         primary: dark ? const Color(0xFFE0E0E0) : const Color(0xFF212121),
@@ -490,14 +518,16 @@ class AppTheme {
     // scheme colours can never clash with a preset/style background
     // override (a v2.17 invisible-text source).
     Color tint(double t) => Color.lerp(bg, scheme.onSurface, t)!;
+    // Neutral schemes keep containers barely-there white/grey.
+    final tintScale = st.neutralScheme ? 0.45 : 1.0;
     scheme = scheme.copyWith(
       surface: bg,
-      surfaceContainerLowest: tint(dark ? 0.02 : 0.0),
-      surfaceContainerLow: tint(0.04),
-      surfaceContainer: tint(0.07),
-      surfaceContainerHigh: tint(0.10),
-      surfaceContainerHighest: tint(0.14),
-      surfaceVariant: tint(0.10),
+      surfaceContainerLowest: tint((dark ? 0.02 : 0.0) * tintScale),
+      surfaceContainerLow: tint(0.04 * tintScale),
+      surfaceContainer: tint(0.07 * tintScale),
+      surfaceContainerHigh: tint(0.10 * tintScale),
+      surfaceContainerHighest: tint(0.14 * tintScale),
+      surfaceVariant: tint(0.10 * tintScale),
     );
 
     // Card / surface colour from the style's surface mode.
@@ -511,6 +541,10 @@ class AppTheme {
         dark ? const Color(0xFF3A3A3A) : const Color(0xFFD4D0C8),
       UiSurfaceMode.mono => dark ? const Color(0xFF161616) : Colors.white,
     };
+    // Fixed surface colours (Soft UI white cards) win over the
+    // surface mode, in both brightnesses.
+    final fixedSurface = dark ? st.darkSurface : st.lightSurface;
+    if (fixedSurface != null) surfaceColor = fixedSurface;
     if (st.cardAlpha < 1) {
       surfaceColor = surfaceColor.withValues(alpha: st.cardAlpha);
     }
@@ -538,10 +572,16 @@ class AppTheme {
     final onSurface = ensureContrast(scheme.onSurface, textSurfaces);
     final onSurfaceVariant =
         ensureContrast(scheme.onSurfaceVariant, textSurfaces);
-    final primaryContainer = Color.lerp(bg, primary, dark ? 0.32 : 0.18)!;
-    final secondaryContainer =
-        Color.lerp(bg, secondary, dark ? 0.30 : 0.16)!;
-    final tertiaryContainer = Color.lerp(bg, tertiary, dark ? 0.30 : 0.16)!;
+    // Neutral schemes (Soft UI) keep containers near-white/grey so
+    // container surfaces (balance card, drawer header, selected
+    // tiles) stay white like the reel instead of grey-blue blocks.
+    final containerT = st.neutralScheme ? (dark ? 0.16 : 0.07) : null;
+    final primaryContainer =
+        Color.lerp(bg, primary, containerT ?? (dark ? 0.32 : 0.18))!;
+    final secondaryContainer = Color.lerp(
+        bg, secondary, containerT ?? (dark ? 0.30 : 0.16))!;
+    final tertiaryContainer = Color.lerp(
+        bg, tertiary, containerT ?? (dark ? 0.30 : 0.16))!;
     scheme = scheme.copyWith(
       primary: primary,
       onPrimary: readableOn(primary),
@@ -576,7 +616,8 @@ class AppTheme {
                 textSurfaces,
                 min: 1.6)
             : scheme.outlineVariant);
-    final raisedColor = switch (st.surfaceMode) {
+    final raisedColor = fixedSurface ??
+        switch (st.surfaceMode) {
       UiSurfaceMode.sameBg => bg,
       UiSurfaceMode.translucent => tint(0.10),
       UiSurfaceMode.retro =>
@@ -638,7 +679,9 @@ class AppTheme {
     // Button colours from the style's button mode; foreground is
     // always contrast-checked against the button background.
     final btnBg = switch (st.buttonMode) {
-      UiButtonMode.primary => primary,
+      // Accent styles: filled button is the exact accent colour
+      // (Soft UI orange), label readableOn() it — never darkened.
+      UiButtonMode.primary => accent ?? primary,
       UiButtonMode.surfaceRaised => bg,
       UiButtonMode.retro =>
         dark ? const Color(0xFF4A4A4A) : const Color(0xFFC0C0C0),
@@ -696,9 +739,9 @@ class AppTheme {
       UiInputMode.white => dark ? const Color(0xFF1E1E1E) : Colors.white,
       UiInputMode.translucent => tint(0.10),
       UiInputMode.pastel => primaryContainer,
-      // Inset (Soft UI): slightly darker than the background so
-      // the field reads as pressed into the surface.
-      UiInputMode.inset => Color.lerp(bg, Colors.black, dark ? 0.22 : 0.055)!,
+      // Inset (Soft UI): clearly darker than the white cards so
+      // the field reads as sunken/pressed into the surface.
+      UiInputMode.inset => Color.lerp(bg, Colors.black, dark ? 0.28 : 0.10)!,
     };
     final insetEdge = Color.lerp(bg, Colors.white, dark ? 0.18 : 0.75)!;
     final inputText = ensureContrast(onSurface, [inputFill]);
@@ -718,17 +761,17 @@ class AppTheme {
 
     // Chip colours: label + selected label explicitly readable —
     // this is the filter-chip text that vanished in v2.17.
-    final chipBg = switch (st.surfaceMode) {
-      UiSurfaceMode.sameBg => bg,
-      UiSurfaceMode.retro =>
-        dark ? const Color(0xFF4A4A4A) : const Color(0xFFC0C0C0),
-      _ => tint(0.06),
-    };
+    final chipBg = fixedSurface ??
+        switch (st.surfaceMode) {
+          UiSurfaceMode.sameBg => bg,
+          UiSurfaceMode.retro =>
+            dark ? const Color(0xFF4A4A4A) : const Color(0xFFC0C0C0),
+          _ => tint(0.06),
+        };
     final chipLabel = ensureContrast(onSurface, [chipBg, ...textSurfaces]);
-    final chipSelectedBg =
-        st.accentColor != null ? primary : primaryContainer;
-    final chipSelectedLabel = st.accentColor != null
-        ? readableOn(primary)
+    final chipSelectedBg = accent ?? primaryContainer;
+    final chipSelectedLabel = accent != null
+        ? readableOn(accent)
         : ensureContrast(scheme.onPrimaryContainer, [primaryContainer]);
     // Selected states that sit on primaryContainer (tabs, nav,
     // list tiles) keep a container-readable label, distinct from
@@ -896,7 +939,7 @@ class AppTheme {
                 ? 1.5
                 : (borderWidth > 0 ? borderWidth : 1)),
         focusedBorder: inputBorder(
-            st.hardBorder ? hard : primary,
+            st.hardBorder ? hard : (accent ?? primary),
             borderWidth > 0 ? borderWidth + .5 : 2),
         errorBorder:
             inputBorder(error, borderWidth > 0 ? borderWidth : 1.5),
@@ -924,23 +967,27 @@ class AppTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
-                ? readableOn(primary)
+                ? readableOn(accent ?? primary)
                 : onSurfaceVariant),
         trackColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected) ? primary : tint(0.16)),
+            s.contains(WidgetState.selected)
+                ? (accent ?? primary)
+                : tint(0.16)),
         trackOutlineColor: WidgetStateProperty.all(
             borderWidth > 0 ? borderColor : scheme.outline),
         trackOutlineWidth:
             WidgetStateProperty.all(borderWidth > 0 ? borderWidth : 1),
         thumbIcon: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
-                ? Icon(Icons.check, size: 14, color: primary)
+                ? Icon(Icons.check, size: 14, color: accent ?? primary)
                 : null),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected) ? primary : Colors.transparent),
-        checkColor: WidgetStateProperty.all(readableOn(primary)),
+            s.contains(WidgetState.selected)
+                ? (accent ?? primary)
+                : Colors.transparent),
+        checkColor: WidgetStateProperty.all(readableOn(accent ?? primary)),
         side: BorderSide(
             color: borderWidth > 0 ? borderColor : scheme.outline,
             width: borderWidth > 0 ? borderWidth : 1.6),
@@ -949,22 +996,25 @@ class AppTheme {
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected) ? primary : scheme.outline),
+            s.contains(WidgetState.selected)
+                ? (accent ?? primary)
+                : scheme.outline),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: primary,
+        activeTrackColor: accent ?? primary,
         inactiveTrackColor: tint(0.16),
-        thumbColor: st.hardBorder ? hard : primary,
-        overlayColor: primary.withValues(alpha: .15),
+        thumbColor: st.hardBorder ? hard : (accent ?? primary),
+        overlayColor: (accent ?? primary).withValues(alpha: .15),
         trackHeight: st.trackHeight,
         thumbShape: RoundSliderThumbShape(
             enabledThumbRadius: st.trackHeight >= 8 ? 13 : 10,
             elevation: elevation),
-        valueIndicatorColor: primary,
-        valueIndicatorTextStyle: TextStyle(color: readableOn(primary)),
+        valueIndicatorColor: accent ?? primary,
+        valueIndicatorTextStyle:
+            TextStyle(color: readableOn(accent ?? primary)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: primary,
+        color: accent ?? primary,
         linearTrackColor: tint(0.16),
         circularTrackColor: tint(0.16),
         linearMinHeight: st.progressHeight,
@@ -1104,8 +1154,8 @@ class AppTheme {
         ),
       ),
       badgeTheme: BadgeThemeData(
-        backgroundColor: primary,
-        textColor: readableOn(primary),
+        backgroundColor: accent ?? primary,
+        textColor: readableOn(accent ?? primary),
         textStyle: TextStyle(fontWeight: labelWeight, fontSize: 11),
       ),
       tooltipTheme: TooltipThemeData(

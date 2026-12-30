@@ -55,10 +55,24 @@ class UiStyle {
   final Color? lightBackground;
   final Color? darkBackground;
 
-  /// Optional fixed accent seed for a style whose identity is a
-  /// specific accent colour (Soft UI orange). Null = the chosen
-  /// colour theme's seed drives the scheme, as before.
+  /// Optional fixed accent for a style whose identity is a
+  /// specific accent colour (Soft UI orange). It is used ONLY for
+  /// small accent states (filled button, toggle, slider, progress,
+  /// selected chip) — never as the scheme seed, so it can never
+  /// tint surfaces or be contrast-darkened into brown. Null = the
+  /// chosen colour theme's seed drives the scheme, as before.
   final Color? accentColor;
+
+  /// True = the colour scheme is neutral (white/grey in light,
+  /// soft dark grey in dark) no matter which colour theme the
+  /// user picked: the theme seed must not tint this style's
+  /// surfaces at all (Soft UI stays white like its reel).
+  final bool neutralScheme;
+
+  /// Optional fixed card/surface colours (Soft UI white cards on
+  /// an off-white background). Null = surfaceMode decides.
+  final Color? lightSurface;
+  final Color? darkSurface;
 
   const UiStyle({
     required this.id,
@@ -95,6 +109,9 @@ class UiStyle {
     required this.lightBackground,
     required this.darkBackground,
     this.accentColor,
+    this.neutralScheme = false,
+    this.lightSurface,
+    this.darkSurface,
   });
 
   bool get gradientBackground => gradientMode != UiGradientMode.none;
