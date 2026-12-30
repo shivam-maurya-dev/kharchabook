@@ -29,6 +29,7 @@ import 'presentation/widgets/liquid_glass_tab_bar.dart';
 import 'presentation/widgets/voice_entry_sheet.dart';
 import 'presentation/widgets/ui_patterns.dart';
 import 'presentation/widgets/app_toast.dart';
+import 'presentation/widgets/update_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -425,6 +426,16 @@ class _MainShellState extends State<MainShell>
   int _drawerEpoch = 0; // restarts item stagger on every open
   late final _drawerAnim = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 420));
+
+  @override
+  void initState() {
+    super.initState();
+    // Silent update check once the app is usable (past Terms /
+    // onboarding / PIN). Offline or up-to-date = nothing shown.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkAndShowUpdate(context);
+    });
+  }
 
   @override
   void dispose() {
