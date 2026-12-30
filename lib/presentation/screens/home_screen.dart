@@ -9,6 +9,7 @@ import '../widgets/ui_patterns.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/voice_entry_sheet.dart';
 import '../widgets/draggable_mic_button.dart';
+import '../widgets/profile_avatar.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -49,8 +50,45 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
       appBar: AppBar(
-          leading: MenuButton(onPressed: onMenu),
-          title: const Text('KharchaBook')),
+        leading: MenuButton(onPressed: onMenu),
+        // Profile header: round photo + "Hello," / user name.
+        // Name/photo are changed only from Settings; tapping here
+        // does nothing. Falls back to the app name when unset.
+        titleSpacing: 0,
+        title: Row(children: [
+          ProfileAvatar(
+            name: state.profileName,
+            photoPath: state.profilePhotoPath,
+            radius: 19,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Hello,',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  state.profileName.isEmpty
+                      ? 'KharchaBook'
+                      : state.profileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
       body: Stack(children: [
         Positioned.fill(
             child: state.loading

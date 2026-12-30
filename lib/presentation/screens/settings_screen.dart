@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import '../../core/app_strings.dart';
 import '../../core/app_theme.dart';
@@ -16,7 +18,10 @@ import '../widgets/app_drawer.dart';
 import '../widgets/common.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/domino_pin.dart';
+import '../widgets/profile_avatar.dart';
+import '../widgets/update_dialog.dart';
 import 'legal_screen.dart';
+import 'photo_crop_screen.dart';
 import 'theme_picker_screen.dart';
 import 'ui_style_picker_screen.dart';
 
@@ -79,6 +84,47 @@ class SettingsScreen extends StatelessWidget {
           padding:
               EdgeInsets.only(bottom: bottomClearance(context, tabBar: true)),
           children: [
+        // ---- Profile (name + photo, changed only from here) ----
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text('Profile',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold)),
+        ),
+        ListTile(
+          leading: ProfileAvatar(
+            name: state.profileName,
+            photoPath: state.profilePhotoPath,
+            radius: 24,
+          ),
+          title: Text(state.profileName.isEmpty
+              ? 'Your name'
+              : state.profileName),
+          subtitle: const Text('Shown on Home. Tap to edit name.'),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () => _editProfileName(context),
+        ),
+        ListTile(
+          leading: const Icon(Icons.photo_camera_outlined),
+          title: Text(state.profilePhotoPath == null
+              ? 'Add profile photo'
+              : 'Change profile photo'),
+          subtitle: const Text('Choose from gallery, then crop'),
+          onTap: () => _changeProfilePhoto(context),
+        ),
+        if (state.profilePhotoPath != null)
+          ListTile(
+            leading: const Icon(Icons.hide_image_outlined),
+            title: const Text('Remove profile photo'),
+            onTap: () async {
+              await state.removeProfilePhoto();
+              if (context.mounted) {
+                AppToast.success(context, 'Profile photo removed');
+              }
+            },
+          ),
+        const Divider(),
         SwitchListTile(
           secondary: const Icon(Icons.dark_mode),
           title: Text(state.t('darkMode')),
@@ -207,6 +253,7 @@ class SettingsScreen extends StatelessWidget {
                   'themePreset': state.themePresetId,
                   'fontId': state.fontId,
                   'uiStyle': state.uiStyleId,
+                  'profileName': state.profileName,
                 },
                 featureRows: state.features,
               );
@@ -259,15 +306,80 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const TermsScreen())),
         ),
+        ListTile(
+          leading: Icon(Icons.system_update,
+              color: Theme.of(context).colorScheme.primary),
+          title: const Text('Check for updates'),
+          subtitle: const Text('See if a new KharchaBook version is ready'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => checkAndShowUpdate(context, manual: true),
+        ),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('KharchaBook v2.19.0'),
+          title: Text('KharchaBook v2.20.0'),
           subtitle: Text(
               'Offline-first expense tracker.\n'
               'Your data never leaves this phone.'),
         ),
       ]),
     );
+  }
+
+Future<void> _editProfileName(BuildContext context) async {
+    final controller = TextEditingController(text: state.profileName);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Your name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Name',
+            hintText: 'Shown on Home',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    final name = controller.text;
+    controller.dispose();
+    if (saved != true || !context.mounted) return;
+    await state.setProfileName(name);
+    if (context.mounted) AppToast.success(context, 'Name saved');
+  }
+
+  /// Gallery -> crop screen (drag + pinch, circle frame) -> save.
+  Future<void> _changeProfilePhoto(BuildContext context) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2048,
+        maxHeight: 2048,
+      );
+      if (picked == null || !context.mounted) return;
+      final cropped = await Navigator.push<Uint8List>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PhotoCropScreen(imagePath: picked.path)),
+      );
+      if (cropped == null || !context.mounted) return;
+      await state.setProfilePhoto(cropped);
+      if (context.mounted) {
+        AppToast.success(context, 'Profile photo saved');
+      }
+    } catch (e) {
+      if (context.mounted) showErrorToast(context, e);
+    }
   }
 
 Future<void> _pinDialog(BuildContext context) async {
@@ -480,6 +592,9 @@ Future<void> _pinDialog(BuildContext context) async {
       }
       if (st['uiStyle'] is String) {
         await state.setUiStyle(st['uiStyle'] as String);
+      }
+      if (st['profileName'] is String) {
+        await state.setProfileName(st['profileName'] as String);
       }
       await state.refresh();
       if (context.mounted) {
