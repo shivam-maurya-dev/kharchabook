@@ -11,11 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
-  test('15 options: Default first + 14 styles, unique ids', () {
-    expect(UiStyles.all.length, 15);
+  test('16 options: Default first + 15 styles, unique ids', () {
+    expect(UiStyles.all.length, 16);
     expect(UiStyles.all.first.id, 'default');
     expect(UiStyles.all.first.name, 'Default');
-    expect(UiStyles.all.map((s) => s.id).toSet().length, 15);
+    expect(UiStyles.all.map((s) => s.id).toSet().length, 16);
     expect(UiStyles.byId(null).id, 'default');
     expect(UiStyles.byId('bogus').id, 'default');
     expect(
@@ -24,8 +24,9 @@ void main() {
           'Default', 'Flat', 'Material', 'Neumorphism', 'Glass morphism',
           'Clay morphism', 'Skeuomorphism', 'Brutalist UI', 'Bento grid',
           'Dark mode', 'Minimal mono', 'Retro OS', 'Neubrutalism',
-          'Aurora gradient UI', 'Spatial UI',
+          'Aurora gradient UI', 'Spatial UI', 'Soft UI',
         ]));
+    expect(UiStyles.all.last.id, 'soft_ui');
   });
 
   test('every style combines with every theme family and font', () {
@@ -102,6 +103,18 @@ void main() {
     expect(find.text('Restart to apply this UI'), findsNothing);
   });
 
+  testWidgets('picker shows Soft UI as 15th style', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await tester.pumpWidget(MaterialApp(
+        home: UiStylePickerScreen(state: state)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Default + 15 UI styles'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Soft UI'), 300);
+    await tester.pumpAndSettle();
+    expect(find.text('Soft UI'), findsOneWidget);
+  });
+
   test('every component transforms per style, not just colour', () {
     final preset = AppTheme.presets.first;
     ThemeData t(String id) =>
@@ -165,7 +178,7 @@ void main() {
     expect(ext('glass').blurSigma, greaterThan(0));
     expect(ext('clay').surfaceGradient, isNotNull);
     expect(ext('spatial').shadowKind, UiShadowKind.floating);
-    // All 14 styles give a distinct component signature.
+    // All 15 styles give a distinct component signature.
     final sigs = UiStyles.all.where((s) => s.id != 'default').map((s) {
       final th = t(s.id);
       return '${btnRadius(th)}|${btnBorder(th)}|${btnElev(th)}|'
@@ -319,6 +332,75 @@ void main() {
     }
   });
 
+
+  test('v2.19 Soft UI: grey extruded, inset inputs, orange accent', () {
+    final preset = AppTheme.presets.first;
+    final th = AppTheme.light(preset, null, UiStyles.byId('soft_ui'));
+    // Reel background + same-colour extruded surface.
+    expect(th.scaffoldBackgroundColor, const Color(0xFFE0E5EC));
+    expect(th.cardTheme.color, const Color(0xFFE0E5EC));
+    final ext = th.extension<UiStyleTheme>()!;
+    expect(ext.shadowKind, UiShadowKind.softUi);
+    final shadows = ext.shadows(th.colorScheme);
+    expect(shadows.length, 2);
+    // Light highlight top-left, grey shadow bottom-right.
+    expect(shadows[0].offset.dx, lessThan(0));
+    expect(shadows[0].offset.dy, lessThan(0));
+    expect(shadows[1].offset.dx, greaterThan(0));
+    expect(shadows[1].offset.dy, greaterThan(0));
+    // Orange accent drives primary (hue kept after contrast check),
+    // regardless of the chosen colour theme.
+    for (final p in AppTheme.presets) {
+      final primary =
+          AppTheme.light(p, null, UiStyles.byId('soft_ui')).colorScheme.primary;
+      final hsl = HSLColor.fromColor(primary);
+      expect(hsl.hue, inInclusiveRange(15, 40), reason: p.id);
+      expect(hsl.saturation, greaterThan(0.5), reason: p.id);
+    }
+    // Primary button + FAB + switch + slider + progress are accent.
+    final btnBg =
+        th.filledButtonTheme.style!.backgroundColor!.resolve({})!;
+    expect(btnBg, th.colorScheme.primary);
+    expect(th.floatingActionButtonTheme.backgroundColor,
+        th.colorScheme.primary);
+    expect(th.switchTheme.trackColor!.resolve({WidgetState.selected}),
+        th.colorScheme.primary);
+    expect(th.sliderTheme.activeTrackColor, th.colorScheme.primary);
+    expect(th.progressIndicatorTheme.color, th.colorScheme.primary);
+    // Selected chip is solid accent with readable label.
+    expect(th.chipTheme.selectedColor, th.colorScheme.primary);
+    expect(
+        AppTheme.contrastRatio(
+            th.chipTheme.secondaryLabelStyle!.color!,
+            th.chipTheme.selectedColor!),
+        greaterThanOrEqualTo(4.5));
+    // Inputs inset: fill darker than background, light edge.
+    final fill = th.inputDecorationTheme.fillColor!;
+    expect(fill.computeLuminance(),
+        lessThan(const Color(0xFFE0E5EC).computeLuminance()));
+    final border = th.inputDecorationTheme.enabledBorder
+        as OutlineInputBorder;
+    expect(border.borderSide.width, 1.5);
+    expect(border.borderSide.color.computeLuminance(),
+        greaterThan(fill.computeLuminance()));
+    // Pressed button presses in: elevation drops to 0.
+    expect(
+        th.filledButtonTheme.style!.elevation!
+            .resolve({WidgetState.pressed}),
+        0);
+    expect(th.filledButtonTheme.style!.elevation!.resolve({}),
+        greaterThan(0));
+    // Dark mode: soft charcoal, still orange + readable.
+    final dark = AppTheme.dark(preset, null, UiStyles.byId('soft_ui'));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF262B33));
+    expect(
+        AppTheme.contrastRatio(dark.colorScheme.onSurface,
+            dark.scaffoldBackgroundColor),
+        greaterThanOrEqualTo(4.5));
+    // Other styles keep their theme seed (no accent leak).
+    final neu = AppTheme.light(preset, null, UiStyles.byId('neumorphism'));
+    expect(neu.scaffoldBackgroundColor, isNot(const Color(0xFFE0E5EC)));
+  });
 
   test('v2.18.1 Default = exact original pre-styles look', () {
     final preset = AppTheme.presets.first; // Kharcha Teal
