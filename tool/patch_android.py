@@ -734,9 +734,30 @@ for _name in ("build.gradle.kts", "build.gradle"):
         continue
     _g = _gradle.read_text()
     if _SIGN_MARKER in _g:
-        print("release signing already patched in " + _name)
+        # Repair the pre-fix KTS header if a previous run wrote it:
+        # `java.util.Properties` / `java.io.FileInputStream` do not
+        # resolve in Gradle Kotlin DSL (the generated `java` project
+        # extension accessor shadows the java package), so proper
+        # top-of-file imports + unqualified names are required.
+        if _name.endswith(".kts") and "java.util.Properties()" in _g:
+            _g = _g.replace("java.util.Properties()", "Properties()")
+            _g = _g.replace("java.io.FileInputStream(", "FileInputStream(")
+            if "import java.util.Properties" not in _g:
+                _g = ("import java.io.FileInputStream\n"
+                      "import java.util.Properties\n\n") + _g
+            _gradle.write_text(_g)
+            print("release signing KTS imports repaired in " + _name)
+        else:
+            print("release signing already patched in " + _name)
         break
     if _name.endswith(".kts"):
+        # Imports must be at the very top of the Kotlin script
+        # (before the plugins block); unqualified Properties /
+        # FileInputStream are used because fully-qualified
+        # java.* names fail in Gradle KTS (see repair note above).
+        if "import java.util.Properties" not in _g:
+            _g = ("import java.io.FileInputStream\n"
+                  "import java.util.Properties\n\n") + _g
         _header = """
 // KHARCHA_RELEASE_SIGNING
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -745,8 +766,8 @@ if (!keystorePropertiesFile.exists()) {
         "android/key.properties missing - release signing secrets " +
         "required. Refusing to build a debug-signed APK.")
 }
-val keystoreProperties = java.util.Properties()
-keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+val keystoreProperties = Properties()
+keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 
 """
         # Insert before the android { block.
@@ -772,7 +793,7 @@ keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
 // KHARCHA_RELEASE_SIGNING
 def keystorePropertiesFile = rootProject.file("key.properties")
 if (!keystorePropertiesFile.exists()) {
-    throw new GradleException(
+    throw new org.gradle.api.GradleException(
         "android/key.properties missing - release signing secrets " +
         "required. Refusing to build a debug-signed APK.")
 }
