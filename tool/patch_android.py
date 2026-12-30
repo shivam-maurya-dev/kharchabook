@@ -718,3 +718,87 @@ public class MainActivity extends FlutterFragmentActivity {
     jp.write_text(java_main.replace("__PKG__", pkg))
     print("MainActivity.java: FlutterFragmentActivity + app_restart channel OK")
 print("v2.18.2 real-restart patch done")
+
+# ---- v2.20 permanent release signing ----
+# Release builds sign with the permanent upload keystore described
+# by android/key.properties (created in CI from GitHub secrets;
+# the keystore itself is never in the repo). Same key every build
+# = new APK installs over the old app, data stays. If
+# key.properties is missing the Gradle build FAILS instead of
+# falling back to a fresh debug key (which forced uninstall +
+# data loss on every update). Idempotent via marker.
+_SIGN_MARKER = "KHARCHA_RELEASE_SIGNING"
+for _name in ("build.gradle.kts", "build.gradle"):
+    _gradle = root / "android/app" / _name
+    if not _gradle.exists():
+        continue
+    _g = _gradle.read_text()
+    if _SIGN_MARKER in _g:
+        print("release signing already patched in " + _name)
+        break
+    if _name.endswith(".kts"):
+        _header = """
+// KHARCHA_RELEASE_SIGNING
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (!keystorePropertiesFile.exists()) {
+    throw GradleException(
+        "android/key.properties missing - release signing secrets " +
+        "required. Refusing to build a debug-signed APK.")
+}
+val keystoreProperties = java.util.Properties()
+keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+
+"""
+        # Insert before the android { block.
+        _g = _g.replace("\nandroid {", "\n" + _header + "android {", 1)
+        _signing_configs = """
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["keyPassword"] as String
+            storeFile = file(keystoreProperties["storeFile"] as String)
+            storePassword = keystoreProperties["storePassword"] as String
+            storeType = "PKCS12"
+        }
+    }
+"""
+        _g = _g.replace("\n    buildTypes {",
+                        _signing_configs + "    buildTypes {", 1)
+        _g = _g.replace(
+            'signingConfig = signingConfigs.getByName("debug")',
+            'signingConfig = signingConfigs.getByName("release")')
+    else:
+        _header = """
+// KHARCHA_RELEASE_SIGNING
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (!keystorePropertiesFile.exists()) {
+    throw new GradleException(
+        "android/key.properties missing - release signing secrets " +
+        "required. Refusing to build a debug-signed APK.")
+}
+def keystoreProperties = new Properties()
+keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+
+"""
+        _g = _g.replace("\nandroid {", "\n" + _header + "android {", 1)
+        _signing_configs = """
+    signingConfigs {
+        release {
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+            storeFile file(keystoreProperties['storeFile'])
+            storePassword keystoreProperties['storePassword']
+            storeType 'PKCS12'
+        }
+    }
+"""
+        _g = _g.replace("\n    buildTypes {",
+                        _signing_configs + "    buildTypes {", 1)
+        _g = _g.replace("signingConfig signingConfigs.debug",
+                        "signingConfig signingConfigs.release")
+    _gradle.write_text(_g)
+    print("release signing patched in " + _name +
+          " (key.properties required, no debug fallback)")
+    break
+else:
+    print("WARNING: no android/app/build.gradle(.kts) for release signing")
