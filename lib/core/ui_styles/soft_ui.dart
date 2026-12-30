@@ -5,15 +5,17 @@ import '../ui_style_tokens.dart';
 /// Only this file defines how Soft UI looks; no other style can
 /// override it, and it overrides no other style.
 ///
-/// Reel look: light grey (#E0E5EC) background, extruded white/grey
+/// Reel look: blank white/off-white background, WHITE extruded
 /// cards and buttons with dual soft shadows (light top-left, grey
-/// bottom-right), inset (pressed-in) inputs and search, and a
-/// strong orange accent on primary buttons, toggles, sliders,
-/// progress and selected chips. Dark mode keeps the same character
-/// on a soft charcoal grey so text stays readable.
+/// bottom-right), clearly sunken/inset form inputs and search, and
+/// orange ONLY as a small accent (toggle, slider, progress, active
+/// state, filled button). The scheme is neutral: whichever colour
+/// theme the user picked, Soft UI surfaces stay white — no theme
+/// colour and no chocolate/brown leak. Dark mode is the same idea
+/// on soft dark grey with white text.
 const softUiStyle = UiStyle(
   id: 'soft_ui', name: 'Soft UI',
-  tagline: 'Extruded soft surfaces, inset inputs, orange accent',
+  tagline: 'White extruded surfaces, inset inputs, orange accent',
   usePreset: false,
   cardRadius: 20, buttonRadius: 16, inputRadius: 16,
   borderWidth: 0, hardBorder: false, elevation: 5,
@@ -26,7 +28,10 @@ const softUiStyle = UiStyle(
   surfaceMode: UiSurfaceMode.sameBg, buttonMode: UiButtonMode.primary,
   inputMode: UiInputMode.inset, dialogMode: UiDialogMode.sameBg,
   trackHeight: 6, progressHeight: 8, checkboxRadius: 6,
-  lightBackground: Color(0xFFE0E5EC),
-  darkBackground: Color(0xFF262B33),
+  lightBackground: Color(0xFFF4F6F9),
+  darkBackground: Color(0xFF22262D),
+  lightSurface: Color(0xFFFFFFFF),
+  darkSurface: Color(0xFF2B3038),
   accentColor: Color(0xFFF97316),
+  neutralScheme: true,
 );
